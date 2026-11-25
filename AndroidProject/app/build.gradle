@@ -176,7 +176,7 @@ gradle.taskGraph.whenReady { graph ->
         }
         def acceptanceGate = new File(rootProject.projectDir.parentFile, 'tools/require-release-acceptance.ps1')
         if (!acceptanceGate.isFile()) throw new GradleException('Fail-closed release acceptance gate is missing; Android production release is blocked.')
-        def acceptanceProcess = new ProcessBuilder('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', acceptanceGate.absolutePath, '-Mode', 'AndroidRelease')
+        def acceptanceProcess = new ProcessBuilder('powershell.exe', '-NoProfile', '-File', acceptanceGate.absolutePath, '-Mode', 'AndroidRelease')
             .directory(rootProject.projectDir.parentFile).redirectErrorStream(true).start()
         def acceptanceOutput = acceptanceProcess.inputStream.getText('UTF-8')
         def acceptanceExit = acceptanceProcess.waitFor()
@@ -192,7 +192,7 @@ gradle.taskGraph.whenReady { graph ->
     if (!debugPackageTasks.isEmpty()) {
         def gate = new File(rootProject.projectDir.parentFile, 'tools/package-candidate.ps1')
         if (!gate.isFile()) throw new GradleException('Candidate source-integrity gate is missing; private Android debug build is blocked.')
-        def process = new ProcessBuilder('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', gate.absolutePath, '-VerifyOnly')
+        def process = new ProcessBuilder('powershell.exe', '-NoProfile', '-File', gate.absolutePath, '-VerifyOnly')
             .directory(rootProject.projectDir.parentFile).redirectErrorStream(true).start()
         def gateOutput = process.inputStream.getText('UTF-8')
         def gateExit = process.waitFor()

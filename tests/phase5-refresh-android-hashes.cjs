@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'), android=path.join(root,'AndroidProject'
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const rel=p=>path.relative(android,p).split(path.sep).join('/');
 const phone=path.join(android,'app/src/main/assets/phone-host');
-const entries=fs.readdirSync(phone,{withFileTypes:true}).flatMap(d=>d.isDirectory()?walk(path.join(phone,d.name)):d.isFile()?[path.join(phone,d.name)]:[]).filter(p=>path.basename(p)!=='SHA256SUMS'&&path.relative(phone,p).split(path.sep).join('/')!=='fps-lab.html').map(p=>[rel(p),hash(fs.readFileSync(p))]).sort((a,b)=>a[0].localeCompare(b[0]));
+const entries=fs.readdirSync(phone,{withFileTypes:true}).flatMap(d=>d.isDirectory()?walk(path.join(phone,d.name)):d.isFile()?[path.join(phone,d.name)]:[]).filter(p=>path.basename(p)!=='SHA256SUMS'&&path.relative(phone,p).split(path.sep).join('/')!=='fps-lab.html').map(p=>[rel(p),hash(fs.readFileSync(p))]).sort((a,b)=>a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 function walk(d){return fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):e.isFile()?[path.join(d,e.name)]:[])}
 fs.writeFileSync(path.join(phone,'SHA256SUMS'),entries.map(([n,h])=>`${h}  ${n.slice('app/src/main/assets/phone-host/'.length)}`).join('\n')+'\n');
 const indexHash=hash(fs.readFileSync(path.join(phone,'index.html')));
