@@ -11,10 +11,17 @@ const root = path.resolve(__dirname, '..');
 const assets = path.join(root, 'AndroidProject/app/src/main/assets');
 const offline = fs.readFileSync(path.join(assets, 'www/index.html'), 'utf8');
 const phone = fs.readFileSync(path.join(assets, 'phone-host/index.html'), 'utf8');
+const ModeRules = require(path.join(assets, 'www/gameplay-mode-rules.js'));
 
 function productionFunction(page, name) {
   const match = page.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, 'm'));
   assert.ok(match, `production ${name} function exists`);
+  return match[0];
+}
+
+function productionOneLineFunction(page, name) {
+  const match = page.match(new RegExp(`^function ${name}\\([^\\n]*\\}\\s*$`, 'm'));
+  assert.ok(match, `production ${name} helper exists`);
   return match[0];
 }
 
@@ -43,6 +50,7 @@ function createDeployHarness() {
       addEventListener() {},
       exitPointerLock() {}
     },
+    SightlineModeRules: ModeRules,
     $: element,
     G: { uiSound: true, master: 55, startMoney: 800, roundTime: 120 },
     CFG: { startMoney: 800, roundTime: 120 },
@@ -85,7 +93,7 @@ function createDeployHarness() {
 
 function runProductionDeploy(page) {
   const harness = createDeployHarness();
-  const source = ['startMatch', 'nextRound', 'beginRound'].map(name => productionFunction(page, name)).join('\n');
+  const source = [productionOneLineFunction(page, 'ruleModeKey'), ...['startMatch', 'nextRound', 'beginRound'].map(name => productionFunction(page, name))].join('\n');
   vm.runInNewContext(source, harness.context, { timeout: 1000 });
   harness.context.startMatch();
   return harness;

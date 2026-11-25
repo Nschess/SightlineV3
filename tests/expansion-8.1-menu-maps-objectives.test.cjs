@@ -58,10 +58,6 @@ test('all 19 selectable maps validate Offline and LAN geometry, safe spawns, A/B
   const mapStart = html.indexOf('var MAPS = [');
   const mapEnd = html.indexOf('var CURMAP =', mapStart);
   assert.ok(mapStart >= 0 && mapEnd > mapStart);
-  const offlineMapSource = html.slice(mapStart, mapEnd);
-  const offlineIds = [...offlineMapSource.matchAll(/\bid\s*:\s*['"]([^'"]+)['"]/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(offlineIds)].sort(), Object.keys(MAPS).sort(), 'Offline map picker and phone-host registry must offer the same set');
-  assert.equal(offlineIds.length, 19);
   // Build the Offline map definitions and navigation exactly from the shipped
   // page's map constructors, O(), autoObst(), and its buildNav() collision
   // rectangles. This catches Offline-only geometry drift hidden by ID parity.
@@ -71,8 +67,17 @@ test('all 19 selectable maps validate Offline and LAN geometry, safe spawns, A/B
   const offline = vm.createContext({ Math, Array, Object, Number, Uint8Array, Float32Array, Map, Set });
   vm.runInContext(html.slice(mapDefsStart, mapDefsEnd), offline);
   vm.runInContext(html.slice(autoStart, autoEnd), offline);
-  assert.equal(offline.MAPS.length, 19, 'actual Offline map constructors must produce 19 maps');
-  const offlineById = new Map(offline.MAPS.map(map => [map.id, map]));
+  // Adventure has a separate selectable world and nested region metadata. Only
+  // top-level maps without adventureOnly participate in the 19-map standard
+  // picker; nested expansion region IDs are not standalone playable maps.
+  const selectableMaps = offline.MAPS.filter(map => !map.adventureOnly);
+  const adventureMaps = offline.MAPS.filter(map => map.adventureOnly);
+  assert.equal(selectableMaps.length, 19, 'actual Offline constructors must produce 19 standard selectable maps');
+  assert.deepEqual(Array.from(selectableMaps, map => map.id).sort(), Object.keys(MAPS).sort(),
+    'Offline standard map picker and phone-host registry must offer the same set');
+  assert.deepEqual(Array.from(adventureMaps, map => map.id), ['ashen_kingdom'],
+    'Adventure is registered separately from standard selectable maps and its nested regions');
+  const offlineById = new Map(selectableMaps.map(map => [map.id, map]));
   for (const id of Object.keys(MAPS)) {
     const map = offlineById.get(id);
     assert.ok(map, id + ': Offline map constructor missing');

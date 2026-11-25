@@ -15,6 +15,12 @@ function functionSource(file, name, nextName) {
   assert.ok(start >= 0 && end > start, file + ': could not locate ' + name);
   return html.slice(start, end);
 }
+function productionRuleModeKey(file) {
+  const html = fs.readFileSync(path.join(assetRoot, file, 'index.html'), 'utf8');
+  const match = html.match(/^function ruleModeKey\([^\n]*\}\s*$/m);
+  assert.ok(match, file + ': production ruleModeKey helper missing');
+  return match[0];
+}
 function operators(team, count, prefix) {
   return Array.from({ length: count }, (_, i) => ({ id: prefix + i, team, hp:100, w:.9, h:1.8 }));
 }
@@ -28,7 +34,7 @@ for (const client of ['www', 'phone-host']) {
       const ctx = vm.createContext({
         R: { mode:'infection', bots:requested, mates:6, ztime:180, zinf:1, zhorde:1 }, SightlineModeRules:Rules,
         M: { round:1 }, CFG: { roundTime:120 }, SOLO_INF: {}, OB: {},
-        state:'buy', T:0, touchMode:false, cur:'pistol', P:{ alive:true },
+        MP:{on:false}, state:'buy', T:0, touchMode:false, cur:'pistol', P:{ alive:true },
         guns:{ pistol:{visible:true}, knife:{visible:false} },
         el:{ hud:{hidden:true} }, audio(){},
         spawnBots(enemies, allies){ lastSpawn=[enemies,allies]; },
@@ -36,7 +42,7 @@ for (const client of ['www', 'phone-host']) {
         showMsg(_title, body){ message=body; }, lockPointer(){},
         $(id){ return { hidden:true }; }
       });
-      vm.runInContext(helper, ctx); vm.runInContext(src, ctx);
+      vm.runInContext(productionRuleModeKey(client), ctx); vm.runInContext(helper, ctx); vm.runInContext(src, ctx);
       ctx.beginRound();
       assert.deepEqual(lastSpawn, [0, requested], client + ': selected count means bots alone');
       assert.equal(ctx.SOLO_INF.delay, 10, client + ': incubation is 10 seconds');
@@ -45,9 +51,11 @@ for (const client of ['www', 'phone-host']) {
     }
     const html=fs.readFileSync(path.join(assetRoot,client,'index.html'),'utf8');
     if (client === 'www') {
-      assert.match(html,/if \(it\.k === 'bots'\) return R\.mode !== 'outbreak'/,
-        'offline bot count must be available in supported combat modes');
-      assert.match(html,/ffaBotRule=it\.k==='bots'&&R\.mode==='ffa',\s*bombBotRule=it\.k==='bots'&&R\.mode==='bomb'/,
+      assert.match(html,/if \(it\.k === 'bots'\) return selectedRuleMode !== 'outbreak'/,
+        'offline bot count remains available in supported combat modes and is filtered using the selected rule mode');
+      assert.match(html,/var infectionBotRule = it\.k === 'bots' && selectedRuleMode === 'infection'/,
+        'offline Infection keeps its bot control in the mode-specific rules panel');
+      assert.match(html,/ffaBotRule=it\.k==='bots'&&selectedRuleMode==='ffa',\s*bombBotRule=it\.k==='bots'&&selectedRuleMode==='bomb'/,
         'offline FFA and Bomb bot counts use mode-specific rules');
     } else {
       assert.match(html,/it\.k === 'bots' && R\.mode === 'infection'\) return true/,
@@ -161,6 +169,7 @@ for (const client of ['www', 'phone-host']) {
     const stats={deaths:0,kills:0}; let spectateCalled=0;
     const ctx=vm.createContext({
       R:{mode:'infection'},
+      MP:{on:false}, SightlineModeRules:Rules,
       SOLO_INF:{on:true,chosen:true,playerInfected:false,playerRespawnT:0,playerDown:false,zCount:2},
       OB:{inf:false},P:{alive:true,hp:100,armor:0,x:0,y:0,z:0,yaw:0},M:{stats,money:500},ME:{id:'player'},
       G:{dmgDir:false},el:{flash:{classList:{add(){}}},scope:{hidden:false},ring:{style:{},classList:{add(){}}}},
@@ -215,6 +224,7 @@ for (const client of ['www', 'phone-host']) {
     let refreshed=0,started=0;
     const ctx=vm.createContext({
       R:{mode:'infection'},
+      MP:{on:false}, SightlineModeRules:Rules,
       SOLO_INF:{on:true,chosen:true,playerInfected:true,playerRespawnT:2,playerDown:true},
       SOLO_BOMB:{state:null,sites:null,settings:null,supportMap:null,playerTeam:0},
       applySelectedFirstPersonAppearance(){refreshed++;},applyRules(){},refreshSpec(){},lobbyAudioCue(){},setLobbyMusicActive(){},
@@ -222,7 +232,7 @@ for (const client of ['www', 'phone-host']) {
       resetNades(){},curBuys:[],lastBuys:[],mel:{t:0,hit:true},mpBuildSupplies(){},
       offlineAmmoStations(){return[];},nextRound(){started++;}
     });
-    vm.runInContext(src,ctx);ctx.startMatch();
+    vm.runInContext(productionRuleModeKey(client),ctx);vm.runInContext(src,ctx);ctx.startMatch();
     assert.equal(ctx.SOLO_INF.on,false);assert.equal(ctx.SOLO_INF.chosen,false);
     assert.equal(ctx.SOLO_INF.playerInfected,false);assert.equal(ctx.SOLO_INF.playerRespawnT,0);
     assert.equal(ctx.owned.pistol,true);assert.equal(ctx.cur,'pistol');

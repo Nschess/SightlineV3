@@ -12,6 +12,7 @@ const files = {
   phoneHost: path.join(root, 'AndroidProject/app/src/main/assets/phone-host/index.html')
 };
 const pages = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, fs.readFileSync(f, 'utf8')]));
+const ModeRules = require(path.join(root, 'AndroidProject/app/src/main/assets/www/gameplay-mode-rules.js'));
 function block(source, start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, 'Missing block: ' + start);
@@ -69,10 +70,13 @@ test('Lobby mode selection shows the active map and mode-specific rules with wor
     }
 
     const preview = block(page, 'function lobbyRulePreview(){', 'function renderModePicker()');
+    const ruleModeKey = page.match(/^function ruleModeKey\([^\n]*\}\s*$/m);
+    assert.ok(ruleModeKey, 'Production ruleModeKey helper is present.');
     const budget = block(page, 'function outbreakAllyLimit()', 'function infectionAllyRoster(');
     const spawnedAllies = vm.runInNewContext(budget + '\noutbreakSelectedAllies();', { R: { mates: 64 } });
     assert.equal(spawnedAllies, 56, 'The existing shared AI cap still reserves eight slots from a 64-bot request.');
-    const output = vm.runInNewContext(preview + '\nlobbyRulePreview();', {
+    const output = vm.runInNewContext(ruleModeKey[0] + '\n' + preview + '\nlobbyRulePreview();', {
+      SightlineModeRules: ModeRules,
       R: { mode: 'outbreak', mates: 64, zcap: 64 },
       outbreakSelectedAllies: () => spawnedAllies
     });
