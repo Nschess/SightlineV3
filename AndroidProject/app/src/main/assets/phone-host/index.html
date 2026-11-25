@@ -10650,7 +10650,11 @@ var rctx = el.radar.getContext('2d'), hitTimer = null, msgTimer = null, flashTim
 function setT(n, v) { if (n._v !== v) { n._v = v; n.textContent = v; } }
 function setCls(n, cls, on) { var k = '_c' + cls; if (n[k] !== on) { n[k] = on; n.classList.toggle(cls, on); } }
 function scoreOtherLabel() { return MP.on ? (MP.mode === 'ffa' ? 'TOP' : 'ENEMY') : 'BOTS'; }
+function updateAdventureHudRouting() {
+  el.hud.classList.toggle('adventure-hud', !MP.on && ruleModeKey(R) === 'adventure');
+}
 function updateHud() {
+  updateAdventureHudRouting();
   var a = ammo[cur], i;
   setT(el.hp, Math.max(0, Math.ceil(P.hp))); setT(el.ar, Math.ceil(P.armor));
   setCls(el.vhp, 'low', P.hp <= 30);
@@ -14207,6 +14211,15 @@ $('#btn-rebuy').addEventListener('click', rebuy);
 $('#btn-auto').addEventListener('click', autoBuy);
 $('#btn-close').addEventListener('click', function () { if (state === 'live') hideOverlays(); });
 function infectionPlanText(botCount, participant){var count=Math.max(2,Math.min(64,Number(botCount)||6)),zero=SightlineModeRules.infectionPatientZeroCount(count,count),who=participant||'you';return count+' AI bots + '+who+' · '+zero+' Patient Zero after 10s · '+(count-zero)+' survivor bots + '+who+' remain';}
+function initializeAdventureFirstPerson() {
+  camera.position.set(P.x, P.y + 1.65 - P.crouch * 0.5 - P.prone * 0.7, P.z);
+  camera.rotation.set(P.pitch, P.yaw, 0);
+  if (camera.fov !== baseFov) {
+    camera.fov = baseFov;
+    camera.updateProjectionMatrix();
+  }
+  gunFor(cur).visible = P.alive;
+}
 function beginRound() {
   if (audio()) {}
   var adventureMode=!MP.on&&R.adv&&R.mode==='outbreak';
@@ -14221,6 +14234,7 @@ function beginRound() {
   hideOverlays(); el.hud.hidden = false; $('#touch').hidden = !touchMode;
   if (touchMode) enterTouchSession();
   Object.keys(guns).forEach(function (k) { guns[k].visible = (k === cur); });
+  if (adventureMode && P.alive) initializeAdventureFirstPerson();
   nextFire = T + 0.6; freeLook = false;
   updateHud();
   if (infectedMode) showMsg('HORROR CITY · INFECTION', infectionPlanText(nm,'you')+'. Survive '+Math.round(CFG.roundTime)+' seconds.', 3100);
@@ -17827,7 +17841,7 @@ new MutationObserver(function () {
       g.fillStyle='rgba(88,72,49,.32)';g.fillRect(-99,-230,43,39);g.fillRect(189,10,61,59);g.fillRect(34,207,51,42);g.fillRect(-245,-7,46,39);g.fillRect(276,5,33,29);g.fillRect(291,78,53,55);g.restore();
     };
     map.desc='Follow the Haneul road north from the village market to the multi-gate Royal Castle, or take the northern relay trail to Northfield farms. Timberline reaches a gated palisade village; Eastwatch road branches south to the infected Southmarch ruins. Existing Haneul, Geumseong, forts, missions and reinforcements remain active.';
-    map.tag='DEV17.49 · Territorial Outbreak WIP02 · 800 m × 500 m Adventure world';
+    map.tag='Territorial Outbreak · 800 m × 500 m Adventure world';
     map.notes=(map.notes||[]).concat([
       ['Northwind Relay','A signal outpost and two shelters in the cold northern timber. Search the relay grounds for supplies and clear the infected nests.'],
       ['Eastwatch Village','A compact street-facing frontier settlement with enclosed homes, an inn, shops, workshops, a guardhouse, a paved well court, side lanes and solid street cover. The through-road stays open for squads and infected.'],
@@ -18042,7 +18056,7 @@ new MutationObserver(function () {
     var region=cellAt(P.x,P.z),activeChunks=0;
     S.chunks.forEach(function(c){if(c.active)activeChunks++;});
     var fps=typeof fpsMeasured==='number'?fpsMeasured:'--',draw=typeof frameStats!=='undefined'&&frameStats?frameStats.drawCalls:'--';
-    S.hud.textContent='DEV17.49 TERRITORIAL OUTBREAK · REGION '+key(region.i,region.j)+' · '+Math.round(map.area.x1-map.area.x0)+' × '+Math.round(map.area.z1-map.area.z0)+' m'
+    S.hud.textContent='ADVENTURE · TERRITORIAL OUTBREAK · REGION '+key(region.i,region.j)+' · '+Math.round(map.area.x1-map.area.x0)+' × '+Math.round(map.area.z1-map.area.z0)+' m'
       +'\nFPS '+fps+' · DRAWS '+draw+' · CHUNKS '+activeChunks+'/'+Array.from(S.chunks.values()).filter(function(c){return c.built;}).length+' · NAV BUILDS '+S.navBuilds
       +'\n'+p.name.toUpperCase()+' '+Math.round(Math.hypot(p.x-P.x,p.z-P.z))+' m · '+q.status.toUpperCase()+(z?' · '+z+' INFECTED':'')+'\n'+guide;
   }
@@ -19649,6 +19663,7 @@ html.touch-device .hud-edit-toggle span{font-size:12px;line-height:1.3;}
 
 </style>
 <style id="sightline-lobby-10-premium">
+.adventure-hud #topbar, .adventure-hud #alive { display:none!important; }
 /* ==========================================================================
    Lobby 10 - premium unified menu shell.
    One final layer: top bar, pill sub-navigation, Play (mission list + brief/deploy card)

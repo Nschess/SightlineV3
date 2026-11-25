@@ -127,3 +127,39 @@ test('candidate sensory helper is synchronized between Android runtime copies', 
     assert.match(page.html, /src=["']adventure-world-dev16\.js["']/);
   }
 });
+
+test('Adventure deployment replaces the lobby camera and initializes an uncached viewmodel', () => {
+  for (const {html} of pages) {
+    const gun = { visible: false };
+    const coordinates = {};
+    const context = {
+      P: { x: 42, y: 3, z: -19, crouch: 0, prone: 0, pitch: 0.2, yaw: -0.7, alive: true },
+      camera: {
+        fov: 50,
+        position: { set: (...v) => { coordinates.position = v; } },
+        rotation: { set: (...v) => { coordinates.rotation = v; } },
+        updateProjectionMatrix() { coordinates.projected = true; }
+      },
+      baseFov: 70,
+      cur: 'pistol',
+      gunFor(id) { assert.equal(id, 'pistol'); return gun; }
+    };
+    vm.runInNewContext(functionSource(html, 'initializeAdventureFirstPerson') + '\ninitializeAdventureFirstPerson()', context);
+    assert.deepEqual(coordinates, { position: [42, 4.65, -19], rotation: [0.2, -0.7, 0], projected: true });
+    assert.equal(gun.visible, true);
+    assert.match(functionSource(html, 'beginRound'), /state = 'live'[\s\S]*if \(adventureMode && P\.alive\) initializeAdventureFirstPerson\(\)/);
+  }
+});
+
+test('Adventure HUD hides the round strip only for local Adventure', () => {
+  for (const {html} of pages) {
+    const actual = [];
+    const context = { R: {key:'adventure'}, MP: {on:false}, ruleModeKey: r => r.key,
+      el: {hud:{classList:{toggle(name, enabled){actual.push([name, enabled]);}}}} };
+    vm.runInNewContext(functionSource(html, 'updateAdventureHudRouting') +
+      '\nupdateAdventureHudRouting(); MP.on=true; updateAdventureHudRouting(); MP.on=false; R.key="outbreak"; updateAdventureHudRouting();', context);
+    assert.deepEqual(actual, [['adventure-hud', true], ['adventure-hud', false], ['adventure-hud', false]]);
+    assert.match(html, /\.adventure-hud #topbar, \.adventure-hud #alive/);
+    assert.doesNotMatch(html, /DEV17\.49 TERRITORIAL OUTBREAK/);
+  }
+});
