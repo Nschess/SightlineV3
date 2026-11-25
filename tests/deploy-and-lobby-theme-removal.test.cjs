@@ -25,6 +25,12 @@ function productionOneLineFunction(page, name) {
   return match[0];
 }
 
+function productionGlobalLine(page, name) {
+  const match = page.match(new RegExp(`^var ${name} = \\{[^\\n]*\\};$`, 'm'));
+  assert.ok(match, `production ${name} global exists`);
+  return match[0];
+}
+
 function createDeployHarness() {
   const events = [];
   const elements = new Map();
@@ -57,7 +63,6 @@ function createDeployHarness() {
     R: { mode: 'tactical', bots: 3, mates: -1, ztime: 300, zinf: false },
     SOLO_INF: { on: false, chosen: false, playerInfected: false, playerRespawnT: 0, playerDown: false },
     SOLO_BOMB: { state: null },
-    MP: { on: false },
     P: { armor: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hp: 0 },
     MAPD: { spawn: { x: 12, z: -19 } },
     ME: { team: 'blue' }, ENEMY: 'red', TEAMS: { red: { name: 'Red' } },
@@ -93,7 +98,7 @@ function createDeployHarness() {
 
 function runProductionDeploy(page) {
   const harness = createDeployHarness();
-  const source = [productionOneLineFunction(page, 'ruleModeKey'), ...['startMatch', 'nextRound', 'beginRound'].map(name => productionFunction(page, name))].join('\n');
+  const source = [productionOneLineFunction(page, 'ruleModeKey'), productionGlobalLine(page, 'MP'), ...['startMatch', 'nextRound', 'beginRound'].map(name => productionFunction(page, name))].join('\n');
   vm.runInNewContext(source, harness.context, { timeout: 1000 });
   harness.context.startMatch();
   return harness;
