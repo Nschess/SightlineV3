@@ -11601,7 +11601,7 @@ function outbreakArmyVisibility(a,visible){
 function outbreakArmySkipMatrixUpdate(){}
 function outbreakArmyRenderBegin(dt){
   var s=HORDEVIEW;s.renderFrame=(s.renderFrame||0)+1;s.drawn.length=0;s.rendered=0;s.batchCreated=false;
-  var diagnostic = dev1751Perf && dev1751Perf.collect ? dev1751Perf : null;
+  var diagnostic = window.dev1751Perf && window.dev1751Perf.collect ? window.dev1751Perf : null;
   if (diagnostic) diagnostic.instanced = 0;
   s.matrixRoots=s.matrixRoots||[];s.matrixRoots.length=0;
   Object.keys(s.batches).forEach(function(k){var b=s.batches[k];b.count=0;b.mesh.count=0;b.mesh.visible=false;});
@@ -12487,7 +12487,7 @@ function adventureInvasionTick(dt) {
   if (ADVINF.moveT >= moveSlice) {
     var moveDt = Math.min(12, ADVINF.moveT * 11);
     ADVINF.moveT = Math.max(0, ADVINF.moveT - moveSlice);
-    var perf = dev1751Perf && dev1751Perf.collect;
+    var perf = window.dev1751Perf && window.dev1751Perf.collect;
     var moveStart = perf ? performance.now() : 0;
     invasionMoveDistant(moveDt);
     if (perf) perf[3] += performance.now() - moveStart;

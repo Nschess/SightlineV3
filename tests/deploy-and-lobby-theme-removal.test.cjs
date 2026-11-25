@@ -183,3 +183,89 @@ test('owner-provided lobby theme is bundled and routed for Offline, phone-host a
   assert.doesNotMatch(offline + phone + server, /sightline-main-theme\.wav/,
     'no stale theme URL remains active');
 });
+
+for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
+  for (const mode of ['fresh Adventure', 'restored Adventure', 'tactical']) {
+    test(target + ' submits consecutive player views: ' + mode, () => {
+      const {context: c} = createDeployHarness();
+      const THREE = require(path.join(assets, target, 'three.min.js'));
+      const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, .05, 200);
+      const gun = new THREE.Group(), records = [], views = [], faults = [];
+      camera.position.set(30, 24, 50);
+      camera.add(gun); scene.add(camera); gun.visible = false;
+      const noop = () => {};
+      Object.assign(c, {
+        THREE, scene, camera, baseFov: 72, guns: {pistol: gun}, gunFor: () => gun,
+        window: {}, ADVOUT: {ready: true}, ADVINF: {records},
+        HORDEVIEW: {list: [], drawn: [], batches: {}, records}, OB: {},
+        syncAdventureMapForMode: () => true, outbreakEnabled: () => c.R.adv, advClear: noop, advStart: () => c.invasionLoad(),
+        P0FrameDiag: {begin: () => null}, fpsWasPlaying: true, rafHzBest: 60, rafCount: 4,
+        last: 0, fpsN: 0, fpsT: 0, roundT: 90, frameStats: {}, scoreT: 5, radarT: 5, hudFrameT: 5,
+        playerCpuEma: 0, effectsCpuEma: 0, simCpuEma: 0, botCpuEma: 0, botStepAcc: 0, botStepTarget: .02,
+        renderCapAllows: () => true, effectiveRenderCap: () => 60, renderOfflineBots: () => false,
+        AREA:{x0:-50,x1:50,z0:-50,z1:50}, BOXES: [{minx:10,maxx:15,minz:-20,maxz:-18,top:.2}], PR: .3, sliding: false, speedFrac: 0, adsT: 0, vb: 1,
+        renderer: {info: {render: {calls: 1, triangles: 0}}, capabilities: {isWebGL2: false},
+          extensions: {has: () => false},
+          render(s, active) {
+            assert.equal(s, scene); assert.equal(active, camera); assert.equal(camera.parent, scene);
+            assert.equal(gun.parent, camera); assert.equal(gun.visible, true);
+            assert.ok(gun.position.z < -camera.near); assert.ok(gun.layers.test(camera.layers));
+            const pos = active.getWorldPosition(new THREE.Vector3());
+            views.push([pos.x, pos.y, pos.z]);
+          }}
+      });
+      for (const name of ['sampleRafCadence','requestAnimationFrame','updateLobbyPreviewForFrame','sampleFrame',
+        'mpSupplyTick','runOfflineBots','updateNades','tickStore','perfTick','updateEffects','syncBombWorldVisuals']) c[name] = noop;
+      c.R.adv = mode !== 'tactical'; c.R.mode = c.R.adv ? 'outbreak' : 'tactical'; c.P.bob = 0;
+      const names = ['startMatch','nextRound','beginRound','initializeAdventureFirstPerson','frame','groundAt',
+        'outbreakArmyRenderBegin','outbreakArmyRenderEnd','resolve','invasionLoad','invasionApplyPack','adventureInvasionTick'];
+      const blocks = names.map(name => {
+        const m = page.match(new RegExp('^function '+name+'\\([^\\n]*\\) *\\{[\\s\\S]*?^\\}', 'm'));
+        assert.ok(m, name); return m[0];
+      });
+      const hudElement = () => ({style: {setProperty: noop, removeProperty: noop}, classList: {toggle: noop}});
+      for (const key of ['rel','relf','scope','ret','xh','stance']) c.el[key] = hudElement();
+      scene.fog = new THREE.Fog(0, 1, 100);
+      Object.assign(c, {
+        S: {}, stick: {x:0,y:0}, slideCd:0, spaceActive:false, jumpQ:false,
+        held: key => key === 'right' || (key === 'crouch' && c.crouchHeld),
+        WEAPONS:{pistol:{speed:1,moveSpread:0,reload:1}}, soloInfectionPlayer:()=>false,
+        CURMAP:{id:'ashen_kingdom',fogN:10,fogF:100}, stepT:1,
+        invasionTargets:()=>[], invasionSites:()=>[], outbreakReset:()=>{c.ADVOUT.ready=true;return true;},
+        localStorage:{getItem:()=>mode === 'restored Adventure' ? JSON.stringify({v:1,map:'ashen_kingdom',records:[],elapsed:45}) : null},
+        gunKick:0, thornbloomViewKick:0, sunforgedViewKick:0, legendAdsCueLatched:false,
+        rEase:()=>0, reloadPresentation:()=>({}), drawT:0, legendTick:noop, legendInspectionTick:noop,
+        qaHideFPViewmodel:false, opticFov:()=>72, SightlineOptics:{has:()=>false}, selectedLegendaryFinish:()=>null
+      });
+      Object.assign(c.G,{drawDist:100,viewBob:0});
+      vm.runInNewContext([productionOneLineFunction(page,'ruleModeKey'),productionGlobalLine(page,'MP'),
+        ...blocks, productionFunction(page,'ceilingAt'), productionFunction(page,'updatePlayer')].join('\n'), c);
+      c.startMatch(); c.beginRound();
+      if (c.R.adv) {
+        assert.equal(c.ADVINF.loadFailed,false);
+        assert.equal(c.ADVINF.elapsed,mode === 'restored Adventure' ? 45 : 0);
+        c.HORDEVIEW.records = c.ADVINF.records;
+      }
+      for (let i=0; i<4; i++) {
+        c.crouchHeld = i > 0;
+
+        try { c.frame(16*(i+1)); } catch (e) { faults.push(e.message); }
+      }
+      assert.deepEqual(faults, [], 'submitted '+views.length+'/4 frames: '+faults.join(', '));
+      assert.equal(views.length, 4);
+      views.forEach(([x,y,z], i) => {
+        assert.ok(x > (i ? views[i-1][0] : 12));
+        assert.ok(Math.abs(y-(1.85 - .5*(1-Math.pow(.84,i))))<1e-8);
+        assert.equal(z,-19);
+      });
+      if (c.R.adv) {
+        let moves = 0;
+        Object.assign(c,{castleConversionTick:noop,outbreakTick:noop,outbreakAddBatch:noop,outbreakArmyTick:noop,
+          invasionMoveDistant:()=>moves++, invasionHudTick:noop});
+        Object.assign(c.ADVINF,{moveT:1,activateT:1,saveT:8}); c.ADVOUT.origins=[];
+        c.adventureInvasionTick(.016);
+        assert.equal(moves,1);
+      }
+    });
+  }
+}
