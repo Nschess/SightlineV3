@@ -3,7 +3,19 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.SightlineZombieHunt=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const STATES=['roam','investigate','search','chase','attack','recover'];
-function create(id){return {id:id||0,state:'roam',seen:null,heard:null,goal:null,goalAt:0,lastGoal:null,searchUntil:0,seenAt:-1e9,heardAt:-1e9,fail:0,stuck:0,lastX:null,lastZ:null,progressAt:0,changedAt:0,visits:0};}
+const SOUND_PROFILES=Object.freeze({footstep:{range:28,memory:3000},melee:{range:16,memory:2600},interaction:{range:52,memory:4800},gunfire:{range:152,memory:11000},combat:{range:122,memory:9500},explosion:{range:215,memory:14500},shout:{range:78,memory:7200},alarm:{range:230,memory:18000},vehicle:{range:178,memory:12500},decoy:{range:150,memory:10000}});
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function soundProfile(kind){return SOUND_PROFILES[kind]||SOUND_PROFILES.interaction;}
+function sound(kind,distance,walls,terrain,volume){
+  const p=soundProfile(kind),v=clamp(Number.isFinite(volume)?volume:1,.08,1.8),w=clamp(walls|0,0,4),h=clamp(terrain|0,0,3);
+  const range=p.range*v*Math.pow(.62,w)*Math.pow(.64,h),d=Math.max(0,Number.isFinite(distance)?distance:Infinity),strength=range>0?clamp(1-d/range,0,1):0;
+  return {heard:strength>.025,range,strength,memoryMs:p.memory};
+}
+function visualRange(base,movement,stance,walking){
+  const motion=clamp(Number.isFinite(movement)?movement:0,0,1),posture=stance==='prone'?.38:stance==='crouch'?.66:1;
+  return Math.max(3,(Number.isFinite(base)?base:43)*(.58+.62*motion)*posture*(walking?.72:1));
+}
+function create(id){return {id:id||0,state:'roam',seen:null,heard:null,heardKind:'',heardStrength:0,heardUntil:0,goal:null,goalAt:0,lastGoal:null,searchUntil:0,seenAt:-1e9,heardAt:-1e9,fail:0,stuck:0,lastX:null,lastZ:null,progressAt:0,changedAt:0,visits:0};}
 function state(h,s,t){if(h.state!==s){h.state=s;h.changedAt=t;}return h.state;}
 // Small deterministic orbit step for enemies attacking a stationary target.
 // Keeps a visible combat motion without changing attack range or damage.
@@ -102,7 +114,17 @@ function perceptionTargets(origin,primary,others,limit,targetsOut,distancesOut,c
   return afterId;
 }
 function seen(h,p,t){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;h.seen={x:p.x,z:p.z,y:p.y||0};h.seenAt=t;h.searchUntil=t+5000+(h.id%6)*600;if(h.state!=='chase'){h.goal=null;h.goalAt=0;}state(h,'chase',t);}
-function hear(h,p,t){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;if(t-h.seenAt<1500)return;if(t-h.heardAt<850)return;h.heard={x:p.x,z:p.z,y:p.y||0};h.heardAt=t;if(h.state==='roam'||h.state==='search'||h.state==='recover'){h.goal=null;state(h,'investigate',t);}}
+function hear(h,p,t,strength,memoryMs,kind){
+  if(!h||!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return false;
+  const detailed=arguments.length>=4,quality=clamp(Number.isFinite(strength)?strength:.5,0,1),age=t-h.heardAt;
+  if(t-h.seenAt<(detailed?1200:1500))return false;
+  if(detailed){if(age<600&&quality<(h.heardStrength||0)+.08)return false;if(age<180&&quality<=(h.heardStrength||0))return false;}
+  else if(age<850)return false;
+  h.heard={x:p.x,z:p.z,y:p.y||0};h.heardAt=t;h.heardKind=SOUND_PROFILES[kind]?kind:'interaction';h.heardStrength=quality;
+  h.heardUntil=detailed?t+Math.max(SOUND_PROFILES.interaction.memory,Number.isFinite(memoryMs)?memoryMs:0):t+SOUND_PROFILES.interaction.memory;
+  if(h.state==='roam'||h.state==='search'||h.state==='recover'||(detailed&&h.state==='investigate')){h.goal=detailed?{...h.heard}:null;h.goalAt=t;state(h,'investigate',t);}
+  return true;
+}
 function candidate(h,N,x,y,z,min,max,rand){if(!N||!N.nodes||!N.nodes.length||!N.edges)return null;
   // Real game graphs expose nearest lookup through SightlineNav.nearest(N,...).
   // Keep support for the compact NAV.nearest() adapter used by test/custom graphs.
@@ -126,7 +148,7 @@ function goal(h,N,p,t,rng){const rand=rng||Math.random,x=p.x,z=p.z,y=p.y||0;
     state(h,t-h.seenAt<=1200?'chase':'search',t);
   }
   if(h.state==='chase'&&t-h.seenAt>1200){h.goal=h.seen?{...h.seen}:null;state(h,'search',t);}
-  if(h.state==='investigate'&&t-h.heardAt>6500){h.heard=null;h.goal=null;state(h,'roam',t);}
+  if(h.state==='investigate'&&(h.heardUntil>0?t>h.heardUntil:t-h.heardAt>6500)){h.heard=null;h.heardUntil=0;h.goal=null;state(h,'roam',t);}
   if(h.state==='search'&&t>h.searchUntil){h.goal=null;h.seen=null;state(h,'roam',t);}
   if(h.state==='recover'&&t-h.changedAt>1200){h.goal=null;state(h,'roam',t);}
   const arrived=h.goal&&Math.hypot(h.goal.x-x,h.goal.z-z)<1.25&&Math.abs(h.goal.y-y)<.6;
@@ -154,5 +176,5 @@ function progress(h,x,z,t,trying){if(!trying){h.lastX=x;h.lastZ=z;h.progressAt=t
   if(d>.6){h.fail=0;h.stuck=0;return false;}
   h.stuck++;blocked(h,t);return true;
 }
-return {STATES,create,seen,hear,goal,blocked,progress,state,attackStrafe,nearestTargets,perceptionTargets};
+return {STATES,SOUND_PROFILES,soundProfile,sound,visualRange,create,seen,hear,goal,blocked,progress,state,attackStrafe,nearestTargets,perceptionTargets};
 });

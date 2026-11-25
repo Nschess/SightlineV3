@@ -22,7 +22,7 @@ function legacyServerNearest(z, humans) {
   const rows=[];
   for (const p of humans) {
     const dx=p.x-z.x,dz=p.z-z.z,d2=dx*dx+dz*dz;
-    if(d2<44*44&&Math.abs(p.y-z.y)<5)rows.push({p,dx,dz,d2});
+    if(d2<56*56&&Math.abs(p.y-z.y)<5)rows.push({p,dx,dz,d2});
   }
   rows.sort((a,b)=>a.d2-b.d2);
   return rows.slice(0,5);
@@ -88,7 +88,7 @@ test('offline outbreak uses shared bounded scan while retaining LOS, team-load a
     const start=page.indexOf('function stepOutbreakZombie('),end=page.indexOf('\nfunction stepZombie(',start);
     assert.ok(start>=0&&end>start,`${platform} Outbreak loop exists`);
     const body=page.slice(start,end);
-    assert.match(body,/SightlineZombieHunt\.perceptionTargets\(u, P, mates, 5, candidates, candidateDistances, u\.huntCandidateCursor, 43, 5, u\.tgt\)/);
+    assert.match(body,/SightlineZombieHunt\.perceptionTargets\(u, P, mates, 5, candidates, candidateDistances, u\.huntCandidateCursor, 60, 5, u\.tgt\)/);
     assert.match(body,/outbreakTargetLoad\(a, u\) \* 8/);
     assert.match(body,/u\.tgt === a \? 5 : 0/);
     assert.match(body,/losClear\(/);

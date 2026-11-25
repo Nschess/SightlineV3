@@ -1,3 +1,36 @@
+# DEV17.53 → Main Adventure Integration Candidate
+
+Candidate: `work/DEV17.53-MAIN-ADVENTURE-INTEGRATION-01`
+Branch: `codex/dev1753-adventure-integration`
+Base: `77fa265a9ab96c9429011c437da5ee980c51e575` (local main baseline; remote freshness not verified).
+Stable main, DEV17.52, DEV17.53, and the original checkout are not modified.
+
+## Current integration state
+
+- Commit `fc45ee7` adds an isolated Adventure rules profile and UI selection while preserving the existing Outbreak key and other mode profiles.
+- The current uncommitted phase ports Ashen Kingdom, the persistent invasion/garrison lifecycle, Adventure startup/update/return routes, soldier save/load, and the streamed world module into both Offline and phone-host pages. Main's ordinary Outbreak wave path remains routed through `outbreakTick`.
+- Added shared runtime dependencies: `castle-soldier-state.js` and `adventure-world-dev16.js`. Phone-host server/native allowlists, 51-file asset hashes, source hashes, and the host-page hash pin now include them.
+- Extended the existing optimized `zombie-hunt.js` helper with the missing Adventure sound-profile, occlusion and visual-range APIs without replacing main's bounded target-scanning implementation. Actual player, NPC and explosion sources now enqueue Adventure sound events; Adventure does not use the old direct nearby-zombie player-gunshot shortcut. NPC gunfire remains unsuppressed by player stealth.
+- Kept the candidate phone-host navigation copy aligned with Offline's already-present candidate-score-before-reservation-scan optimization.
+
+## Focused source evidence
+
+- Focused Adventure, mode, Outbreak, multiplayer path, bot tactics, rules/back-navigation and mobile-source suite: 71/71 passed. The suite includes new production-route assertions for mode startup, persistent soldier save/load, player/NPC/explosion noise events, and spatially bounded dormant-zombie wake behavior.
+- `node tests/phase2-android-asset-parity.mjs`: 51/51 phone-host manifest files, 116/116 Android source hashes, 17/17 shared libraries, both page script syntax, native page pin, and module routes passed.
+- Inline production script syntax parsing passed for both pages. `node --check` passed on both helper copies, soldier-state modules and world modules.
+- Actual browser/WebGL gameplay, rendered combat, movement FPS and physical Android remain UNVERIFIED. `outbreak-offline-runtime.cjs` stops at `Cannot find module 'playwright'` before launch; no browser was started, and browser testing is outside the current request.
+- Two additional legacy checks are not valid gates for this candidate: `android-formation-parity.test.cjs` expects an absent prechange rollback fixture; `lobby10-lan-smoothing-integration.test.mjs` expects byte-identical lobby CSS and only a page-pin Android delta, while this baseline already has platform CSS divergence and this Adventure integration intentionally adds two routed Android assets. Their direct assertions were not used to override the focused checks above.
+
+## Next steps
+
+1. Review the exact integration diff and source/asset inventories.
+2. Commit the verified source/Android integration phase to this isolated branch, then continue any independent integration defects. Do not merge, push, deploy or modify main.
+3. Keep rendered gameplay, Android build/device, live LAN and performance gates UNVERIFIED until their authorized environments are available.
+
+Rollback: candidate-only changes can be reverted by resetting this isolated branch to its previously committed `fc45ee7` phase; do not apply that operation to any other worktree.
+
+---
+
 # Sightline V3 — Correct Original Map Restoration
 
 Candidate: `world-realism-overhaul-20261111/map-original-baseline-restoration-20261112/DEV`  
