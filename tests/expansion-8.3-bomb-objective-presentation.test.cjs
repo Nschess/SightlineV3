@@ -18,7 +18,10 @@ test('Offline and LAN pages render A/B sites, carried/dropped/planted device sta
     assert.match(page, /phase==='dropped'\|\|phase==='planted'/, label + ' must place the bomb prop at its authoritative world position');
     assert.match(page, /use\.action==='plant'/, label + ' must show the physical plant placement animation');
     assert.match(page, /function updateBombHudProgress\(/, label + ' must show hold progress in the HUD');
-    assert.match(page, /syncBombWorldVisuals\(now\);\s*try\s*\{ renderer\.render/, label + ' must update objective presentation in the actual render loop');
+    const frame = page.match(/^function frame\(now\) \{[\s\S]*?^\}/m);
+    assert.ok(frame, label + ' must have a production frame loop');
+    assert.match(frame[0], /syncBombWorldVisuals\(now\);(?:(?!renderer\.render)[\s\S])*renderer\.render\(scene, camera\)/,
+      label + ' must update objective presentation before submitting the world render');
     assert.match(page, /carrierName|CARRIER /, label + ' must visibly identify the carrier');
     assert.match(page, /plantedBy|PLANTED BY/, label + ' must identify the planter');
     assert.match(page, /defusedBy|DEFUSED/, label + ' must identify the defuser');
