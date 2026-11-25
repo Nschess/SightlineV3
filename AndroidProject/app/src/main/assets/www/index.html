@@ -2382,7 +2382,7 @@ function loadObj(key, def) {
   try { var j = JSON.parse(localStorage.getItem(key) || 'null'); if (j) Object.keys(def).forEach(function (k) { if (typeof j[k] === typeof def[k]) o[k] = j[k]; }); } catch (e) {}
   return o;
 }
-function saveObj(key, o) { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} }
+function saveObj(key, o) { try { localStorage.setItem(key, JSON.stringify(o)); if(key===R_KEY&&o===R&&MODE_PROFILES){MODE_PROFILES[ruleModeKey(R)]=SightlineModeRules.ruleModeProfile(R,DEF_R);localStorage.setItem(MODE_PROFILES_KEY,JSON.stringify(MODE_PROFILES));} } catch (e) {} }
 /* ---------- match rules ---------- */
 var DIFF = {
   recruit: { name: 'Recruit', aim: 0.7, react: 1.35, dmg: 0.75, hp: 0.85, note: 'Slow to react, poor aim, soft targets. Good for learning the maps.' },
@@ -2390,18 +2390,25 @@ var DIFF = {
   veteran: { name: 'Veteran', aim: 1.15, react: 0.85, dmg: 1.1, hp: 1.1, note: 'Quicker reactions, tighter aim, a little tougher.' },
   elite: { name: 'Elite', aim: 1.3, react: 0.7, dmg: 1.25, hp: 1.25, note: 'They snap to you fast and hit hard. Bring a plan.' }
 };
-var DEF_R = { diff: 'regular', mode: 'tactical', bots: 0, mates: 0, ffaKills: 20, ffaTime: 300, bombBestOf: 7, bombTime: 90, bombSeconds: 35, plantSeconds: 4, defuseSeconds: 6, zcap: 24, ztime: 180, zinf: 1, zhorde: 1, rounds: 5, time: 100, cash: 800 };
+var DEF_R = { diff: 'regular', mode: 'tactical', adv: 0, bots: 0, mates: 0, ffaKills: 20, ffaTime: 300, bombBestOf: 7, bombTime: 90, bombSeconds: 35, plantSeconds: 4, defuseSeconds: 6, zcap: 24, ztime: 180, zinf: 1, zhorde: 1, advGrowth: 200, advSquad: 6, advInfection: 0.5, advGarrison: 20, advRoyal: 40, rounds: 5, time: 100, cash: 800 };
 var R_KEY = 'sightline.rules.v1', R = loadObj(R_KEY, DEF_R);
 Object.keys(DEF_R).forEach(function(k){if(R[k]===undefined)R[k]=DEF_R[k];});
 if (!DIFF[R.diff]) R.diff = 'regular';
+if(R.mode==='adventure'){R.mode='outbreak';R.adv=1;}
 if (!['tactical','outbreak','infection','ffa','bomb'].includes(R.mode)) R.mode = 'tactical';
+R.adv=R.mode==='outbreak'&&!!R.adv?1:0;
+var MODE_PROFILES_KEY='sightline.rules.mode-profiles.v1',MODE_PROFILES={};
+try{var loadedModeProfiles=JSON.parse(localStorage.getItem(MODE_PROFILES_KEY)||'{}');if(loadedModeProfiles&&typeof loadedModeProfiles==='object'&&!Array.isArray(loadedModeProfiles))MODE_PROFILES=loadedModeProfiles;}catch(e){}
+function ruleModeKey(r){return SightlineModeRules.ruleModeKey(r||R);}
+function selectRuleMode(next){return SightlineModeRules.selectRuleMode(R,MODE_PROFILES,next,DEF_R);}
 function applyRules() {
   if(R.mode==='infection'&&R.bots>0&&R.bots<2){R.bots=2;saveObj(R_KEY,R);}
   var bombSettings=SightlineModeRules.settings({bestOf:R.bombBestOf,roundSeconds:R.bombTime,bombSeconds:R.bombSeconds,plantSeconds:R.plantSeconds,defuseSeconds:R.defuseSeconds});
   R.bombBestOf=bombSettings.bestOf;R.bombTime=bombSettings.roundSeconds;R.bombSeconds=bombSettings.bombSeconds;R.plantSeconds=bombSettings.plantSeconds;R.defuseSeconds=bombSettings.defuseSeconds;
   R.ffaKills=Math.max(5,Math.min(100,Math.round(Number(R.ffaKills)||20)));R.ffaTime=Math.max(60,Math.min(900,Math.round(Number(R.ffaTime)||300)));
-  if(R.mode==='outbreak'&&R.mates>56){R.mates=56;saveObj(R_KEY,R);} CFG.winRounds = R.mode==='bomb' ? Math.ceil(R.bombBestOf/2) : R.mode==='ffa' ? 1 : R.rounds;
-  CFG.roundTime = R.mode === 'infection' ? Math.max(90,R.ztime) : R.mode === 'outbreak' ? (R.zinf ? 999999 : R.ztime) : R.mode==='ffa' ? Math.max(60,Math.min(900,R.ffaTime)) : R.mode==='bomb' ? SightlineModeRules.settings({roundSeconds:R.bombTime}).roundSeconds : R.time;
+  if(R.mode==='outbreak'&&R.adv){R.advGrowth=Math.max(0,Math.min(400,Math.round((Number(R.advGrowth)||0)/100)*100));R.advSquad=Math.max(0,Math.min(64,Math.round(Number(R.advSquad)||0)));R.advInfection=[0.25,0.5,0.75].indexOf(Number(R.advInfection))>=0?Number(R.advInfection):0.5;R.advGarrison=20;R.advRoyal=40;}
+  if(R.mode==='outbreak'&&!R.adv&&R.mates>56){R.mates=56;saveObj(R_KEY,R);} CFG.winRounds = R.mode==='bomb' ? Math.ceil(R.bombBestOf/2) : R.mode==='ffa'||R.adv ? 1 : R.rounds;
+  CFG.roundTime = R.mode === 'infection' ? Math.max(90,R.ztime) : R.mode === 'outbreak' ? (R.zinf||R.adv ? 999999 : R.ztime) : R.mode==='ffa' ? Math.max(60,Math.min(900,R.ffaTime)) : R.mode==='bomb' ? SightlineModeRules.settings({roundSeconds:R.bombTime}).roundSeconds : R.time;
   CFG.startMoney = R.cash;
 }
 applyRules();
@@ -12002,7 +12009,7 @@ var SPEC = {
 var SET_TABS = [['video', 'Graphics'], ['audio', 'Audio'], ['controls', 'Controls'], ['play', 'Gameplay'], ['network', 'Network']];
 var MOBILE_SET_TABS = [['video', 'Graphics'], ['controls', 'Controls'], ['mobilehud', 'HUD'], ['audio', 'Audio'], ['play', 'Gameplay'], ['network', 'Network']];
 var RULE_SPEC = [
-  { k: 'mode', l: 'Game mode', opts: [['tactical', 'Tactical'], ['ffa', 'Free-for-All'], ['bomb', 'Bomb Defusal'], ['outbreak', 'Outbreak'], ['infection', 'Zombie Infection']], h: 'FFA: every player is an opponent. Bomb: attackers plant at A or B; defenders stop or defuse. Infection: Blue and Red are allies during a 10-second incubation; a roster-scaled group of Patient Zero is selected. Outbreak: defend together against waves.' },
+  { k: 'mode', l: 'Game mode', opts: [['tactical', 'Tactical'], ['ffa', 'Free-for-All'], ['bomb', 'Bomb Defusal'], ['outbreak', 'Outbreak'], ['infection', 'Zombie Infection'], ['adventure', 'Adventure']], h: 'Adventure is a persistent kingdom campaign with outbreak origins and permanent castle armies. Outbreak remains wave survival.' },
   { k: 'diff', l: 'Bot skill', opts: Object.keys(DIFF).map(function (k) { return [k, DIFF[k].name]; }) },
   { k: 'bots', l: 'Enemy bots', opts: [[0, 'Auto'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8'], [10, '10'], [12, '12'], [14, '14'], [16, '16'], [20, '20'], [24, '24'], [32, '32'], [40, '40'], [48, '48'], [56, '56'], [64, '64']], h: 'Tactical, FFA and Bomb enemy roster. FFA counts bots in addition to you; Bomb shares the 64 AI cap across both teams.' },
   { k: 'mates', l: 'Allied bots', opts: [[-1, 'None']].concat([[0, 'Auto'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8'], [10, '10'], [12, '12'], [14, '14'], [16, '16'], [20, '20'], [24, '24'], [32, '32'], [40, '40'], [48, '48'], [56, '56'], [64, '64']]), h: 'Teammates fight beside you. Enemy and allied bots share the 64 AI cap.' },
@@ -12010,6 +12017,11 @@ var RULE_SPEC = [
   { k: 'zinf', m: 'o', l: 'Outbreak length', opts: [[1, 'Infinity ∞'], [0, 'Timed']], h: 'Infinity has no clock: each wave is bigger and tougher, supply drops arrive between waves, and the run ends only when you fall.' },
   { k: 'zhorde', m: 'o', l: 'Horde size', opts: [[0.75, 'Light'], [1, 'Normal'], [1.5, 'Heavy'], [2, 'Swarm']], h: 'Scales how many Hollowed each wave brings, from the very first wave.' },
   { k: 'ztime', m: 'o', l: 'Timed length', ifx: 'timed', opts: [[120, '2:00'], [180, '3:00'], [240, '4:00'], [300, '5:00']] },
+  { k: 'advGrowth', m: 'adv', l: 'Persistent zombies / min', opts: [[0, 'Off'], [100, '100'], [200, '200'], [300, '300'], [400, '400']], h: 'New zombies arrive in staggered groups at fixed outbreak origins.' },
+  { k: 'advSquad', m: 'adv', l: 'Starting allied squad', opts: [[0, 'None'], [2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12'], [16, '16'], [32, '32'], [64, '64']], h: 'Your companions are independent of the permanent castle garrisons.' },
+  { k: 'advInfection', m: 'adv', l: 'Infection pressure', opts: [[0.25, 'Low'], [0.5, 'Standard'], [0.75, 'High']], h: 'Controls infection pressure under the existing Adventure combat rules.' },
+  { k: 'advGarrison', m: 'adv', l: 'Defenders per standard castle', fixed: '20 assigned soldiers', h: 'Permanent assignment; distant forces use lightweight simulation.' },
+  { k: 'advRoyal', m: 'adv', l: 'Royal Castle elite guards', fixed: '40 Royal Guards', h: 'Elite defenders are tracked separately from player allies.' },
   { k: 'rounds', m: 't', l: 'Rounds to win', opts: [[3, '3'], [5, '5'], [8, '8'], [10, '10']] },
   { k: 'time', m: 't', l: 'Round time', opts: [[60, '1:00'], [100, '1:40'], [150, '2:30'], [180, '3:00']] },
   { k: 'ffaKills', m: 'ffa', l: 'Kills to win', opts: [[10, '10'], [20, '20'], [30, '30'], [50, '50']] },
@@ -12027,13 +12039,14 @@ function objOf(o) { return o === 'S' ? S : o === 'R' ? R : G; }
 function defOf(o) { return o === 'S' ? DEF_OPTS : o === 'R' ? DEF_R : DEF_G; }
 function persist(o) { if (o === 'S') saveCtl(); else if (o === 'R') saveObj(R_KEY, R); else saveObj(G_KEY, G); }
 function setVal(o, k, v, commit) {
-  objOf(o)[k] = v; if (commit !== false) persist(o);
+  if(o==='R'&&k==='mode'){if(!selectRuleMode(v))return;}else objOf(o)[k] = v; if (commit !== false) persist(o);
   if (o === 'S' && k === 'fov') baseFov = S.fov;
   if (o === 'S') renderStrip();
   if (o === 'R') { applyRules(); refreshSpec(); renderOps(); }
   else if (o === 'G') { if (k === 'fpsCap') { renderNextDue = 0; renderCap = -1; resetFpsWindow(); scheduleVideoApply(); } else if (k === 'renderScale' || k === 'adaptive' || k === 'fastMode') scheduleVideoApply(); else if (k === 'shadows' || k === 'brightness') applyG(); else if (k.indexOf('xh') === 0) applyXh(); else if (k === 'master' || k === 'sfxVol' || k === 'uiVol') applyAudio(); else applyHud(); }
 }
 function squadText() {
+  if(ruleModeKey(R)==='adventure')return 'Adventure · persistent kingdom campaign. The outbreak rate and starting squad use their own saved rules; the three standard garrisons are fixed at 20 each and the Royal Castle at 40 elite guards.';
   if (R.mode === 'infection') { var count=Math.max(2,Math.min(64,R.bots||6)); return 'Zombie Infection · The selected number is AI bots, in addition to you ('+count+' bots = '+(count+1)+' participants). Bots start as allied Red/Blue survivors; two become Patient Zero after 10 seconds. If infected, you respawn as Hollowed and can hunt survivors; sunrise awards the survivor side.'; }
   if (R.mode === 'outbreak') { var allies = outbreakSelectedAllies(), requested = R.mates < 0 ? 'no allies requested' : (R.mates || 'auto') + ' requested'; return 'Outbreak · ' + requested + ' → ' + allies + ' survivor bot' + (allies === 1 ? '' : 's') + ' will spawn with you (' + (allies + 1) + ' squad members including you); up to ' + Math.min(R.zcap, 64 - allies) + ' Hollowed can be active at once within the shared 64-AI limit. The player is separate from the bot count. Allies spawn first; the active Hollowed cap uses the slots left after your squad. Teammates reload normally, cover and flank; allies bitten by the Hollowed turn. ' + (R.zinf ? 'Infinity: ever bigger waves, no clock, the run ends when you fall. ' : ''); }
   var f = R.bots ? R.bots : 'auto', m = R.mates < 0 ? 0 : (R.mates ? R.mates : 'auto');
@@ -12042,9 +12055,9 @@ function squadText() {
 }
 function refreshSpec() {
   $('#s-clock').textContent = CFG.roundTime > 99999 ? 'No limit' : CFG.roundTime + ' s';
-  $('#s-win').textContent = (R.mode === 'outbreak' && R.zinf) ? 'Until you fall' : 'First to ' + CFG.winRounds;
+  $('#s-win').textContent = R.adv ? 'Persistent campaign' : (R.mode === 'outbreak' && R.zinf) ? 'Until you fall' : 'First to ' + CFG.winRounds;
   $('#s-cash').textContent = money(CFG.startMoney);
-  $('#s-bots').textContent = R.mode === 'infection' ? 'Infected chase' : R.mode === 'outbreak' ? 'Hollowed waves' : R.bots ? R.bots + ' opponents' : '3 to 7 opponents';
+  $('#s-bots').textContent = R.adv ? 'Persistent invasion' : R.mode === 'infection' ? 'Infected chase' : R.mode === 'outbreak' ? 'Hollowed waves' : R.bots ? R.bots + ' opponents' : '3 to 7 opponents';
 }
 
 /* ---------- menu: builders ---------- */
@@ -12129,28 +12142,31 @@ function panelHtml(t) {
     var mapBombSites=R.mode==='bomb'?soloBombPrepareSites():null;
     h = '<section class="operations-table" aria-label="Operations Table"><div class="ops-table-meta"><span>OPERATIONS TABLE · ARENA INTELLIGENCE</span><strong>'+(R.mode==='bomb'?'BOMB DEFUSAL · A / B SITES':'LIVE DEPLOYMENT MAP')+'</strong></div>'+hd('Operations Table', CURMAP.tag) + '<div class="ops-map-layout"><figure class="ops-map-window"><div class="ops-map-art" id="mn-mapsvg">' + mapSvg(CURMAP) + '</div><figcaption><span>SELECTED ARENA</span><strong>'+esc(CURMAP.name)+'</strong></figcaption></figure><aside class="ops-map-brief"><span class="ops-kicker">'+(R.mode==='bomb'?'BOMB DEFUSAL · ROUTE PLAN':'TACTICAL RECONNAISSANCE')+'</span><h3>'+esc(CURMAP.name)+'</h3><p>'+CURMAP.desc+'</p><ul>' + CURMAP.notes.map(function (n) { return '<li><b>' + n[0] + '</b><span>' + n[1] + '</span></li>'; }).join('') + '</ul><p class="small">'+(R.mode==='bomb'?'A/B sites come from this arena’s configured objective data. Reachable plant points are checked before deployment.':'Preview is derived from this arena’s authored geometry, callouts, and spawn zones.')+'</p>'+(R.mode==='bomb'?'<div class="ops-site-pair"><div class="ops-site" data-site="a"><i>A</i><b>PLANT SITE A</b><small>'+(mapBombSites?'ROUTE READY':'ROUTE CHECK AT DEPLOY')+'</small></div><div class="ops-site" data-site="b"><i>B</i><b>PLANT SITE B</b><small>'+(mapBombSites?'ROUTE READY':'ROUTE CHECK AT DEPLOY')+'</small></div></div>':'')+'</aside></div><div class="ops-picker-head"><span>SELECT DEPLOYMENT ARENA</span><span>'+MAPS.length+' AUTHORED MAPS</span></div><div class="mappick" data-pick></div></section>';
   } else if (t === 'rules') {
-    var lock = !canPick(), bombPlanSites=R.mode==='bomb'?soloBombPrepareSites():null, mobileRuleGroup='';
+    var lock = !canPick(), bombPlanSites=R.mode==='bomb'?soloBombPrepareSites():null, mobileRuleGroup='', selectedRuleMode=ruleModeKey(R);
     var bombPlan=R.mode==='bomb'?'<section class="ops-bomb-plan" aria-label="Bomb Defusal A and B operations plan"><div class="ops-bomb-map">'+mapSvg(CURMAP)+'</div><div class="ops-bomb-info"><span class="ops-kicker">OPERATIONS TABLE · '+esc(CURMAP.tag)+'</span><h3>'+esc(CURMAP.name)+' · BOMB PLAN</h3><p>Configure the live Bomb Defusal rules below. The map shows this arena’s actual A/B objective markers; route validation remains in the game’s deployment checks.</p><div class="ops-site-pair"><div class="ops-site" data-site="a"><i>A</i><b>ATTACK / DEFEND SITE</b><small>'+(bombPlanSites?'SITE DATA READY':'SITE VALIDATION PENDING')+'</small></div><div class="ops-site" data-site="b"><i>B</i><b>ATTACK / DEFEND SITE</b><small>'+(bombPlanSites?'SITE DATA READY':'SITE VALIDATION PENDING')+'</small></div></div></div></section><h3 class="ops-rule-heading">MATCH PARAMETERS</h3>':'';
     h = '<button class="btn ghost sl-match-rules-back" type="button" data-act="rules-back" aria-label="Back to match setup">' + (touchMode ? '<svg class="sl-back-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg><span>Back</span>' : '← Back') + '</button>' + (R.mode==='bomb'?hd('Bomb Defusal', 'OPERATIONS TABLE · ROUND CONFIGURATION'):hd('Match rules', 'Applies to the next match')) + bombPlan + '<p>' + DIFF[R.diff].note + (lock ? ' These are locked during a match.' : '') + '</p>' + RULE_SPEC.filter(function (it) {
-      if (['zcap','zinf','zhorde','ztime'].includes(it.k) && R.mode !== 'outbreak') return false;
-      if (R.mode === 'infection' && ['mates','rounds','time','cash'].includes(it.k)) return false;
-      if (R.mode === 'ffa' && ['mates','rounds','time'].includes(it.k)) return false;
-      if (R.mode === 'bomb' && ['rounds','time'].includes(it.k)) return false;
-      if (it.k === 'mates') return R.mode !== 'infection' && R.mode !== 'ffa';
-      if (it.k === 'bots') return R.mode !== 'outbreak';
-      if (it.m === 't') return R.mode === 'tactical';
-      if (it.m === 'o') return R.mode === 'outbreak' || R.mode === 'infection';
-      if (it.m) return it.m === R.mode;
+      if(it.k==='mode')return true;
+      if(selectedRuleMode==='adventure')return it.k==='diff'||it.k==='cash'||it.m==='adv';
+      if (['zcap','zinf','zhorde','ztime'].includes(it.k) && selectedRuleMode !== 'outbreak') return false;
+      if (selectedRuleMode === 'infection' && ['mates','rounds','time','cash'].includes(it.k)) return false;
+      if (selectedRuleMode === 'ffa' && ['mates','rounds','time'].includes(it.k)) return false;
+      if (selectedRuleMode === 'bomb' && ['rounds','time'].includes(it.k)) return false;
+      if (it.k === 'mates') return selectedRuleMode !== 'infection' && selectedRuleMode !== 'ffa';
+      if (it.k === 'bots') return selectedRuleMode !== 'outbreak';
+      if (it.m === 'adv') return false;
+      if (it.m === 't') return selectedRuleMode === 'tactical';
+      if (it.m === 'o') return selectedRuleMode === 'outbreak' || selectedRuleMode === 'infection';
+      if (it.m) return it.m === selectedRuleMode;
       return true;
     }).map(function (it) {
-      var infectionBotRule = it.k === 'bots' && R.mode === 'infection', ffaBotRule=it.k==='bots'&&R.mode==='ffa', bombBotRule=it.k==='bots'&&R.mode==='bomb', bombMateRule=it.k==='mates'&&R.mode==='bomb';
+      var infectionBotRule = it.k === 'bots' && selectedRuleMode === 'infection', ffaBotRule=it.k==='bots'&&selectedRuleMode==='ffa', bombBotRule=it.k==='bots'&&selectedRuleMode==='bomb', bombMateRule=it.k==='mates'&&selectedRuleMode==='bomb';
       var label = infectionBotRule ? 'Infection AI bots' : ffaBotRule ? 'FFA opponents' : bombBotRule ? 'Bomb enemy bots' : bombMateRule ? 'Bomb allied bots' : it.k === 'mates' && R.mode === 'outbreak' ? 'Survivor squad bots' : it.l;
       var help = infectionBotRule ? 'Bot count does not include you. Auto = 6 bots (7 participants); choose 2–64 bots plus you. All bots are allied during incubation; two become Patient Zero after 10 seconds.' : ffaBotRule ? 'Independent opponents in addition to you. Every combatant can target every other combatant. Maximum 64 bots plus the player.' : bombBotRule ? 'Enemy bots for a 5-player default roster. Select 1–32; both teams share a maximum 64-bot roster.' : bombMateRule ? 'Bots on your team; Auto keeps a default 5v5. The host player is counted separately.' : it.k === 'mates' && R.mode === 'outbreak' ? '64 is the requested survivor count, not 64 allies: the shared 64-AI limit caps survivors at 56 so up to 8 Hollowed can be active. The player is separate; a Squad 57 display means you plus 56 survivor bots.' : it.h;
       var options=infectionBotRule?it.opts.filter(function(p){return p[0]!==1;}):bombBotRule?it.opts.filter(function(p){return p[0]<=32;}):bombMateRule?it.opts.filter(function(p){return p[0]<=32;}):it.opts;
-      var picker=infectionBotRule
+      var picker=it.fixed ? '<span class="small" role="note">'+esc(it.fixed)+'</span>' : infectionBotRule
         ? '<select class="rule-select" data-o="R" data-k="bots" aria-label="Infection AI bots"'+(lock?' disabled':'')+'>'+options.map(function(p){return '<option value="'+p[0]+'"'+(Number(p[0])===Number(R.bots)?' selected':'')+'>'+p[1]+'</option>';}).join('')+'</select>'
         : '<div class="seg" role="group" aria-label="' + label + '">' + options.map(function (p) { return '<button type="button" data-o="R" data-k="' + it.k + '" data-v="' + p[0] + '" aria-pressed="' + (String(p[0]) === String(R[it.k])) + '"' + (lock ? ' disabled' : '') + '>' + p[1] + '</button>'; }).join('') + '</div>';
-      var group = it.k==='mode'?'Match':(['diff','bots','mates','zcap'].includes(it.k)?'AI roster':(['zinf','zhorde','ztime'].includes(it.k)?'Outbreak':(it.k==='cash'?'Starting resources':'Match flow')));
+      var group = it.k==='mode'?'Match':it.m==='adv'?'Adventure world':(['diff','bots','mates','zcap'].includes(it.k)?'AI roster':(['zinf','zhorde','ztime'].includes(it.k)?'Outbreak':(it.k==='cash'?'Starting resources':'Match flow')));
       var groupHeading = touchMode && group !== mobileRuleGroup ? '<h3 class="sl-mobile-rule-group">' + group + '</h3>' : ''; mobileRuleGroup = group;
       return groupHeading + '<div class="srow"><span class="lb">' + label + (help ? '<small>' + help + '</small>' : '') + '</span>' + picker + '</div>';
   }).join('') + '<p class="small">' + squadText() + '</p><div class="setfoot"><button class="btn ghost" type="button" data-act="rules-5v5"' + (lock ? ' disabled' : '') + '>'+(R.mode==='infection'?'8 bots + you':R.mode==='ffa'?'8 opponents':R.mode==='bomb'?'5 v 5':'5 v 5')+'</button><button class="btn ghost" type="button" data-act="rules-max"' + (lock ? ' disabled' : '') + '>'+(R.mode==='infection'?'64 bots + you':R.mode==='ffa'?'64 opponents':R.mode==='bomb'?'32 v 32 · 63 bots':'32 v 32 · 64 bots')+'</button><button class="btn ghost" type="button" data-act="rules-reset"' + (lock ? ' disabled' : '') + '>Reset rules</button></div>';
@@ -12201,6 +12217,8 @@ function modeInfo() {
     outbreak: ['Outbreak', 'Squad survival', 'Hold out against Hollowed waves. AI allies have unlimited reserve ammo, with normal reloads.'],
     infection: ['Infection', 'Survive the conversion', 'Blue and Red are allied for 10 seconds, then two Patient Zero are chosen. Your AI defenders can reload endlessly; your own ammo is finite. Survive until sunrise.'] }[R.mode];
 }
+var baseModeInfo=modeInfo;
+modeInfo=function(){return ruleModeKey(R)==='adventure'?['Adventure','Persistent kingdom campaign','Travel the Ashen Kingdom, aid its defenders and survive the territorial invasion.']:baseModeInfo();};
 function sl91ModeGlyph(id){var art={
 tactical:'<path d="M16 3 27 7v7.2c0 7-4.3 11.8-11 14.8C9.3 26 5 21.2 5 14.2V7z"/><path d="m10 14.5 3.5 3.5 8.5-8M10 23h12"/>',
 ffa:'<circle cx="8" cy="8" r="3"/><circle cx="24" cy="8" r="3"/><path d="M2 27c0-5 2-8 6-8s6 3 6 8m4 0c0-5 2-8 6-8s6 3 6 8M11 13l10 8m0-8-10 8"/>',
@@ -12209,6 +12227,7 @@ outbreak:'<path d="m5 3 6 8-3 4 8 13M14 2l5 10-3 4 7 12M26 3l-3 9 3 5-2 11"/>',
 infection:'<path d="M16 14c-2.7-1.7-6.3-3.3-6.3-6.3 0-3.2 2.6-5.4 6.3-5.4s6.3 2.2 6.3 5.4c0 3-3.6 4.6-6.3 6.3Z"/><path d="M16 14c-2.7-1.7-6.3-3.3-6.3-6.3 0-3.2 2.6-5.4 6.3-5.4s6.3 2.2 6.3 5.4c0 3-3.6 4.6-6.3 6.3Z" transform="rotate(120 16 16)"/><path d="M16 14c-2.7-1.7-6.3-3.3-6.3-6.3 0-3.2 2.6-5.4 6.3-5.4s6.3 2.2 6.3 5.4c0 3-3.6 4.6-6.3 6.3Z" transform="rotate(240 16 16)"/><circle cx="16" cy="16" r="2.8"/>'
 };return '<svg class="mode-glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(art[id]||art.tactical)+'</svg>';}
 function lobbyRulePreview(){
+  if(ruleModeKey(R)==='adventure')return {label:'ADVENTURE RULES',value:(R.advGrowth||0)+' zombies / min · '+(R.advSquad||0)+' allies',detail:'20 standard defenders per castle · 40 Royal Guards · persistent world'};
   if(R.mode==='outbreak'){
     var requested=R.mates<0?0:(R.mates||6),allies=outbreakSelectedAllies(),horde=Math.min(Math.max(0,Number(R.zcap)||24),64-allies);
     return {label:'OUTBREAK RULES',value:requested+' requested → '+allies+' survivor bots',detail:'Squad '+(allies+1)+' incl. you · up to '+horde+' Hollowed · 64 AI slots shared'};
@@ -12223,10 +12242,15 @@ function lobbyRulePreview(){
 }
 function renderModePicker(){var locked=!canPick()||mpConnected(),info=[['tactical','01','Tactical','Win rounds against enemy operatives'],['ffa','02','Free-for-All','Every player and bot is an opponent'],['bomb','03','Bomb Defusal','Plant at A/B or stop and defuse · sides switch midway'],['outbreak','04','Outbreak','Fight the Hollowed with your squad'],['infection','05','Infection','Survive patient zero and the infected']];$('#mode-select').innerHTML=info.map(function(r){var active=R.mode===r[0];return '<button type="button" class="mode-choice mode-'+r[0]+'" data-quick-mode="'+r[0]+'" aria-pressed="'+active+'" aria-label="Select '+r[2]+' mode" title="'+r[3]+'"'+(locked?' disabled':'')+'><span class="mode-choice-head"><span class="mode-num">'+r[1]+'</span>'+sl91ModeGlyph(r[0])+'<span class="mode-choice-state">'+(active?'ACTIVE':'SELECT')+'</span></span><span class="mode-name">'+r[2]+'</span><span class="mode-desc">'+r[3]+'</span></button>';}).join('');var brief=$('#mode-brief'),rule=lobbyRulePreview();if(brief)brief.innerHTML='<button type="button" class="mode-setup-link" data-lobby-route="maps" aria-label="Open Maps. Current map: '+esc(CURMAP.name)+'"><span class="mode-setup-kicker">SELECTED MAP</span><strong class="mode-setup-value">'+esc(CURMAP.name)+'</strong><span class="mode-setup-action">OPEN MAPS →</span></button><button type="button" class="mode-setup-link mode-setup-rules" data-lobby-route="rules" aria-label="Open '+rule.label+' for the selected mode"><span class="mode-setup-kicker">'+rule.label+'</span><strong class="mode-setup-value">'+esc(rule.value)+'</strong><small class="mode-setup-detail">'+esc(rule.detail)+'</small><span class="mode-setup-action">EDIT RULES →</span></button>';}
 var renderModePickerBase=renderModePicker;
+var renderModePickerOriginal=renderModePickerBase;
+renderModePickerBase=function(){renderModePickerOriginal();var box=$('#mode-select');if(!box)return;var b=document.createElement('button'),active=ruleModeKey(R)==='adventure';b.type='button';b.className='mode-choice mode-adventure';b.setAttribute('data-quick-mode','adventure');b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label','Select Adventure mode');b.title='Explore the persistent kingdom and defend its castles';b.innerHTML='<span class="mode-choice-head"><span class="mode-num">06</span><svg class="mode-glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><circle cx="16" cy="16" r="11"/><path d="m16 6 2.3 7.7L26 16l-7.7 2.3L16 26l-2.3-7.7L6 16l7.7-2.3z"/></svg><span class="mode-choice-state">'+(active?'ACTIVE':'SELECT')+'</span></span><span class="mode-name">Adventure</span><span class="mode-desc">Explore and defend the persistent kingdom</span>';box.appendChild(b);};
 renderModePicker=function(){renderModePickerBase();var connected=mpConnected(),pickable=canPick(),reason=connected?'Mode selection is locked while connected. Use Multiplayer to configure the host.':(!pickable?'Finish or leave the current match before changing mode.':'');var note=$('#mode-lock-note');if(note){note.hidden=!reason;note.textContent=reason;}[].slice.call(document.querySelectorAll('#mode-select [data-quick-mode]')).forEach(function(button){button.disabled=!!reason;button.setAttribute('aria-disabled',reason?'true':'false');if(!button.dataset.modeHelp)button.dataset.modeHelp=button.title||'';button.title=reason||button.dataset.modeHelp;});};
+$('#mode-select').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-quick-mode]');if(!b||!this.contains(b))return;var nextMode=b.getAttribute('data-quick-mode');if(!SightlineModeRules.RULE_MODE_KEYS.includes(nextMode))return;e.preventDefault();e.stopImmediatePropagation();if(b.disabled||!canPick()||mpConnected()){renderModePicker();return;}if(!selectRuleMode(nextMode))return;saveObj(R_KEY,R);applyRules();refreshSpec();renderOps();document.body.setAttribute('data-sl-mode',ruleModeKey(R));renderPlay();lobbyAudioCue('mission');},true);
 $('#mode-select').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-quick-mode]');if(!b||!this.contains(b))return;e.preventDefault();e.stopPropagation();var nextMode=b.getAttribute('data-quick-mode');if(b.disabled)return;if(!canPick()||mpConnected()){renderModePicker();return;}if(!['tactical','ffa','bomb','outbreak','infection'].includes(nextMode))return;R.mode=nextMode;saveObj(R_KEY,R);applyRules();refreshSpec();renderOps();renderPlay();lobbyAudioCue('mission');});
 $('#mode-brief').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-lobby-route]');if(!b||!this.contains(b))return;e.preventDefault();e.stopPropagation();var route=b.getAttribute('data-lobby-route');if(route==='maps'||route==='rules')sl82GoRoute(route,false);});
 function updatePlayCopy(){if(state==='paused'||(MP.on&&MP.menu))return;var info=modeInfo(),copy={tactical:'Choose your side and prepare the operation.',ffa:'No squads. Outscore every operator in the arena.',bomb:'Secure site A or B, or stop the plant.',outbreak:'Deploy with your squad and hold against the Hollowed.',infection:'Stay together, survive the conversion and fight to sunrise.'};$('#ov-title').textContent='READY FOR DEPLOYMENT';$('#ov-mode-name').textContent=String(info[0]||R.mode).toUpperCase();$('#ov-text').textContent=copy[R.mode]||info[2];$('#btn-start').textContent='DEPLOY';$('#ov-note').textContent=touchMode?'Touch controls are ready · the selected map and mode rules are shown below.':'Map and mode rules below update with your selection · use them to configure before Deploy. Esc pauses; Tab opens the scoreboard.';}
+var baseUpdatePlayCopy=updatePlayCopy;
+updatePlayCopy=function(){baseUpdatePlayCopy();if(ruleModeKey(R)==='adventure')$('#ov-text').textContent='Explore the kingdom, support its defenders and survive the persistent invasion.';};
 function renderPlay() {
   var paused = state === 'paused' || (MP.on && MP.menu);
   $('#btn-restart').hidden = !paused || MP.on; $('#btn-quit').hidden = !paused;
@@ -12234,7 +12258,7 @@ function renderPlay() {
 }
 function renderBody(keep) {
   document.body.setAttribute('data-sl-route',menuTab==='settings'&&setTab==='customization'?'loadout':menuTab);
-  document.body.setAttribute('data-sl-mode',R.mode||'tactical');
+  document.body.setAttribute('data-sl-mode',ruleModeKey(R));
   var play = menuTab === 'play', dyn = $('#pn-dyn');
   $('#pn-play').hidden = !play; dyn.hidden = play;
   if (play) { var oldMobileHeader = document.getElementById('sl-mobile-settings-header'); if (oldMobileHeader) oldMobileHeader.remove(); renderPlay(); return; }
@@ -12260,7 +12284,7 @@ function renderBody(keep) {
     if (replacement) replacement.focus({preventScroll:true});
   }
 }
-function renderMenu(keep){var lobbyActive=menuOpen();document.body.classList.toggle('sl-lobby-screen',lobbyActive);document.body.setAttribute('data-sl-route',menuTab==='settings'&&setTab==='customization'?'loadout':menuTab);document.body.setAttribute('data-sl-mode',R.mode||'tactical');renderNav();renderBody(keep);var main=$('#ov-start .mn-main');if(main)main.scrollLeft=0;}
+function renderMenu(keep){var lobbyActive=menuOpen();document.body.classList.toggle('sl-lobby-screen',lobbyActive);document.body.setAttribute('data-sl-route',menuTab==='settings'&&setTab==='customization'?'loadout':menuTab);document.body.setAttribute('data-sl-mode',ruleModeKey(R));renderNav();renderBody(keep);var main=$('#ov-start .mn-main');if(main)main.scrollLeft=0;}
 function menuOpen() { return !$('#ov-start').hidden; }
 function goTab(t, focus) {
   if (!MENU.some(function (m) { return m[0] === t; })) return;

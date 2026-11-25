@@ -7,6 +7,37 @@
   const BOMB_DEFAULTS = Object.freeze({ roundSeconds: 90, bombSeconds: 35, plantSeconds: 4, defuseSeconds: 6, bestOf: 7 });
   const BOMB_LIMITS = Object.freeze({ roundSeconds: [60, 180], bombSeconds: [20, 60], plantSeconds: [3, 8], defuseSeconds: [4, 10], bestOf: [3, 9] });
   const FFA_DEFAULTS = Object.freeze({ killLimit: 20, matchSeconds: 300, respawnMs: 3000, spawnShieldMs: 1000 });
+  const RULE_MODE_KEYS = Object.freeze(['tactical', 'ffa', 'bomb', 'outbreak', 'infection', 'adventure']);
+  function ruleModeKey(config) {
+    if (!config || typeof config !== 'object') return 'tactical';
+    if (config.mode === 'outbreak' && !!config.adv) return 'adventure';
+    return RULE_MODE_KEYS.indexOf(config.mode) >= 0 ? config.mode : 'tactical';
+  }
+  function ruleModeProfile(config, defaults) {
+    const out = {};
+    if (!config || !defaults || typeof defaults !== 'object') return out;
+    for (const key of Object.keys(defaults)) {
+      if (key === 'mode' || key === 'adv') continue;
+      if (config[key] !== undefined && typeof config[key] === typeof defaults[key]) out[key] = config[key];
+    }
+    return out;
+  }
+  function selectRuleMode(config, profiles, nextMode, defaults) {
+    if (!config || typeof config !== 'object' || !profiles || typeof profiles !== 'object' ||
+        !defaults || typeof defaults !== 'object' || RULE_MODE_KEYS.indexOf(nextMode) < 0) return false;
+    const current = ruleModeKey(config);
+    profiles[current] = ruleModeProfile(config, defaults);
+    if (nextMode !== current) {
+      const saved = profiles[nextMode] && typeof profiles[nextMode] === 'object' ? profiles[nextMode] : {};
+      for (const key of Object.keys(defaults)) {
+        if (key === 'mode' || key === 'adv') continue;
+        config[key] = saved[key] !== undefined && typeof saved[key] === typeof defaults[key] ? saved[key] : defaults[key];
+      }
+    }
+    config.mode = nextMode === 'adventure' ? 'outbreak' : nextMode;
+    config.adv = nextMode === 'adventure' ? 1 : 0;
+    return true;
+  }
   function infectionPatientZeroCount(botCount, availableCount) {
     const bots = Math.max(0, Math.min(64, Math.floor(Number(botCount) || 0)));
     const available = Math.max(0, Math.floor(Number(availableCount) || 0));
@@ -148,5 +179,5 @@
     state.scores.forEach((score, id) => { if (score > best) { best = score; winnerId = id; tied = false; } else if (score === best) tied = true; });
     return tied ? null : winnerId;
   }
-  return { BOMB_DEFAULTS, BOMB_LIMITS, FFA_DEFAULTS, infectionPatientZeroCount, settings, resolveBombSites, createBombRound, beginUse, cancelUse, dropBomb, pickupBomb, advance, bombWinner, createFFA, recordFFAElimination, ffaTimedWinner };
+  return { BOMB_DEFAULTS, BOMB_LIMITS, FFA_DEFAULTS, RULE_MODE_KEYS, ruleModeKey, ruleModeProfile, selectRuleMode, infectionPatientZeroCount, settings, resolveBombSites, createBombRound, beginUse, cancelUse, dropBomb, pickupBomb, advance, bombWinner, createFFA, recordFFAElimination, ffaTimedWinner };
 });
