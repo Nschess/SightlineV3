@@ -14,8 +14,6 @@ const root = path.resolve(__dirname, '..');
 const hostDir = path.join(root, 'AndroidProject', 'app', 'src', 'main', 'assets', 'phone-host');
 const HostTransport = require(path.join(hostDir, 'host-transport-config.js'));
 const ClientTransport = require(path.join(hostDir, 'mp-transport-policy.js'));
-const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
-const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
 
 test('development and release host modes are explicit and unknown modes fail closed', () => {
   assert.equal(HostTransport.resolveTransportMode([], { defaultMode: 'dev' }), 'dev');
@@ -45,6 +43,8 @@ test('release bind is a configured private IPv4 address assigned to an interface
 });
 
 test('test-only certificate validates SAN, validity, private-key match, and TLS 1.2 options in memory', () => {
+  const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
+  const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
   const options = HostTransport.createSecureServerOptions({
     host: 'sightline.test',
     certPem,
@@ -71,6 +71,8 @@ test('test-only certificate validates SAN, validity, private-key match, and TLS 
 });
 
 test('release listener is HTTPS and development listener remains HTTP without opening sockets', () => {
+  const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
+  const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
   const options = HostTransport.createSecureServerOptions({
     host: 'sightline.test', certPem, keyPem, now: new Date('2026-11-01T00:00:00Z')
   });
@@ -140,6 +142,8 @@ test('WebSocket upgrade origin policy requires encrypted same-host TLS in releas
 });
 
 test('missing certificate, missing key, and in-tree key configuration fail before server creation', t => {
+  const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
+  const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sightline-tls-config-'));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const certFile = path.join(temp, 'cert.pem');

@@ -22,11 +22,11 @@ function run(label, args, compact) {
   const result = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 180000, maxBuffer: 16 * 1024 * 1024 });
   if (result.error) { process.stderr.write(`${result.error.message}\n`); return false; }
   if (compact && result.status === 0) {
-    try { process.stdout.write(JSON.stringify(compact(result.stdout)) + '\n'); }
+    try { const summary = compact(result.stdout); if (summary.pass !== true) throw new Error('child reported a failed check'); process.stdout.write(JSON.stringify(summary) + '\n'); }
     catch (error) { process.stderr.write(`Could not parse verification summary: ${error.message}\n`); return false; }
   } else if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
-  if (result.status !== 0) process.stderr.write(`exit=${result.status}\n`);
+  if (result.status !== 0) process.stdout.write(`[${label}] exit=${result.status}${result.signal ? ` signal=${result.signal}` : ''}\n`);
   return result.status === 0;
 }
 
