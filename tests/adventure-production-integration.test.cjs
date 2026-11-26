@@ -176,4 +176,16 @@ for (const page of pages) {
     assert.equal(attached,false);
     assert.equal(S.hud,null);
   });
+
+  if(page.name==='phone-host') test(page.name+' marks only Adventure as selected in its mission rules', () => {
+    const rules = require(path.join(assets,page.name,'gameplay-mode-rules.js'));
+    const R = {mode:'outbreak',adv:1,diff:'regular',advSquad:64};
+    const html = vm.runInNewContext(functionSource(page.html,'adventureRulesPanelHtml')+';adventureRulesPanelHtml()',{
+      R,ruleModeKey:rules.ruleModeKey, RULE_SPEC:[{k:'mode',opts:rules.RULE_MODE_KEYS.map(k=>[k,k])}],
+      DIFF:{regular:{name:'Regular',note:''}},panelNo:()=>'',squadText:()=>'',canPick:()=>true
+    });
+    const selected = key => [...html.matchAll(new RegExp('data-k="'+key+'" data-v="([^"]+)" aria-pressed="true"','g'))].map(m=>m[1]);
+    assert.deepEqual(selected('mode'),['adventure']);
+    assert.deepEqual(selected('advSquad'),['64']);
+  });
 }

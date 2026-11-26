@@ -5,7 +5,7 @@ const target = process.argv[2] || 'phone-host';
 const root = path.join(process.env.SIGHTLINE_TEST_ROOT || path.resolve(__dirname,'..'),'AndroidProject/app/src/main/assets',target);
 // Inserted into the real page closure in the VM. Rendering submission is counted at its platform boundary.
 function exposeGame() {
- return {selectRuleMode,syncAdventureMapForMode,quitToMenu,inputEvent,act,startMatch,beginRound,endMatch,
+ return {panelHtml,selectRuleMode,syncAdventureMapForMode,quitToMenu,inputEvent,act,startMatch,beginRound,endMatch,
   pause,resume,tryFire,startReload,setWeapon,hurtPlayer,scene,camera,P,key:action=>BIND[action][0],
   get map(){return CURMAP.id},get state(){return state},get zoom(){return scoped},get clock(){return OB.t},get hasSoloFFA(){return typeof SOLO_FFA!=='undefined'},get mode(){return ruleModeKey(R)},
   get weapon(){return {cur,name:el.wname.textContent,visible:Object.keys(guns).filter(k=>guns[k].visible),ammo:ammo[cur]}},
@@ -66,7 +66,9 @@ const game=c.testGame;mainScene=game.scene;
 let saved;
 const ledgerKey='sightline.adventure.outbreak.dev1749.v1.ashen_kingdom';
 for(const mode of modes){
- game.selectRuleMode(mode);game.syncAdventureMapForMode();lookup('#btn-start').emit('click',{});if(game.state==='buy')lookup('#btn-go').emit('click',{});assert.equal(game.state,'live');assert.equal(game.mode,mode);
+ game.selectRuleMode(mode);game.syncAdventureMapForMode();const rules=game.panelHtml('rules');
+ if(['tactical','outbreak','adventure'].includes(mode))assert.deepEqual([...rules.matchAll(/data-k="mode" data-v="([^"]+)" aria-pressed="true"/g)].map(m=>m[1]),[mode]);
+ lookup('#btn-start').emit('click',{});if(game.state==='buy')lookup('#btn-go').emit('click',{});assert.equal(game.state,'live');assert.equal(game.mode,mode);
  if (mode==='adventure' && coldRestore) {assert.equal(game.stats.records,JSON.parse(storage.get(ledgerKey)).records.length);assert.ok(game.stats.ledgerElapsed>=8);}
  const frames=mode==='adventure'&&!coldRestore?460:mode==='ffa' && game.hasSoloFFA?350:165;
  let maxScheduled=0, maxJump=0, crouched=false;
