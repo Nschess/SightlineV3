@@ -1,0 +1,114 @@
+'use strict';
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+const {armature,loadRuntime,poseActor,visiblePartBounds,slice}=require('./riptide-integration-harness.cjs');
+const {createCanvas,useActualCarbine}=require('./riptide-carbine-fixture.cjs');
+const {createAshfall}=require('../art-production/ashfall-stylized/build.cjs');
+
+test('the maintained Ashfall builder reproduces the exact bundled bytes',()=>{
+  const {bytes}=createAshfall();
+  for(const tree of ['www','phone-host']){
+    const lab=armature(tree);
+    assert.ok(bytes.equals(fs.readFileSync(path.join(lab.assetDir,'ashfall-stylized.glb'))));
+  }
+});
+
+for(const tree of ['www','phone-host']){
+  test(tree+' loads both revamps through normal startup and mounts them on lobby, bot and LAN actors',async t=>{
+    const lab=armature(tree,{createCanvas}), stock=armature(tree,{createCanvas});
+    const {context:c,THREE:T,html}=lab;
+    loadRuntime(lab);
+    const fetchRiptide=c.fetch;
+    const file='ashfall-stylized.glb';
+    loadRuntime(lab,fs.readFileSync(path.join(lab.assetDir,file)),200,lab.read('riptide-stylized-runtime.js'),file);
+    const fetchAshfall=c.fetch;
+    c.fetch=url=>url===file?fetchAshfall(url):fetchRiptide(url);
+    c.LOBBY_PREVIEW=null;
+    vm.runInContext(slice(html,'function loadCharacterRevamp(',"window.addEventListener('pagehide'"),c);
+    await Promise.all([c.SightlineRiptideVisual.load(T),c.SightlineAshfallVisual.load(T)]);
+    for(const id of ['riptide','ashfall'])assert.ok(c.selectedCharacterAsset(c.opById(id)));
+    assert.equal(c.location.search,'');
+    useActualCarbine(lab); useActualCarbine(stock);
+    c.CURMAP={id:'courtyard'}; c.MAPD={spawn:{x:0,z:0}}; c.performance={now:()=>0};
+    vm.runInContext(slice(html,'var LOBBY_PREVIEW=null,','function updateLobbyPreviewForFrame'),c);
+    for(const [id,team] of [['riptide',1],['ashfall',0]]){
+      c.setOp(id);
+      c.lobbyPreviewUpdate(true);
+      const asset=c.selectedCharacterAsset(c.opById(id));
+      assert.equal(c.LOBBY_PREVIEW.riptideVisual.asset,asset);
+      const actor=c.makeUnit(0,0,c.opById(id));
+      assert.equal(actor.riptideVisual.asset,asset);
+      const player={name:id,op:0,team,id:team+2,skin:'default',bot:true};
+      const remote=c.mpEnsurePuppet(player), legacy=stock.context.mpEnsurePuppet(player);
+      assert.equal(remote.op.id,id);
+      assert.equal(remote.riptideVisual.asset,asset);
+      assert.ok(remote.netBot);
+      const stages={stand:{},walk:{x:.12},run:{x:.28},aim:{pitch:.26},crouch:{cr:1},
+        prone:{cr:1,pr:1},reload:{rl:.5},'prone reload':{cr:1,pr:1,rl:.5},jump:{y:.25}};
+      let minFloor=Infinity,maxGrip=0;
+      for(const [state,pose] of Object.entries(stages)){
+        poseActor(lab,remote,state,32,pose);poseActor(stock,legacy,state,32,pose);
+        assert.deepEqual(remote.g.position.toArray(),legacy.g.position.toArray());
+        for(let i=0;i<legacy.meshes.length;i++){
+          assert.equal(remote.meshes[i].visible,false);
+          assert.deepEqual(remote.meshes[i].matrixWorld.toArray(),legacy.meshes[i].matrixWorld.toArray(),state+' hit proxy');
+        }
+        assert.ok(remote.riptideVisual.meshes.every(mesh=>!remote.meshes.includes(mesh)));
+        for(const mesh of remote.riptideVisual.meshes)
+          minFloor=Math.min(minFloor,visiblePartBounds(T,mesh).min.y-remote.g.position.y);
+        for(const m of [...remote.riptideVisual.armMetrics,...remote.riptideVisual.legMetrics])
+          assert.ok(m.upperError<.001&&m.lowerError<.001,state+' fixed segment lengths');
+        for(const [i,key] of ['rightGrip','leftGrip'].entries()){
+          const wrist=remote.riptideVisual.meshes[i+3].skeleton.bones[2].getWorldPosition(new T.Vector3());
+          const socket=remote.worldGun.localToWorld(new T.Vector3().fromArray(c.WORLD_WEAPON_META.carbine[key]));
+          maxGrip=Math.max(maxGrip,wrist.distanceTo(socket));
+        }
+      }
+      t.diagnostic(id+' minimum floor clearance '+(1000*minFloor).toFixed(1)+' mm, maximum wrist-to-grip gap '+(1000*maxGrip).toFixed(1)+' mm');
+      assert.ok(minFloor>=-.001,id+' floor penetration');
+      assert.ok(maxGrip<=.02,id+' rifle grip gap: '+maxGrip);
+      const resource=remote.riptideVisual.meshes[1].skeleton;
+      let disposed=0;
+      const dispose=resource.dispose.bind(resource);
+      resource.dispose=()=>{disposed++;dispose();};
+      c.mpEnsurePuppet({...player,skin:'vanguard'});
+      assert.equal(remote.riptideVisual,null);
+      assert.equal(disposed,1);
+      c.mpEnsurePuppet(player);
+      assert.equal(remote.riptideVisual.asset,asset);
+      c.mpEnsurePuppet({...player,op:1});
+      assert.equal(remote.riptideVisual,null);
+    }
+  });
+}
+
+test('the START-HOST development server serves the exact candidate page and both GLBs',async ()=>{
+  const root=path.resolve(__dirname,'..');
+  const host=path.join(root,'AndroidProject/app/src/main/assets/phone-host');
+  const launcher=fs.readFileSync(path.join(root,'START-HOST.bat'),'utf8');
+  const workflow=fs.readFileSync(path.join(root,'SIGHTLINE.bat'),'utf8');
+  assert.ok(launcher.includes('SIGHTLINE.bat" host'));
+  assert.ok(workflow.includes('AndroidProject\\app\\src\\main\\assets\\phone-host'));
+  assert.ok(workflow.includes('node server.js --transport dev --port 8080 '));
+  const {server}=require(path.join(host,'server.js'));
+  const request=url=>new Promise((resolve,reject)=>{
+    let status,headers;
+    assert.ok(server.emit('request',{url,headers:{}},{
+      writeHead(code,fields){status=code;headers=fields;},
+      end(body){resolve({status,headers,body});},
+      destroy:reject
+    }));
+  });
+  for(const [route,name,mime] of [['/','index.html','text/html; charset=utf-8'],
+    ['/riptide-stylized.glb','riptide-stylized.glb','model/gltf-binary'],
+    ['/ashfall-stylized.glb','ashfall-stylized.glb','model/gltf-binary']]){
+    const result=await request(route);
+    assert.equal(result.status,200);
+    assert.equal(result.headers['content-type'],mime);
+    assert.deepEqual(result.body,fs.readFileSync(path.join(host,name)));
+  }
+  assert.equal(server.listening,false);
+});

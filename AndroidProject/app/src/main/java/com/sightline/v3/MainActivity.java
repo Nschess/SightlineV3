@@ -52,9 +52,9 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final String ASSET_DOMAIN = "appassets.androidplatform.net";
     private static final String OFFLINE_URL = "https://" + ASSET_DOMAIN + "/assets/www/index.html";
-    private static final String HOST_BUNDLE_SHA256 = "c7445ee771486da14eaa373391a3099cf482a64dd048427587995a779142ac15";
+    private static final String HOST_BUNDLE_SHA256 = "c9c66c95ff02bba4b1f7f88688e6a2e57d28d4214be73dd92b6021f6bb58caa5";
     private static final Set<String> FILES = new HashSet<>(Arrays.asList(
-        "index.html", "three.min.js", "mp-transport-policy.js", "vr18-v31.js", "navigation.js", "adventure-world-dev16.js", "castle-soldier-state.js", "squad-tactics.js", "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "zombie-counterplay.js", "thirdperson-hands.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "combat-foundation.js",
+        "index.html", "three.min.js", "mp-transport-policy.js", "vr18-v31.js", "navigation.js", "adventure-world-dev16.js", "castle-soldier-state.js", "squad-tactics.js", "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "zombie-counterplay.js", "thirdperson-hands.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "combat-foundation.js",
         "threejs-license.txt", "sightline-theme.mp3",
         "deathmatch-rules.js", "gameplay-mode-rules.js", "survivor-evasion.js", "squad-loadout.js", "zombie-balance.js",
         "zombie-hunt.js", "infection-evasion.js", "weapon-skins.js", "legend-overlay.js", "legendary-packs.js", "character-skins.js", "optics-v1.js", "weapon-realism.js",
@@ -67,7 +67,7 @@ public final class MainActivity extends Activity {
         "rook117/rook117_recess_albedo.png", "rook117/rook117_recess_normal.png", "rook117/rook117_recess_roughness.png"));
     // Extra bundled modules used by the matching V12 multiplayer host payload.
     private static final Set<String> HOSTED_MODULES = new HashSet<>(Arrays.asList(
-        "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "zombie-counterplay.js", "mp-transport-policy.js", "adventure-world-dev16.js", "castle-soldier-state.js",
+        "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "zombie-counterplay.js", "mp-transport-policy.js", "adventure-world-dev16.js", "castle-soldier-state.js",
         "weapon-skins.js", "legend-overlay.js", "legendary-packs.js", "character-skins.js", "deathmatch-rules.js", "gameplay-mode-rules.js", "optics-v1.js", "weapon-realism.js", "infection-evasion.js", "zombie-hunt.js"));
     private static final Set<String> LAN_PATHS = new HashSet<>(Arrays.asList("/", "/index.html", "/status", "/favicon.ico"));
     private WebView web;

@@ -7715,11 +7715,11 @@ function p11PhoneCharacterPreview(op,skin,canvas){
   }
   if(p11CpGroup)p11CpScene.remove(p11CpGroup);
   var look=SightlineCharacterSkins.look(op,skin),tpl=bakeOp(look);
-  var approvedRiptide=RIPTIDE_REVIEW_ENABLED&&riptideAsset&&SightlineRiptideVisual.eligible(look);
-  if(approvedRiptide)p11CpGroup=SightlineRiptideVisual.preview(THREE,riptideAsset);
+  var approvedAsset=selectedCharacterAsset(look);
+  if(approvedAsset)p11CpGroup=approvedAsset.runtime.preview(THREE,approvedAsset);
   else{p11CpGroup=new THREE.Group();var body=new THREE.Mesh(tpl.body,tpl.mat),left=new THREE.Mesh(tpl.legL,tpl.mat),right=new THREE.Mesh(tpl.legR,tpl.mat);
    left.position.set(-.14,.85,0);right.position.set(.14,.85,0);p11CpGroup.add(body,left,right);}
-  p11CpGroup.scale.set(op.w,op.h,op.w);p11CpGroup.rotation.y=p11CpYaw+(approvedRiptide?Math.PI:0);p11CpScene.add(p11CpGroup);
+  p11CpGroup.scale.set(op.w,op.h,op.w);p11CpGroup.rotation.y=p11CpYaw+(approvedAsset?Math.PI:0);p11CpScene.add(p11CpGroup);
   prev=renderer.getRenderTarget();renderer.setRenderTarget(p11CpTarget);renderer.render(p11CpScene,p11CpCamera);renderer.readRenderTargetPixels(p11CpTarget,0,0,300,320,p11CpPixels);
   var ctx=canvas.getContext('2d'),frame=ctx.createImageData(300,320);
   for(var y=0;y<320;y++)frame.data.set(p11CpPixels.subarray((319-y)*1200,(320-y)*1200),y*1200);
@@ -8708,17 +8708,34 @@ function worldViewmodelGeometry(key){
   bounds:[worldSize.x,worldSize.y,worldSize.z],muzzle:muzzle?[(muzzle.x-anchor.x)*scale,(muzzle.y-anchor.y)*scale,(muzzle.z-anchor.z)*scale]:null};
  return WORLD_GEO[key]=geometry;
 }
-var riptideAsset=null,RIPTIDE_REVIEW_ENABLED=typeof location!=='undefined'&&/(?:^|[?&])riptideReview=1(?:&|$)/.test(location.search||'');
-function syncRiptideVisual(u){
- if(!u||!window.SightlineRiptideVisual)return;
- if(!riptideAsset&&!u.riptideVisual)return;
- var visual=window.SightlineRiptideVisual,asset=RIPTIDE_REVIEW_ENABLED&&visual.eligible(u.op)?riptideAsset:null;
- visual.apply(u,asset,THREE);
+var riptideAsset=null,ashfallAsset=null;
+function selectedCharacterAsset(op){
+ if(riptideAsset&&riptideAsset.runtime.eligible(op))return riptideAsset;
+ if(ashfallAsset&&ashfallAsset.runtime.eligible(op))return ashfallAsset;
+ return null;
 }
-function releaseRiptideVisual(u){if(u&&u.riptideVisual&&window.SightlineRiptideVisual)window.SightlineRiptideVisual.apply(u,null,THREE);}
+function syncRiptideVisual(u){
+ if(!u)return;
+ var asset=selectedCharacterAsset(u.op), previous=u.riptideVisual;
+ try{
+  if(previous&&(!asset||previous.runtime!==asset.runtime))releaseRiptideVisual(u);
+  if(asset)asset.runtime.apply(u,asset,THREE);
+ }catch(error){visualModelFault('character bind',u.op.id,error);}
+}
+function restoreCharacterWeaponRoot(u){
+ var rig=u.riptideVisual;
+ if(!rig||!rig.weaponFitApplied)return;
+ u.worldGun.position.copy(rig.weaponFitBase);
+ rig.weaponFitApplied=false;
+}
+function releaseRiptideVisual(u){
+ restoreCharacterWeaponRoot(u);
+ if(u&&u.riptideVisual)u.riptideVisual.runtime.apply(u,null,THREE);
+}
 function poseWorldArms(u,gunPose){
  if(!u||!u.worldGun||(!u.armR&&!u.armL))return;
- if(u.riptideVisual)SightlineRiptideVisual.preparePose(u);
+ restoreCharacterWeaponRoot(u);
+ if(u.riptideVisual)u.riptideVisual.runtime.preparePose(u);
  var meta=worldWeaponUsesModelGrip(u.worldKey)?WORLD_WEAPON_META[u.worldKey]:null,profile=WORLD_WEAPON_PRESENTATION[u.worldKey]||null;
  function target(dst,offset){
   if(Array.isArray(offset))WORLD_ARM_OFFSET.set(offset[0]||0,offset[1]||0,offset[2]||0);else WORLD_ARM_OFFSET.set(0,0,0);
@@ -8737,13 +8754,18 @@ function poseWorldArms(u,gunPose){
  if(u.riptideVisual){
   // Preserve the legacy proxy pose already computed from raw stance. Fade the
   // duplicate crouch drop only for this approved model's visible weapon/arms.
-  if(gunPose&&gunPose.crouch>0&&gunPose.prone>0){
-   gunPose.crouch*=1-gunPose.prone;
+  var rig=u.riptideVisual,fitWeapon=rig.runtime.fitWeapon;
+  if(gunPose&&(fitWeapon||(gunPose.crouch>0&&gunPose.prone>0))){
+   if(fitWeapon){
+    gunPose.crouch=rig.stance.crouch;
+    gunPose.prone=rig.stance.prone;
+   }else gunPose.crouch*=1-gunPose.prone;
    SightlinePoses.weapon(u,gunPose);
    target(WORLD_ARM_RIGHT_TARGET,meta&&meta.rightGrip||profile&&profile.rightGrip||null);
    target(WORLD_ARM_LEFT_TARGET,meta&&meta.leftGrip||profile&&profile.leftGrip||WORLD_DEFAULT_LEFT_GRIP);
   }
-  SightlineRiptideVisual.pose(u,WORLD_ARM_RIGHT_TARGET,WORLD_ARM_LEFT_TARGET);
+  if(fitWeapon)fitWeapon(u,WORLD_ARM_RIGHT_TARGET,WORLD_ARM_LEFT_TARGET,THREE);
+  rig.runtime.posePrepared(u,WORLD_ARM_RIGHT_TARGET,WORLD_ARM_LEFT_TARGET);
   if(u.flash&&u.flash.visible&&meta&&meta.muzzle)target(u.flash.position,meta.muzzle);
  }
  // The wrist must reach the weapon socket, while the palm/fingers must follow
@@ -8770,6 +8792,7 @@ function ensureWorldWeapon(u,key){
  if(!u||u.op.zombie)return;
  if(!WEAPONS[key]){visualModelFault('unknown equipped ID',String(key),'Using pistol visibly as emergency fallback');key='pistol';}
  if(u.worldKey===key)return;
+ restoreCharacterWeaponRoot(u);
  if(u.worldGun&&u.worldGun.userData.legendSkinOverlay)u.worldGun.userData.legendSkinOverlay.visible=false;
  if(!u.worldGun){u.worldGun=new THREE.Mesh(worldWeaponShape(key),WORLD_MAT);u.worldGun.position.set(.20,1.31,-.44);u.worldGun.castShadow=false;u.g.add(u.worldGun);}
  else u.worldGun.geometry=worldWeaponShape(key);
@@ -8829,7 +8852,7 @@ function makeUnit(x, z, op) {
 function hurtGlow(b, on) {
   if (b.tpl) { var m = on ? b.tpl.hurt : b.tpl.mat; for(var mi=0;mi<b.meshes.length;mi++)b.meshes[mi].material=m; }
   else for (var i = 0; i < b.mats.length; i++) b.mats[i].emissive.setHex(on ? 0x992211 : 0x000000);
-  if(b.riptideVisual)SightlineRiptideVisual.hitEffect(b,on);
+  if(b.riptideVisual)b.riptideVisual.runtime.hitEffect(b,on);
 }
 function setShadow(b, on) {
   if (b.shadowOn === on) return; b.shadowOn = on;
@@ -9739,6 +9762,7 @@ function stepUnit(u, dt) {
   }
   settleUnitHeight(u, dt); u.g.position.x = u.x; u.g.position.z = u.z; u.g.rotation.y = u.yaw;
   if(u.worldGun){
+    restoreCharacterWeaponRoot(u);
     // Dynamic hand-carried pose: counteract leg bob, hold forward, recover after shots.
     var pulse=u.weaponPulse||0, meleePose=!!(WEAPONS[u.worldKey]&&WEAPONS[u.worldKey].melee);
     var reloadLength=(WEAPONS[u.weapon] && WEAPONS[u.weapon].reload) || 2, botReloadStyle=reloadPresentation(u.weapon);
@@ -9760,7 +9784,7 @@ function stepUnit(u, dt) {
   }
   if(u.aiAmmo && u.aiAmmo.reload > 0)SightlinePoses.apply(u,{reload:Math.max(0,Math.min(1,u.aiAmmo.reload/((WEAPONS[u.weapon]||{}).reload||2))),move:spd},dt);
   else if(u.body)SightlinePoses.apply(u,{reload:0,move:spd,gaitL:u.legs.rotation.x*.8,gaitR:u.legR.rotation.x*.8},dt);
-    if(u.riptideVisual)SightlineRiptideVisual.setLegPose(u,spd>0&&u.dP<75&&Number.isFinite(swing)?swing:0,0,0,Math.max(-1,Math.min(1,(u.vy||0)*.18)),dt);
+    if(u.riptideVisual)u.riptideVisual.runtime.setLegPose(u,spd>0&&u.dP<75&&Number.isFinite(swing)?swing:0,0,0,Math.max(-1,Math.min(1,(u.vy||0)*.18)),dt);
   poseWorldArms(u);
 }
 function updateBots(dt) {
@@ -16658,7 +16682,7 @@ function mpMsg(m) {
     case 'bought': mpBought(m); break;
     case 'money': if (M) { M.money = m.money; if (storeActive()) renderBuy(); } break;
     case 'corr': if(typeof LAN_DIAG!=='undefined'&&LAN_DIAG)LAN_DIAG.correction(Math.hypot(m.x-P.x,m.z-P.z),0,'server-player-correction'); P.x = m.x; P.z = m.z; P.y = m.y; P.vx = P.vz = 0; MP.ep = m.ep; MP.net.corrCount++; MP.net.lastCorr = (m.why || 'unknown') + (Number.isFinite(m.distance) ? ' ' + m.distance + 'm/' + (m.allowance || 0) + 'm allowed' : ''); break;
-    case 'left': { var u = MP.puppets[m.id]; if (u) { if (u.g.parent) scene.remove(u.g); delete MP.puppets[m.id]; mpRebuildLists(); } break; }
+    case 'left': { var u = MP.puppets[m.id]; if (u) { releaseRiptideVisual(u); if (u.g.parent) scene.remove(u.g); delete MP.puppets[m.id]; mpRebuildLists(); } break; }
   }
 }
 
@@ -16667,7 +16691,7 @@ function mpTeamOps(t) { return ROSTER[TEAMKEY[t]]; }
 function mpEnsurePuppet(pl) {
   var infected=MP.mode==='infection'&&!!pl.infected, u = MP.puppets[pl.id], list = infected ? ZOPS.walker : mpTeamOps(pl.team);
   if (u && u.team === pl.team && u.opIndex === pl.op && !!u.infected===infected) { u.name = pl.name;u.netBot=!!pl.bot;u.finishes=pl.finishes||{};mpDressPuppet(u,pl.skin);u.worldFinish='';return u; }
-  if (u) { if (u.g.parent) scene.remove(u.g); }
+  if (u) { releaseRiptideVisual(u); if (u.g.parent) scene.remove(u.g); }
   var baseOp=list[pl.op % list.length];u = makeUnit(0, 0, SightlineCharacterSkins.look(baseOp,infected?'default':pl.skin));
   u.baseOp=baseOp;u.opIndex=pl.op;u.skin=SightlineCharacterSkins.resolve(pl.skin);u.finishes=pl.finishes||{};u.mp = true; u.id = pl.id; u.name = pl.name; u.team = pl.team;u.netBot=!!pl.bot; u.alive = false; u.wasAlive = false; u.g.visible = false; u.buf = []; u.fall = 1; u.gone = 99; u.shownT = 0; u.losT2 = 0; u.px = 0; u.pz = 0; u.hurtT = 0; u.flashT = 0; u.y = 0; u.cr = 0; u.pr = 0;
   u.infected=infected;u.zombie=infected;if(infected){u.ztype='walker';u.tr=ZT.walker;}
@@ -16759,7 +16783,7 @@ function mpCosmeticHtml(){
 function mpSyncPuppets() {
   if (!MP.lobby) return; var seen = {};
   MP.lobby.players.forEach(function (p) { if (p.id !== MP.id && (p.team === 0 || p.team === 1)) { seen[p.id] = 1; mpEnsurePuppet(p); } });
-  Object.keys(MP.puppets).forEach(function (k) { if (!seen[k]) { var u = MP.puppets[k]; if (u.g.parent) scene.remove(u.g); delete MP.puppets[k]; mpRebuildLists(); } });
+  Object.keys(MP.puppets).forEach(function (k) { if (!seen[k]) { var u = MP.puppets[k]; releaseRiptideVisual(u); if (u.g.parent) scene.remove(u.g); delete MP.puppets[k]; mpRebuildLists(); } });
 }
 function mpBegin(m) {
   if (MP.on) mpCleanup();
@@ -16786,7 +16810,7 @@ function mpBegin(m) {
 }
 function mpCleanup() {
   mpClearSupplies();
-  Object.keys(MP.puppets || {}).forEach(function (k) { var u = MP.puppets[k]; if (u.g.parent) scene.remove(u.g); });
+  Object.keys(MP.puppets || {}).forEach(function (k) { var u = MP.puppets[k]; releaseRiptideVisual(u); if (u.g.parent) scene.remove(u.g); });
   Object.keys(MP.zombies || {}).forEach(function (k) { var z = MP.zombies[k]; if (z.g.parent) scene.remove(z.g); });
   var infStatus=document.getElementById('infection-status');if(infStatus)infStatus.hidden=true;
   MP.infStatus=null; MP.infStarted=false; MP.objective=null; MP.zombies = {}; MP.puppets = {}; bots = []; mates = []; units = []; specCur = null; targetsDirty = false; rebuildTargets();
@@ -16999,12 +17023,13 @@ function mpPuppetStep(u, dt, rt) {
     var rl=(a.rl||0)+((c.rl||0)-(a.rl||0))*k;
     var air=Math.abs(c.y-a.y)>.12?Math.max(-1,Math.min(1,(c.y-a.y)*2)):0;
     SightlinePoses.apply(u,{crouch:cr,prone:pr,air:air,reload:rl,move:spd,gaitL:sw,gaitR:-sw},dt);
-    if(u.riptideVisual)SightlineRiptideVisual.setLegPose(u,spd>.4?sw:0,cr,pr,air,firstAlivePose?1/15:dt);
+    if(u.riptideVisual)u.riptideVisual.runtime.setLegPose(u,spd>.4?sw:0,cr,pr,air,firstAlivePose?1/15:dt);
   } else if (dt > 0) {
     if (u.fall < 1) { u.fall = Math.min(1, u.fall + dt * 3); u.g.rotation.x = -u.fall * Math.PI / 2; }
     u.gone += dt; if (u.gone > 5) u.g.visible = false;
   }
   if(u.worldGun){
+    restoreCharacterWeaponRoot(u);
     var pulse=u.weaponPulse||0;
     u.weaponPulse=pulse*Math.exp(-dt*17);
     u.worldGun.rotation.x=(WEAPONS[u.worldKey]&&WEAPONS[u.worldKey].melee?-.45:0)+u.pitch-pulse*.085;
@@ -17323,14 +17348,24 @@ if (/[?&]debug\b/.test(location.search)) window.__sl = { MP: MP, P: P, camera: c
 if(window.__sl){window.__sl.rules=R;window.__sl.soloBombState=function(){var s=SOLO_BOMB.state;return s?{phase:s.phase,attackTeam:s.attackTeam,carrierId:s.carrierId,siteId:s.siteId,x:s.x,y:s.y,z:s.z,sites:s.sites,use:s.use?{action:s.use.action,actorId:s.use.actorId,actorName:s.use.actorName,siteId:s.use.siteId,x:s.use.x,y:s.use.y,z:s.use.z,startedAt:s.use.startedAt,completeAt:s.use.completeAt}:null,plantedAt:s.plantedAt||null,scores:s.scores}:null;};window.__sl.qa={resolve:resolve,groundAt:groundAt,settle:settleUnitHeight,stepZombie:stepZombie,ffUpdate:ffUpdate,updatePlayer:updatePlayer,bombVisualStatus:function(){var v=BOMB_WORLD_VIS;if(!v)return null;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);function point(o){var p=o.getWorldPosition(new THREE.Vector3()),q=p.clone().project(camera);return{world:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],screen:[+((q.x+1)*innerWidth/2).toFixed(1),+((1-q.y)*innerHeight/2).toFixed(1)],inFrustum:q.z>=-1&&q.z<=1&&Math.abs(q.x)<=1&&Math.abs(q.y)<=1};}return{rootVisible:v.root.visible,deviceVisible:v.device.visible,device:point(v.device),progressVisible:v.progress.visible,siteAVisible:v.sites.A.visible,siteA:point(v.sites.A),siteBVisible:v.sites.B.visible,siteB:point(v.sites.B)};},get nav(){return NAV;},get map(){return MAPD;}};}
 applyG(); refreshSpec();
 renderMenu(false);
-if(RIPTIDE_REVIEW_ENABLED&&window.SightlineRiptideVisual){
- SightlineRiptideVisual.load(THREE).then(function(asset){
-  if(!asset)return;riptideAsset=asset;
-  units.forEach(function(unit){if(SightlineRiptideVisual.eligible(unit.op)){syncRiptideVisual(unit);poseWorldArms(unit);if(unit.hurtT>0)hurtGlow(unit,true);}});
-  if(LOBBY_PREVIEW&&SightlineRiptideVisual.eligible(LOBBY_PREVIEW.op)){syncRiptideVisual(LOBBY_PREVIEW);poseWorldArms(LOBBY_PREVIEW);}
- }).catch(function(error){visualModelFault('approved Riptide GLB','riptide',error);});
- window.addEventListener('pagehide',function(event){if(!event.persisted){riptideAsset=null;SightlineRiptideVisual.dispose();}});
+function loadCharacterRevamp(runtime,id){
+ if(!runtime){visualModelFault('character asset',id,'Runtime unavailable');return;}
+ runtime.load(THREE).then(function(asset){
+  if(!asset){visualModelFault('character asset',id,'GLB unavailable on this host. Using the legacy model.');return;}
+  if(id==='riptide')riptideAsset=asset;else ashfallAsset=asset;
+  units.forEach(function(unit){if(runtime.eligible(unit.op)){syncRiptideVisual(unit);poseWorldArms(unit);if(unit.hurtT>0)hurtGlow(unit,true);}});
+  if(LOBBY_PREVIEW&&runtime.eligible(LOBBY_PREVIEW.op)){syncRiptideVisual(LOBBY_PREVIEW);poseWorldArms(LOBBY_PREVIEW);}
+  if(typeof finishPicker!=='undefined'&&finishPicker&&!finishPicker.hidden)renderFinishPicker();
+ }).catch(function(error){visualModelFault('character asset',id,error);});
 }
+loadCharacterRevamp(window.SightlineRiptideVisual,'riptide');
+loadCharacterRevamp(window.SightlineAshfallVisual,'ashfall');
+window.addEventListener('pagehide',function(event){
+ if(event.persisted)return;
+ riptideAsset=ashfallAsset=null;
+ if(window.SightlineRiptideVisual)SightlineRiptideVisual.dispose();
+ if(window.SightlineAshfallVisual)SightlineAshfallVisual.dispose();
+});
 if (document.querySelector('meta[name="sightline-route"]')?.content === 'lan-host' && new URLSearchParams(location.search).get('join') === '1') {
   menuTab='net'; MP.status='Joining the selected verified LAN host…'; renderMenu(false);
   setTimeout(function(){ if(!MP.on && MP.addr) mpConnect(); },180);

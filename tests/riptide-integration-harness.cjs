@@ -40,7 +40,7 @@ function armature(tree, {createCanvas = makeCanvas, groundAt = () => 0, pageSour
   const scene = new THREE.Group();
   const context = vm.createContext({
     THREE, scene, console, groundAt,
-    location:{search:'?riptideReview=1'},
+    location:{search:''},
     document:{createElement:createCanvas},
     localStorage:{setItem:(id, value)=>saves.set(id,value),getItem:id=>saves.get(id)},
     SL_PLAY_BUILD:false,touchMode:false, canPick:()=>true, renderOps:()=>appearance.push(context.ME?.id),
@@ -87,7 +87,7 @@ function armature(tree, {createCanvas = makeCanvas, groundAt = () => 0, pageSour
 }
 
 function loadRuntime(lab,bytes=fs.readFileSync(path.join(lab.assetDir,bundleName)),status=200,
-  source=lab.read('riptide-stylized-runtime.js')) {
+  source=lab.read('riptide-stylized-runtime.js'), file=bundleName) {
   // Same bundled GLB in both page origins. Only browser I/O is replaced.
   // Use the Node rasterizer's PNG decoder to inspect the actual texture
   // supplied to Three.js without a WebView or a GPU.
@@ -96,7 +96,7 @@ function loadRuntime(lab,bytes=fs.readFileSync(path.join(lab.assetDir,bundleName
   Object.assign(lab.context,{
     AbortController,Blob,TextDecoder,setTimeout,clearTimeout,crypto:webcrypto,
     fetch(url) {
-      if(url!==bundleName)throw Error('Unexpected character request: '+url);
+      if(url!==file)throw Error('Unexpected character request: '+url);
       fetches++;
       return Promise.resolve({status,ok:status===200,arrayBuffer:()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)});
     },
@@ -118,7 +118,7 @@ function loadRuntime(lab,bytes=fs.readFileSync(path.join(lab.assetDir,bundleName
     }
   });
   vm.runInContext(source,lab.context,{filename:lab.tree+'/riptide-stylized-runtime.js'});
-  return {runtime:lab.context.SightlineRiptideVisual,bytes,io:()=>({fetches,revoked,liveUrls:urls.size})};
+  return {runtime:file===bundleName?lab.context.SightlineRiptideVisual:lab.context.SightlineAshfallVisual,bytes,io:()=>({fetches,revoked,liveUrls:urls.size})};
 }
 
 async function loadCandidate(lab){
