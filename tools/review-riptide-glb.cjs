@@ -117,18 +117,19 @@ function atlas(doc,bin) {
     'Expected a non-interlaced RGB/RGBA atlas of at most 1024 × 1024');
   return {bytes,width,height,material};
 }
-function importReview(bytes, rig = currentRig()) {
+function importReview(bytes, rig = currentRig(), family = 'riptide') {
+  const partNamesExpected = family === 'walker' ? ['Body','Left leg','Right leg'] : names;
   const {doc,bin}=decodeGlb(bytes);
   const scene=at(doc.scenes,doc.scene??0,'scene');
-  requireThat(scene.nodes?.length===names.length && doc.nodes?.length===names.length &&
-    doc.meshes?.length===names.length, 'Expected five named, independent rig parts');
+  requireThat(scene.nodes?.length===partNamesExpected.length && doc.nodes?.length===partNamesExpected.length &&
+    doc.meshes?.length===partNamesExpected.length, 'Expected '+partNamesExpected.length+' named, independent rig parts');
   const image=atlas(doc,bin), group=new three.Group();
   let triangles=0,vertices=0,geometryBytes=0;
   const meshIds=new Set(), partNames=new Set();
   const near=(a,b)=>Array.isArray(a) && a.length===3 && a.every((x,i)=>Number.isFinite(x)&&Math.abs(x-b[i])<.001);
   for (const nodeId of scene.nodes) {
     const node=at(doc.nodes,nodeId,'node');
-    requireThat(names.includes(node.name) && !partNames.has(node.name) && !meshIds.has(node.mesh) &&
+    requireThat(partNamesExpected.includes(node.name) && !partNames.has(node.name) && !meshIds.has(node.mesh) &&
       !node.children?.length && !node.matrix && node.skin===undefined &&
       (!node.rotation || (node.rotation.length===4 && node.rotation.every((x,i)=>x===(i===3?1:0)))) &&
       near(node.translation??[0,0,0],rig.parts[node.name]) && near(node.scale??[1,1,1],rig.scale),
@@ -171,7 +172,7 @@ function importReview(bytes, rig = currentRig()) {
     return mat;
   }
   return {group, image, rig, bindAtlas,
-    report:{status:'REVIEW IMPORT OK',operator:'riptide',sha256:createHash('sha256').update(bytes).digest('hex'),
+    report:{status:'REVIEW IMPORT OK',operator:family,sha256:createHash('sha256').update(bytes).digest('hex'),
       parts:group.children.map(o=>o.name),triangles,vertices,geometryBytes,
       drawSubmissionsForOneOpaquePass:group.children.length,
       atlas:{width:image.width,height:image.height,compressedBytes:image.bytes.length,estimatedRgba8WithMipmaps:gpuMips},

@@ -23,7 +23,7 @@ function glb(parts,image,contract,armBinds={},metadata={}) {
     return accessors.push(row)-1;
   }
   const meshes=parts.map(p=>({name:p.name,primitives:[{
-    attributes:{POSITION:attribute(p.position,3,false,true),NORMAL:attribute(p.normal,3),TEXCOORD_0:attribute(p.uv,2)},
+    attributes:{POSITION:attribute(p.position,3,false,true),NORMAL:attribute(p.normal,3),TEXCOORD_0:attribute(p.uv,2),...(p.color?{COLOR_0:attribute(p.color,3)}:{})},
     indices:attribute(p.indices,1,true),material:0
   }]}));
   const imageView=addBytes(image);

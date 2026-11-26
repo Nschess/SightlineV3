@@ -8820,6 +8820,14 @@ function ensureWorldWeapon(u,key){
  poseWorldArms(u);
 }
 
+// Cast against the original Walker with the same matrix and return the actual actor mesh.
+function walkerDamageRaycast(ray, hits) {
+  var visual = this.geometry;
+  try {
+    this.geometry = this.userData.walkerDamageGeometry;
+    THREE.Mesh.prototype.raycast.call(this, ray, hits);
+  } finally { this.geometry = visual; }
+}
 function makeUnit(x, z, op) {
   var tpl = null;
   try { tpl=bakeOp(op); }
@@ -8846,6 +8854,10 @@ function makeUnit(x, z, op) {
   b.armRDefaultDir=tpl.armRDefault?new THREE.Vector3().fromArray(tpl.armRDefault):null;b.armLDefaultDir=tpl.armLDefault?new THREE.Vector3().fromArray(tpl.armLDefault):null;
   b.flash = flash; b.meshes = [body, lL, lR];if(armR)b.meshes.push(armR);if(armL)b.meshes.push(armL);
   body.userData={bot:b,body:true};lL.userData={bot:b,leg:true};lR.userData={bot:b,leg:true};
+  if(tpl.hitGeometry)b.meshes.forEach(function(mesh,i){
+    mesh.userData.walkerDamageGeometry=tpl.hitGeometry[i];
+    mesh.raycast=walkerDamageRaycast;
+  });
   if(armR)armR.userData={bot:b,body:true};if(armL)armL.userData={bot:b,body:true};
   syncRiptideVisual(b);
   ensureWorldWeapon(b,'carbine');

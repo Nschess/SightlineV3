@@ -46,7 +46,7 @@ function sgnpow(v, p) { return (v < 0 ? -1 : 1) * Math.pow(Math.abs(v), p); }
 /* ---------- atlas layout (256 x 256) ---------- */
 var ATL = 256;
 var REG = {
-  cloth: [0, 0, 128, 128], face: [128, 0, 128, 128], grain: [0, 128, 128, 64], hair: [0, 192, 128, 64],
+  walkerSkin: [193,128,63,32], cloth: [0, 0, 128, 128], face: [128, 0, 128, 128], grain: [0, 128, 128, 64], hair: [0, 192, 128, 64],
   white: [128, 128, 16, 16], knit: [128, 160, 128, 48], metal: [144, 128, 48, 16], molle: [128, 208, 128, 48]
 };
 function atl(reg, a, b) { var r = REG[reg]; return [(r[0] + clamp(a, 0.03, 0.97) * r[2]) / ATL, 1 - (r[1] + clamp(b, 0.03, 0.97) * r[3]) / ATL]; }
@@ -787,6 +787,7 @@ function paintAtlas(D, doc) {
   g.setTransform(SC, 0, 0, SC, 0, 0); paintGrain(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintHair(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintKnit(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintMetal(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintMolle(g, rnd);
   g.setTransform(SC, 0, 0, SC, 0, 0); g.fillStyle = '#fff'; g.fillRect(128, 128, 16, 16);
   g.setTransform(SC, 0, 0, SC, 0, 0); paintFace(g, D, rnd);
+  if(D.refit)paintWalkerSkin(g,D.seed);
   if (D.zombie) { g.save(); g.beginPath(); g.rect(128, 0, 128, 128); g.clip(); g.setTransform(FX * SC, 0, 0, -FY * SC, 192 * SC, 64 * SC); paintZFaceOverlay(g, D, rnd); g.restore(); }
   return c;
 }
@@ -1456,6 +1457,61 @@ function bloomSpike(mb, D, base, dir, len, r, tagN) {
   var d = norm3(dir), tip = add3(base, mul3(d, len)), mid = add3(base, mul3(d, len * .55)); mid = add3(mid, [(D.rnd() - .5) * .03, (D.rnd() - .5) * .03, (D.rnd() - .5) * .03]);
   mb.tube([base, mid, tip], [[r, r * .85], [r * .6, r * .5], [.0015, .0015]], { segs: 4, capBot: 0, capTop: 0, col: function (p, n, i, j, t) { return K(D.bloom, .72 + .5 * t); }, tag: 'bloom', ao: function () { return 1; } });
 }
+// Author the visible Walker against its original (unleaned) anatomical landmarks.
+function paintWalkerSkin(g,seed){
+  var rnd=RNG(seed);
+  g.save();g.translate(193,128);g.beginPath();g.rect(0,0,63,32);g.clip();
+  g.fillStyle='#dbcfb8';g.fillRect(0,0,63,32);
+  for(var i=0;i<120;i++){
+    g.fillStyle=i%3?'rgba(89,74,65,.17)':'rgba(250,222,180,.38)';
+    g.fillRect(rnd()*63,rnd()*32,1+rnd()*5,1+rnd()*2);
+  }
+  for(var j=0;j<8;j++){
+    var x=rnd()*62,y=rnd()*26;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x-2,y+3);g.lineTo(x-1,y+6);
+    g.lineTo(x-5,y+10);g.lineTo(x-3,y+3);g.closePath();
+    g.fillStyle=j%3?'#80534b':'#543a34';g.fill();
+  }
+  g.restore();
+}
+// Closed native lofts repeat their pole for each UV seam. Remove the empty
+// triangles in the visible surface and supply a unit normal at unused poles.
+function finishWalkerSurface(mb){
+  var keep=[];
+  for(var i=0;i<mb.I.length;i+=3){
+    var a=3*mb.I[i],b=3*mb.I[i+1],c=3*mb.I[i+2],p=mb.P;
+    var ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+    var vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+    var nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    if(nx*nx+ny*ny+nz*nz>1e-19)keep.push(mb.I[i],mb.I[i+1],mb.I[i+2]);
+  }
+  mb.I=keep;
+  for(var j=0;j<mb.N.length;j+=3){
+    var len=Math.hypot(mb.N[j],mb.N[j+1],mb.N[j+2]);
+    if(len<1e-7){mb.N[j]=0;mb.N[j+1]=1;mb.N[j+2]=0;}
+    else {mb.N[j]/=len;mb.N[j+1]/=len;mb.N[j+2]/=len;}
+  }
+  for(var k=0;k<mb.C.length;k++)mb.C[k]=clamp(mb.C[k],0,1);
+}
+function walkerShirt(mb){
+  function panel(rows, start, end, torn){
+    mb.surface(rows.length,9,function(i,j){
+      var r=rows[i], a=start+(end-start)*j/8;
+      var cut=i===0&&torn?[.008,-.061,.018,-.029,-.088,.017,-.04,-.012,.009][j]:0;
+      return [Math.sin(a)*r[1],r[0]+cut,-Math.cos(a)*r[2]];
+    },{col:function(p,n,i,j){return K(i===0?[1.12,1.02,.87]:[.99,.94,.87],.92+.12*Math.cos(j*2+i));},closed:false,uv:uvCloth(.92,.94,false,[0,0]),tag:'shirt'});
+  }
+  panel([[.895,.217,.153],[1.02,.185,.139],[1.23,.205,.155],[1.402,.246,.153],[1.455,.225,.126]],-3.20,-.49,true);
+  panel([[.92,.216,.155],[1.03,.185,.14],[1.235,.211,.157],[1.402,.249,.154],[1.455,.225,.127]],.84,3.14,true);
+  [-1,1].forEach(function(s){
+    // Folded collar follows the neck down into the open chest.
+    var points=[[.037,1.533,-.052],[.118,1.484,-.100],[.148,1.405,-.112],[.081,1.367,-.154],[.049,1.452,-.133]];
+    mb.surface(2,5,function(i,j){var p=points[j];return i?[s*p[0],p[1],p[2]]:[s*.062,1.481,-.109];},
+      {col:[.78,.70,.61],uv:uvCloth(.55,.5,false,[.2,.2]),tag:'lapel'});
+    mb.loft([{y:1.37,cx:s*.222,rx:.080,rz:.083},{y:1.423,cx:s*.221,rx:.087,rz:.088},{y:1.467,cx:s*.201,rx:.070,rz:.066},{y:1.48,cx:s*.19,rx:.032,rz:.045}],
+      {segs:9,col:[.93,.84,.72],tag:'yoke',uv:uvCloth(.65,.7,false,[.2,.12]),wob:function(t,a){return 1+.12*Math.cos(4*a+t*2);}});
+  });
+}
 function buildZombie(D, q) {
   var t = D.ztype, lean = ZLEAN[t], mb = new MB(), Hd = makeHead(D), b = D.build, rnd = D.rnd, G = K_GRAIN;
   var big = t === 'brute', thin = t === 'sprinter', sp = t === 'spitter', ragC = [1, 1, 1], skinC = D.skin, fleshC = D.flesh, boneC = D.bone;
@@ -1471,28 +1527,45 @@ function buildZombie(D, q) {
   var zf = function (y) { return -(lerpSecs(torsoSecs, y, 'rz')); };
   mb.box([.03, 1.25, zf(1.25) - .003], [.12 * b.ch, .12, .006], { rot: [0, 0, .25], col: fleshC, tag: 'flesh', taper: [.9, 1] }); mb.box([.06, 1.2, zf(1.2) - .004], [.08 * b.ch, .1, .006], { rot: [0, 0, -.4], col: mulc(fleshC, .6), tag: 'flesh' }); mb.box([-.05, 1.29, zf(1.29) - .004], [.06, .05, .006], { rot: [0, 0, .7], col: mulc(fleshC, .75), tag: 'flesh' });
   for (var rg = 0; rg < 7; rg++) { var rx = (rg - 3) * .05 * b.hp, rl = .1 + rnd() * .12; mb.box([rx, .9 - rl / 2 + .02, zf(.9) - .006 + Math.abs(rx) * .12], [.034, rl, .004], { rot: [(rnd() - .5) * .3, 0, (rnd() - .5) * .3], col: cl(function () { return .6; }), uv: cu(.1, .1, false), tag: 'tatter' }); }
-  for (var rb = 0; rb < 4; rb++) { var ry = 1.33 - rb * .045, rw = (.1 - rb * .004) * b.ch; mb.tube([[-rw, ry, zf(ry) + .006], [-rw * .5, ry - .004, zf(ry) - .006], [0, ry - .006, zf(ry) - .007], [rw * .5, ry - .004, zf(ry) - .006], [rw, ry, zf(ry) + .006]], [[.0045, .0045], [.0045, .0045], [.0045, .0045], [.0045, .0045], [.0045, .0045]], { segs: 4, capBot: 0, capTop: 0, col: boneC, tag: 'bone', ao: function () { return 1; } }); }
+  for (var rb = 0; rb < 4; rb++) { var ry = 1.33 - rb * .045, rw = (.1 - rb * .004) * b.ch; mb.tube([[-rw, ry, zf(ry) + .006], [-rw * .5, ry - .004, zf(ry) - .006], [0, ry - .006, zf(ry) - .007], [rw * .5, ry - .004, zf(ry) - .006], [rw, ry, zf(ry) + .006]], [[D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045]], { segs: 4, capBot: 0, capTop: 0, col: boneC, tag: 'bone', ao: function () { return 1; } }); }
   mb.loft([{ y: .93, rx: .19 * b.hp, rz: .124 }, { y: .99, rx: .187 * b.hp, rz: .122 }], { segs: segs, capBot: .1, capTop: .1, col: cl(function () { return .5; }), uv: cu(.5, .1, false), tag: 'belt', seam: PI });
   // arms: reaching, cloth sleeve to the elbow then wasted skin
   var J = { walker: [[.22, 1.43, 0, .3, 1.3, -.2, .22, 1.4, -.46], [-.22, 1.43, 0, -.31, 1.22, -.12, -.24, 1.05, -.34]], sprinter: [[.2, 1.42, 0, .23, 1.2, .1, .2, 1.0, -.12], [-.2, 1.42, 0, -.26, 1.28, -.2, -.2, 1.2, -.46]], brute: [[.3, 1.45, 0, .4, 1.2, -.12, .36, .98, -.28], [-.3, 1.45, 0, -.42, 1.28, -.1, -.38, 1.1, -.32]], spitter: [[.2, 1.42, 0, .26, 1.25, -.15, .2, 1.2, -.4], [-.2, 1.42, 0, -.26, 1.25, -.15, -.2, 1.18, -.38]] }[t];
-   var rk = b.arm * (big ? 1 : 1) * 1.22;
+   var rk = b.arm * 1.22;
   J.forEach(function (a, ai) {
-    var S = [a[0], a[1], a[2]], E = [a[3], a[4], a[5]], W = [a[6], a[7], a[8]], side = ai ? -1 : 1;
+    var S = [a[0]*(D.refit ? 1.12:1), a[1], a[2]], E = [a[3], a[4], a[5]], W = [a[6], a[7], a[8]], side = ai ? -1 : 1;
     mb.ellipsoid(S, [.06 * rk, .058 * rk, .058 * rk], { lat: 5, lon: 7, col: thin ? skinC : [.75, .75, .75], uv: thin ? undefined : cu(.2, .2, false), tag: 'shoulder' });
     mb.tube([S, add3(S, mul3(sub3(E, S), .5)), E], [[.052 * rk, .05 * rk], [.047 * rk, .045 * rk], [.042 * rk, .04 * rk]], { segs: 7, seamDir: [-side, 0, .2], col: thin ? mulc(skinC, .95) : cl(function () { return .78; }), uv: thin ? undefined : cu(.3, .4, true), tag: 'sleeve', capBot: .1, capTop: .1, wob: function (tt, bb) { return 1 + .04 * Math.sin(tt * 15 + bb * 2); } });
-    mb.tube([E, add3(E, mul3(sub3(W, E), .5)), W], [[.04 * rk, .038 * rk], [.034 * rk, .032 * rk], [.03 * rk, .028 * rk]], { segs: 7, col: function (p, n, i, j, tt) { var vn = Math.max(0, Math.sin(j * 2.3 + tt * 9)); return mixc(mixc(skinC, fleshC, .25 * smooth(.3, 1, tt)), mulc(D.bloom, .45), .28 * vn * vn); }, tag: 'skin', capBot: .1, capTop: .1 });
+    mb.tube([E, add3(E, mul3(sub3(W, E), .5)), W], [[.04 * rk, .038 * rk], [.034 * rk, .032 * rk], [.03 * rk, .028 * rk]], { segs: 7, col: function (p, n, i, j, tt) { var vn = Math.max(0, Math.sin(j * 2.3 + tt * 9)); return mixc(mixc(skinC, fleshC, .25 * smooth(.3, 1, tt)), mulc(D.bloom, .45), .28 * vn * vn); }, uv:D.refit ? uvReg('walkerSkin',.98,.98):undefined, tag: 'skin', capBot: .1, capTop: .1 });
     var d = norm3(sub3(W, E)), cl2 = [];
-    for (var f = -1.5; f <= 1.5; f += 1) { var fp = add3(add3(W, mul3(d, .01)), [f * .013, -.004 * Math.abs(f), 0]); mb.tube([fp, add3(fp, add3(mul3(d, .05), [f * .004, -.012, 0])), add3(fp, add3(mul3(d, .095), [f * .007, -.03, 0]))], [[.0105, .009], [.0078, .0068], [.0022, .0022]], { segs: 4, capBot: .5, capTop: 0, col: function (p, n, i, j, tt) { return mixc(skinC, boneC, smooth(.5, 1, tt)); }, tag: 'claw', ao: function () { return 1; } }); }
+    if(D.refit){
+      var mid=add3(W,mul3(d,.030));
+      mb.tube([add3(W,mul3(d,-.023)),W,mid,add3(mid,mul3(d,.021))],[[.035,.027],[.039,.027],[.050,.029],[.045,.024]],{segs:8,col:skinC,tag:'palm',side:[1,0,0]});
+      mb.tube([add3(W,[-side*.035,-.004,0]),add3(mid,[-side*.057,-.014,.008]),add3(mid,[-side*.061,-.038,-.016])],[[.016,.014],[.012,.012],[.006,.007]],{segs:5,col:skinC,tag:'thumb'});
+      mb.tube([add3(W,mul3(d,-.071)),add3(W,mul3(d,-.042)),add3(W,mul3(d,-.012))],[[.041,.039],[.040,.036],[.037,.032]],{segs:8,tag:'wrap',col:function(p,n,i){return i===1?[.36,.29,.23]:[.57,.49,.37];}});
+    }
+    for (var f = -1.5; f <= 1.5; f += 1) { var fp = add3(add3(W, mul3(d, D.refit ? .045:.01)), [f * (D.refit ? .023:.013), -.004 * Math.abs(f), 0]); mb.tube([fp, add3(fp, add3(mul3(d, .05), [f * .004, -.012, 0])), add3(fp, add3(mul3(d, .095), [f * .007, -.03, 0]))], D.refit ? [[.013,.013],[.011,.010],[.005,.005]]:[[.0105, .009], [.0078, .0068], [.0022, .0022]], { segs: 4, capBot: .5, capTop: 0, col: function (p, n, i, j, tt) { return mixc(skinC, boneC, smooth(.5, 1, tt)); }, tag: 'claw', ao: function () { return 1; } }); }
   });
   // head (gaunt, jaw hung a little)
   buildHeadBase(mb, D, Hd, q);
-  if (D.hair.style !== 'bald') { var hs = D.hair.style; var yEnd = hs === 'long' ? yEndFn(.4, -.6, -.7) : yEndFn(.5, .15, -.4); capShell(mb, Hd, { cols: QS(12, 18, q), rows: 5, yEnd: yEnd, thick: hs === 'long' ? .014 : .008, col: hairColFn(D.hair.col, 1.0), uv: uvReg('hair', 1, 1), tag: 'hair', warp: function (p, al, y, tt, aa) { var k = Math.sin(al * 5 + y * 8); return [p[0] + k * .006, p[1], p[2]]; } }); }
+  if(D.refit){
+    var rim=yEndFn(.40,.04,-.31);
+    capShell(mb,Hd,{cols:16,rows:5,yEnd:rim,thick:.013,col:[.29,.25,.22],uv:uvReg('knit',.98,.98),tag:'cap'});
+    capShell(mb,Hd,{cols:16,rows:3,yStart:function(a){return rim(a)+.24;},yEnd:rim,thick:.020,col:[.35,.30,.25],uv:uvReg('knit',.98,.65),tag:'capRim'});
+  }else if (D.hair.style !== 'bald') { var hs = D.hair.style; var yEnd = hs === 'long' ? yEndFn(.4, -.6, -.7) : yEndFn(.5, .15, -.4); capShell(mb, Hd, { cols: QS(12, 18, q), rows: 5, yEnd: yEnd, thick: hs === 'long' ? .014 : .008, col: hairColFn(D.hair.col, 1.0), uv: uvReg('hair', 1, 1), tag: 'hair', warp: function (p, al, y, tt, aa) { var k = Math.sin(al * 5 + y * 8); return [p[0] + k * .006, p[1], p[2]]; } }); }
   mb.box([0, Hd.C[1] - .098, Hd.C[2] - .018], [.07, .014, .06], { col: mulc(skinC, .8), tag: 'jaw' });
   // blooms
   var bl = { walker: 3, sprinter: 2, brute: 7, spitter: 3 }[t];
   for (var i = 0; i < bl; i++) { var ang = lerp(-.8, .8, bl > 1 ? i / (bl - 1) : .5) + (rnd() - .5) * .2, by = 1.4 - (i % 2) * .1; bloomSpike(mb, D, [Math.sin(ang) * .18 * b.sh, by, .1 + Math.cos(ang) * .03], [Math.sin(ang) * .5, .8 + rnd() * .3, .5], (big ? .26 : .17) + rnd() * .1, big ? .034 : .024); }
   if (big) { mb.ellipsoid([-.4, 1.46, -.02], [.14, .11, .13], { lat: 6, lon: 8, col: function (p) { return K(D.bloom, .55 + .25 * Math.sin(p[0] * 40 + p[1] * 30)); }, tag: 'bloom' }); for (var k2 = 0; k2 < 4; k2++) bloomSpike(mb, D, [-.4 + (rnd() - .5) * .14, 1.52 + (rnd() - .5) * .06, -.02 + (rnd() - .5) * .1], [-.8 + rnd() * .4, .8, rnd() - .5], .13 + rnd() * .1, .026); [-1, 1].forEach(function (s) { mb.box([s * .42, 1.47, -.05], [.26, .16, .24], { rot: [0, 0, s * .35], col: K([.11, .11, .1], G), tag: 'plate' }); }); }
   if (sp) { mb.ellipsoid([0, 1.53, -.03], [.085, .07, .08], { lat: 6, lon: 9, col: function (p) { return K(D.bloom, .62 + .22 * Math.sin(p[0] * 60 + p[1] * 50)); }, tag: 'sac' }); mb.ellipsoid([0, 1.1, zf(1.1) - .01], [.15, .12, .08], { lat: 5, lon: 8, col: mulc(fleshC, 1.1), tag: 'belly' }); }
+  if(D.refit){
+    walkerShirt(mb);
+    [-1,1].forEach(function(side){
+      mb.box([side*.172,.905,-.090],[.068,.12,.042],{rot:[.12,side*-.44,side*.12],col:[.38,.32,.26],uv:uvPlanar('grain'),tag:'pocket'});
+      mb.box([side*.172,.95,-.108],[.073,.042,.035],{rot:[.18,side*-.44,side*.12],col:[.46,.38,.30],uv:uvPlanar('grain'),tag:'pocketFlap'});
+    });
+  }
   // lean the whole upper body about the hips
   var s0 = Math.sin(lean), c0 = Math.cos(lean), pv = .85;
   for (var vi = 0; vi < mb.count(); vi++) {
@@ -1504,16 +1577,21 @@ function buildZombie(D, q) {
 }
 function buildZLeg(D, q, right) {
   var mb = new MB(), t = D.ztype, b = D.build, pk = (t === 'brute' ? 1.25 : t === 'sprinter' ? .8 : 1), rnd = RNG(D.seed ^ (right ? 77 : 99)), skinC = D.skin, G = K_GRAIN;
-  var barefoot = D.v === 1 || t === 'sprinter', mud = [.22, .18, .13], bone = D.bone, fl = D.flesh;
+  if(D.refit)pk=1.21;
+  var barefoot = !D.refit && (D.v === 1 || t === 'sprinter'), mud = [.22, .18, .13], bone = D.bone, fl = D.flesh;
   var segs = QS(7, 10, q);
   var hem = right ? -.36 : -.3 - rnd() * .12;
   var pcol = function (p) { var y = p[1], v = .7 * (1 - .12 * gauss((y + .04) / .07) * Math.max(0, Math.sin(y * 60 + 1))) * (1 - .1 * gauss((y + .3) / .1) * Math.max(0, Math.sin(y * 85 + p[2] * 20))); var d = 1 - smooth(.6, .2, .85 + y); return mixc(mixc([v, v, v], mud, d * .5), [.3, .08, .06], .5 * Math.max(0, Math.sin(p[0] * 31 + y * 12)) * Math.max(0, Math.sin(y * 17 - p[2] * 14)) * smooth(-.05, -.3, y)); };
   mb.tube([[0, .02, 0], [0, -.2, -.01], [0, hem + .02, -.025]], [[.104 * pk, .104 * pk], [.098 * pk, .098 * pk], [.088 * pk, .09 * pk]], { segs: segs, seamDir: [-1, 0, 0], capBot: 0, capTop: .8, col: pcol, uv: uvCloth(.6, .4, true, [rnd() * .3, rnd() * .5]), tag: 'leg', wob: function (tt, bb) { return 1 + .05 * Math.sin(tt * 19 + bb * 3) + .05 * smooth(.8, 1, tt) * Math.sin(bb * 7); } });
   for (var k = 0; k < 6; k++) { var ang = k / 6 * TAU, rr = .092 * pk; mb.box([Math.sin(ang) * rr, hem - .02 - rnd() * .03, -.025 + Math.cos(ang) * rr], [.03, .05 + rnd() * .06, .004], { rot: [(rnd() - .5) * .4, ang, (rnd() - .5) * .3], col: function () { return [.5, .5, .5]; }, uv: uvCloth(.1, .1, false, [rnd() * .8, rnd() * .8]), tag: 'tatter' }); }
   var shinC = function (p, n, i, j, tt) { var vn = Math.max(0, Math.sin(j * 2.1 + tt * 11)); var c = mixc(skinC, mud, .4 * (1 - smooth(.5, .1, .85 + p[1]))); c = mixc(c, mulc(D.bloom, .4), .22 * vn * vn); return mixc(c, fl, .35 * gauss((tt - .35) / .12) * Math.max(0, Math.sin(j * 1.3))); };
-  mb.tube([[0, hem + .04, -.03], [0, -.58, -.012], [0, -.7, .004], [0, -.78, .012]], [[.07 * pk, .072 * pk], [.058 * pk, .06 * pk], [.046 * pk, .046 * pk], [.042 * pk, .042 * pk]], { segs: segs, capBot: .2, capTop: 0, col: shinC, tag: 'shin', wob: function (tt, bb) { return 1 + .06 * gauss((tt - .25) / .15) * smooth(-.4, .8, -Math.cos(bb)) + .02 * Math.sin(tt * 23 + bb * 2); } });
+  mb.tube([[0, hem + .04, -.03], [0, -.58, -.012], [0, -.7, .004], [0, -.78, .012]], [[.07 * pk, .072 * pk], [.058 * pk, .06 * pk], [.046 * pk, .046 * pk], [.042 * pk, .042 * pk]], { segs: segs, capBot: .2, capTop: 0, col: shinC, uv:D.refit ? uvReg('walkerSkin',.98,.98):undefined, tag: 'shin', wob: function (tt, bb) { return 1 + .06 * gauss((tt - .25) / .15) * smooth(-.4, .8, -Math.cos(bb)) + .02 * Math.sin(tt * 23 + bb * 2); } });
   mb.tube([[0, -.5, -.062 * pk], [0, -.44, -.058 * pk]], [[.007, .006], [.007, .006]], { segs: 4, col: bone, tag: 'bone', capBot: 0, capTop: 0, ao: function () { return 1; } });
   mb.tube([[0, -.56, -.055 * pk], [0, -.64, -.05 * pk]], [[.009, .008], [.008, .007]], { segs: 4, col: bone, tag: 'bone', capBot: 0, capTop: 0, ao: function () { return 1; } });
+  if(D.refit){
+    mb.loft([{y:-.825,rx:.069,rz:.077},{y:-.746,rx:.074,rz:.079},{y:-.695,rx:.067,rz:.068},{y:-.687,rx:.061,rz:.061}],{segs:9,col:[.255,.196,.157],uv:uvPlanar('grain'),tag:'bootUpper'});
+    mb.loft([{y:-.674,rx:.059,rz:.059},{y:-.645,rx:.060,rz:.061},{y:-.618,rx:.059,rz:.063}],{segs:9,col:[.54,.46,.34],uv:uvPlanar('grain'),tag:'ankleWrap'});
+  }
   var fc = barefoot ? mixc(skinC, mud, .35) : K(D.boot, G);
   mb.tube([[0, -.8, .075], [0, -.807, .02], [0, -.815, -.04], [0, -.822, -.11], [0, -.826, -.16]], [[.043 * pk, .048], [.05 * pk, .042], [.05 * pk, .034], [.046 * pk, .028], [.036 * pk, .022]], { segs: QS(7, 9, q), side: [1, 0, 0], capBot: .8, capTop: 1.2, col: fc, uv: barefoot ? undefined : uvPlanar('grain'), tag: 'foot' });
   if (barefoot) for (var ti = -2; ti <= 2; ti++) mb.ellipsoid([ti * .0155 * pk - .005, -.826, -.175 - (2 - Math.abs(ti)) * .004 + (ti === -2 ? .012 : 0)], [.0095, .0085, .02], { lat: 4, lon: 6, col: mixc(fc, bone, ti === 0 ? .5 : .3), tag: 'toe' });
@@ -1541,6 +1619,16 @@ function bake(op, T) {
     legR = buildLegForm(D, q, { holster: !!D.ex.holster, knife: false });
     legL = buildLegForm(D, q, { holster: false, knife: !!D.ex.legknife }).mirrored();
   }
+  var hitGeometry=null;
+  if(op.zombie && op.ztype==='walker'){
+    hitGeometry=[body.toGeometry(T),legL.toGeometry(T),legR.toGeometry(T)];
+    D=zombieDesign(op);D.refit=true;
+    D.build.sh=1.12;D.build.ch=1.14;D.build.hp=1.09;D.build.wa=1.08;D.build.arm=1.27;
+    D.skin=mixc(D.skin,[.61,.61,.54],.61);D.boot=[.26,.20,.16];
+    D.face.jaw=1.03;D.face.cheek=.85;D.face.brow=1.32;D.face.noseW=.99;
+    var visual=buildZombie(D,Math.min(q,.58));body=visual.body;legL=visual.legL;legR=visual.legR;
+    [body,legL,legR].forEach(finishWalkerSurface);
+  }
   if (global.__CR_DEBUG) global.__crLast = { body: body, legR: legR };
   var bg = body.toGeometry(T), gR = legR.toGeometry(T), gL = legL.toGeometry(T), bb = bg.boundingBox;
   var armR = D._armBuilders && D._armBuilders.right ? D._armBuilders.right.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle']) : null;
@@ -1549,10 +1637,13 @@ function bake(op, T) {
   if (armL && D._armAnchors && D._armAnchors[-1]) armL.translate(-D._armAnchors[-1][0], -D._armAnchors[-1][1], -D._armAnchors[-1][2]);
   function handPose(side) { var h = D._handSpecs && D._handSpecs[side], a = D._armAnchors && D._armAnchors[side]; if (!h || !a) return null; return { offset: [h.wrist[0] - a[0], h.wrist[1] - a[1], h.wrist[2] - a[2]], direction: h.direction, lateral: h.lateral, normal: h.normal, gloveColor: h.gloveColor, skinColor: h.skinColor, style: h.style, side: side }; }
   if (!(bg.attributes.position.count > 100) || !(bb.max.y > 1.5 && bb.max.y < 2.3 && bb.min.y > -0.1)) throw new Error('character bake sanity failed (' + op.id + ') n=' + bg.attributes.position.count + ' y=' + bb.min.y.toFixed(3) + '..' + bb.max.y.toFixed(3));
-  var atlas = paintAtlas(D, doc), tex = new T.CanvasTexture(atlas); tex.anisotropy = 4;
+  if(D.refit)CURQ=Math.min(q,.58);
+  var atlas = paintAtlas(D, doc);
+  if(D.refit){var packed=doc.createElement('canvas');packed.width=256;packed.height=128;packed.getContext('2d').drawImage(atlas,0,0,256,128);atlas=packed;}
+  var tex = new T.CanvasTexture(atlas); tex.anisotropy = 4;
   var mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true }), hurt = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x992211 });
   if (op.zombie) mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x04140f });
-  return { body: bg, legL: gL, legR: gR, armR: armR, armL: armL, handR: handPose(1), handL: handPose(-1),
+  return { hitGeometry:hitGeometry, body: bg, legL: gL, legR: gR, armR: armR, armL: armL, handR: handPose(1), handL: handPose(-1),
     armRAnchor: D._armAnchors && D._armAnchors[1], armLAnchor: D._armAnchors && D._armAnchors[-1],
     armRDefault: D._armDefaults && D._armDefaults[1], armLDefault: D._armDefaults && D._armDefaults[-1],
     mat: mat, hurt: hurt, kit: 'claude-original-v12.8-arm-pose-adapter', sourceVersion: '12.8' };
