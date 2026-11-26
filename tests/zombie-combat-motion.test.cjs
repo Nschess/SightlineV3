@@ -23,10 +23,22 @@ test('authoritative LAN Hollowed keep moving while attacking a stationary surviv
   _t.obReset(); _t.OB.phase = 'fight';
   const z = _t.makeZ(1.45, 36, 'walker', 1);
   z.rise = 0; z.atkT = 1000; z.tt = 10; z.tgt = survivor;
-  Hunt.seen(z.hunt, survivor, Date.now());
-  const start = { x: z.x, z: z.z };
-  for (let i = 0; i < 50; i++) _t.stepZombies(0.02);
-  assert.ok(Math.hypot(z.x - start.x, z.z - start.z) > 0.2, 'server-side enemy position changes while the target remains idle');
+  const originalNow = Date.now;
+  let simNow = 1700000000000, travelled = 0;
+  try {
+    Date.now = () => simNow;
+    Hunt.seen(z.hunt, survivor, simNow);
+    for (let i = 0; i < 50; i++) {
+      const beforeX = z.x, beforeZ = z.z;
+      simNow += 20;
+      _t.stepZombies(0.02);
+      travelled += Math.hypot(z.x - beforeX, z.z - beforeZ);
+    }
+  } finally {
+    Date.now = originalNow;
+  }
+  assert.ok(travelled > 0.2, 'server-side enemy accumulates movement even when the orbit reverses during the sample');
+  assert.ok(Number.isFinite(z.x) && Number.isFinite(z.z));
   assert.equal(survivor.x, 0); assert.equal(survivor.z, 36, 'the test target remained stationary');
   players.clear(); _t.obReset(); G.phase = 'lobby'; G.mode = 'versus';
 });
