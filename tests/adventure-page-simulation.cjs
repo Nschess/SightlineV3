@@ -24,7 +24,7 @@ const context2D = new Proxy({createLinearGradient:()=>({addColorStop:noop}),crea
   createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:noop});
 function element(id){
  const attrs=new Map(),classes=new Set(),handlers=new Map();
- const el={id,children:[],childNodes:[],style:{setProperty:noop,removeProperty:noop},dataset:{},hidden:false,
+ const el={id,get isConnected(){return this.parentNode ? this.parentNode.isConnected : elements.get(id)===this},children:[],childNodes:[],style:{setProperty:noop,removeProperty:noop},dataset:{},hidden:false,
   width:640,height:360,clientWidth:640,clientHeight:360,textContent:'',value:'',innerHTML:'',
   getContext:()=>context2D,addEventListener(k,fn){if(!handlers.has(k))handlers.set(k,new Set());const list=handlers.get(k);if(!list.has(fn)){list.add(fn);listeners++}},removeEventListener(k,fn){if(handlers.get(k)?.delete(fn))listeners--},emit(k,e){for(const fn of handlers.get(k)||[])fn(e)},appendChild(n){n.parentNode=this;this.children.push(n);return n},
   append(...ns){ns.forEach(n=>this.appendChild(n))},replaceChildren(...ns){this.children=[];this.append(...ns)},insertBefore(n){return this.appendChild(n)},removeChild(n){this.children=this.children.filter(c=>c!==n);n.parentNode=null},remove(){this.parentNode?.removeChild(this)},
@@ -105,6 +105,9 @@ for(const mode of modes){
    if(i===149){assert.deepEqual(Array.from(game.weapon.visible),['knife']);}
  }
  assert.ok(Math.hypot(game.P.x-startX,game.P.z-startZ)>.01,'production input moved player');
+ const territory=lookup('#hud').children.filter(n=>n.hasAttribute('data-dev17-world'));
+ assert.equal(territory.length,mode==='adventure'?1:0,'territory panels in '+mode);
+ if(territory.length)assert.match(territory[0].textContent,/TERRITORIAL OUTBREAK/);
  if(mode==='adventure'){assert.equal(game.map,'ashen_kingdom');assert.ok(game.stats.objective);assert.equal(game.stats.saveError,'');}
  else assert.notEqual(game.map,'ashen_kingdom');
  assert.ok(crouched,'crouch input changed stance');assert.ok(maxJump>.5,'jump height');

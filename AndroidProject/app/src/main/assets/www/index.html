@@ -18705,7 +18705,8 @@ new MutationObserver(function () {
     var d=document.createElement('div');d.setAttribute('data-dev17-world','1');d.style.cssText='position:absolute;left:12px;top:278px;z-index:6;padding:4px 7px;max-width:min(330px,72vw);background:rgba(7,15,12,.68);border-radius:4px;color:#dcebdc;font:600 10px/1.35 system-ui,sans-serif;white-space:pre-line;pointer-events:none;text-shadow:0 1px 2px #000';el.hud.appendChild(d);S.hud=d;
   }
   function statusTick() {
-    createHud();if(!S.hud||!S.hud.isConnected||!active())return;var p=sites.slice().sort(function(a,b){return Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z);})[0],q=siteState().sites[p.id],z=liveZombies(p).filter(function(v){return !v.dormant;}).length;
+    if (!active()) return;
+    createHud();if(!S.hud||!S.hud.isConnected)return;var p=sites.slice().sort(function(a,b){return Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z);})[0],q=siteState().sites[p.id],z=liveZombies(p).filter(function(v){return !v.dormant;}).length;
     var guide='';
     if(Math.hypot(P.x-466,P.z+80)<72)guide='ROYAL CASTLE · INNER COURTS / SOUTH GATE';
     else if(Math.hypot(P.x-420,P.z-48)<31)guide='PALACE GATE MARKET · CASTLE ROAD →';
@@ -19924,7 +19925,9 @@ new MutationObserver(function () {
     }
     if(obstaclesChanged)targets=obstacleMeshes.concat(hitMeshes);
   }
-  function streamReset() { S.streamReady=false;S.floorMaterial=null;S.chunks.forEach(function(c){if(c.collidersActive)obstacleMeshes=obstacleMeshes.filter(function(o){return c.colliders.indexOf(o)<0;});c.ground=null;c.visuals=[];c.colliders=[];c.collidersActive=false;c.built=false;c.active=false;});S.queue=[];S.queueAt=0;S.streamKey='';S.streamAt=0;S.wanted={};Object.keys(shared).forEach(function(k){shared[k]=null;}); }
+  function streamReset() {
+    if (S.hud) { S.hud.remove(); S.hud = null; }
+    S.streamReady=false;S.floorMaterial=null;S.chunks.forEach(function(c){if(c.collidersActive)obstacleMeshes=obstacleMeshes.filter(function(o){return c.colliders.indexOf(o)<0;});c.ground=null;c.visuals=[];c.colliders=[];c.collidersActive=false;c.built=false;c.active=false;});S.queue=[];S.queueAt=0;S.streamKey='';S.streamAt=0;S.wanted={};Object.keys(shared).forEach(function(k){shared[k]=null;}); }
   function streamInit() {
     var floor=worldObjs[0];if(!floor||!floor.material)return;floor.visible=false;S.floorMaterial=floor.material;S.streamReady=true;updateStream(true);
   }

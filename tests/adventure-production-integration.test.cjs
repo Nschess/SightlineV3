@@ -166,3 +166,14 @@ test('Adventure HUD hides the round strip only for local Adventure', () => {
     assert.doesNotMatch(html, /DEV17\.49 TERRITORIAL OUTBREAK/);
   }
 });
+
+for (const page of pages) {
+  test(page.name+' removes the territorial HUD on world teardown', () => {
+    const chunks = new Map();
+    let attached = true;
+    const S = {hud:{remove(){attached=false;}}, chunks};
+    vm.runInNewContext(functionSource(page.html,'streamReset')+';streamReset();streamReset();',{S,shared:{}});
+    assert.equal(attached,false);
+    assert.equal(S.hud,null);
+  });
+}
