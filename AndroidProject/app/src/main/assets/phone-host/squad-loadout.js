@@ -73,6 +73,28 @@
     }
     return best && bestScore > oldScore + 1.25 ? {key:best,price:weapons[best].price} : null;
   }
+  function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
+  function evaluate(w,a,ctx) {
+    if(!w||w.melee)return -Infinity;
+    ctx=ctx||{};a=a||{};
+    var available=Math.max(0,a.mag||0)+Math.max(0,a.res||0);
+    if(!(available>0))return -Infinity;
+    var d=Math.max(0,Number.isFinite(ctx.distance)?ctx.distance:18),rpm=Math.max(1,w.rpm||300),mag=Math.max(1,w.mag||1),reload=Math.max(0,w.reload||0);
+    var moving=Math.max(0,ctx.targetSpeed||0),spread=moving>0?(w.moveSpread||w.spread||0):(w.spread||0);
+    if(ctx.steady&&w.scope&&d>12&&Number.isFinite(w.scopedSpread))spread=w.scopedSpread;
+    var spreadQuality=clamp(1-spread*d*0.22,0.5,1),recoilQuality=1/(1+Math.max(0,w.kick||0)*3+Math.max(0,w.bloomMax||0)*1.25);
+    var perShot=w.pellets?26*damage(w,d):Math.max(0,w.dmg||24)*damage(w,d),
+        falloffEnd=Number.isFinite(w.falloffEnd)?w.falloffEnd:0,
+        closeBonus=w.pellets&&d<=Math.max(6,(w.falloffStart||5)*1.25)?1+Math.min(2.2,(w.dmg||10)*(w.pellets||1)/26*0.42)*clamp(1-d/Math.max(1,falloffEnd||22),0,1):1;
+    var precision=spreadQuality*recoilQuality,uptime=mag/(mag+rpm/60*reload),
+        ammoQuality=clamp(available/Math.max(1,mag+Math.max(0,w.reserve||0)),0,1),
+        horde=clamp(((ctx.targetCount||1)-1)/5,0,1),
+        capacityBonus=1+horde*Math.min(0.52,Math.max(0,mag-20)*0.0052),
+        singleBonus=(ctx.targetCount||1)<=1?1+Math.min(0.2,perShot*0.0018):1,
+        mobility=clamp(0.94+Math.max(0,Math.min(1.2,w.speed||1))*0.06,0.94,1.012),
+        rangeFit=w.longRange&&d>26?1+clamp((d-26)/58,0,0.42):(!w.scope&&Number.isFinite(w.rs)&&d>w.rs?clamp(1-(d-w.rs)*0.004,0.78,1):1);
+    return perShot*accuracy(w,d)*rpm/60*precision*uptime*ammoQuality*capacityBonus*singleBonus*mobility*closeBonus*rangeFit;
+  }
   function income(wave) {return Math.round((300+100*wave)*0.6);}
-  return {allowed:allowed,ammo:ammo,tick:tick,fire:fire,cooldown:cooldown,distance:distance,accuracy:accuracy,damage:damage,choose:choose,income:income};
+  return {evaluate:evaluate,allowed:allowed,ammo:ammo,tick:tick,fire:fire,cooldown:cooldown,distance:distance,accuracy:accuracy,damage:damage,choose:choose,income:income};
 });

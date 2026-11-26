@@ -4144,7 +4144,7 @@ var DEFTEX = { bark: { t: 'bark', c: '#6b4a2e' }, jeep: { t: 'plain', c: '#c9a21
 function texFor(m, k) { return m.tex[k] || DEFTEX[k] || m.tex.wall; }
 function autoObst(m) {
   var a = [], q;
-  (m.trees || []).forEach(function (t) { a.push(O(t[0], t[1], 0.7, 0.7, 3.2, 'bark')); });
+  (m.id === 'ashen_kingdom' ? [] : m.trees || []).forEach(function (t) { a.push(O(t[0], t[1], 0.7, 0.7, 3.2, 'bark')); });
   (m.jeeps || []).forEach(function (j) { q = j[2] ? O(j[0], j[1], 2.2, 6, 2.6, 'jeep') : O(j[0], j[1], 6, 2.2, 2.6, 'jeep'); q.vis = false; a.push(q); });
   (m.bamboo || []).forEach(function (b) { q = O(b[0], b[1], 1.4, 1.4, 6, 'bamboo'); q.vis = false; a.push(q); });
   (m.cars || []).forEach(function (j) { q = j[2] ? O(j[0], j[1], 2, 4.4, 1.5, 'car') : O(j[0], j[1], 4.4, 2, 1.5, 'car'); q.vis = false; a.push(q); });
@@ -4154,6 +4154,50 @@ var CURMAP = MAPS[0], AREA, OBST, CALLOUTS, BOXES, MAPD, NAV = null;
 var MAP_KEY = 'sightline-map', ADVENTURE_RETURN_MAP_KEY='sightline-adventure-return-map';
 function loadMapId() { try { var saved=localStorage.getItem(MAP_KEY)||'courtyard';if(ruleModeKey(R)==='adventure')return 'ashen_kingdom';if(saved==='ashen_kingdom')return localStorage.getItem(ADVENTURE_RETURN_MAP_KEY)||'courtyard';return saved; } catch (e) { return ruleModeKey(R)==='adventure'?'ashen_kingdom':'courtyard'; } }
 function saveMapId(id) { try { localStorage.setItem(MAP_KEY, id); } catch (e) {} }
+var COLLISION_CELL_SIZE = 8, COLLISION_CELL_PAD = 0.45;
+var COLLISION_GRID = Object.create(null), COLLISION_QUERY_STAMPS = new Uint32Array(0);
+var COLLISION_QUERY_EPOCH = 0, COLLISION_QUERY_ITEMS = [];
+function collisionCellKey(cx, cz) { return cx + ',' + cz; }
+function collisionIndexOrder(a, b) { return a - b; }
+function rebuildCollisionGrid() {
+  var grid = Object.create(null), stamps = new Uint32Array(BOXES.length);
+  for (var i = 0; i < BOXES.length; i++) {
+    var b = BOXES[i], x0 = Math.floor((b.minx - COLLISION_CELL_PAD) / COLLISION_CELL_SIZE),
+      x1 = Math.floor((b.maxx + COLLISION_CELL_PAD) / COLLISION_CELL_SIZE),
+      z0 = Math.floor((b.minz - COLLISION_CELL_PAD) / COLLISION_CELL_SIZE),
+      z1 = Math.floor((b.maxz + COLLISION_CELL_PAD) / COLLISION_CELL_SIZE);
+    for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++) {
+      var key = collisionCellKey(cx, cz), cell = grid[key];
+      if (!cell) cell = grid[key] = [];
+      cell.push(i);
+    }
+  }
+  COLLISION_GRID = grid;
+  COLLISION_QUERY_STAMPS = stamps;
+  COLLISION_QUERY_EPOCH = 0;
+  COLLISION_QUERY_ITEMS.length = 0;
+}
+function collisionCollectCell(x, z, radius, afterIndex, epoch, items) {
+  var cx = Math.floor(x / COLLISION_CELL_SIZE), cz = Math.floor(z / COLLISION_CELL_SIZE),
+    cell = COLLISION_GRID[collisionCellKey(cx, cz)];
+  if (!cell) return;
+  for (var n = 0; n < cell.length; n++) {
+    var index = cell[n];
+    if (index > afterIndex && COLLISION_QUERY_STAMPS[index] !== epoch) {
+      COLLISION_QUERY_STAMPS[index] = epoch;
+      items.push(index);
+    }
+  }
+}
+function collisionCandidatesAt(x, z, radius) {
+  if (!COLLISION_QUERY_STAMPS.length || radius > COLLISION_CELL_PAD) return null;
+  if (COLLISION_QUERY_EPOCH >= 4294967295) { COLLISION_QUERY_STAMPS.fill(0); COLLISION_QUERY_EPOCH = 1; }
+  else COLLISION_QUERY_EPOCH++;
+  COLLISION_QUERY_ITEMS.length = 0;
+  collisionCollectCell(x, z, radius, -1, COLLISION_QUERY_EPOCH, COLLISION_QUERY_ITEMS);
+  COLLISION_QUERY_ITEMS.sort(collisionIndexOrder);
+  return COLLISION_QUERY_ITEMS;
+}
 function applyMapData(m) {
   CURMAP = MAPD = m; AREA = m.area;
   var cx = (m.area.x0 + m.area.x1) / 2, cz = (m.area.z0 + m.area.z1) / 2, w = m.area.x1 - m.area.x0, d = m.area.z1 - m.area.z0;
@@ -4162,13 +4206,18 @@ function applyMapData(m) {
   OBST = perimeter.concat(m.obst, autoObst(m));
   CALLOUTS = m.callouts;
   BOXES = OBST.map(function (o) { return { minx: o.x - o.w / 2, maxx: o.x + o.w / 2, minz: o.z - o.d / 2, maxz: o.z + o.d / 2, bottom: o.bottom || 0, top: o.h }; });
+  if (m.id === 'ashen_kingdom') {
+    BOXES.forEach(function(b,i){var o=OBST[i];b.jumpBarrier=!!o.jumpBarrier;b.walkable=o.walkable!==false;b.nolos=!!o.nolos;});
+    rebuildCollisionGrid();
+  }
   buildNav();
 }
 
 /* ---------- shared layered navigation: stairs, decks and underpasses ---------- */
 function buildNav() {
-  var boxes = BOXES.map(function (b) { return [b.minx, b.maxx, b.minz, b.maxz, b.top, b.bottom || 0]; });
-  NAV = SightlineNav.build({ area: AREA, boxes: boxes, optimized: MAPD.id === 'blackwater_old_quarter' });
+  var ashen = MAPD.id === 'ashen_kingdom';
+  var boxes = BOXES.map(function (b) { var row=[b.minx,b.maxx,b.minz,b.maxz,b.top,b.bottom||0];if(ashen)row.push(b.jumpBarrier,b.walkable);return row; });
+  NAV = SightlineNav.build({area:AREA, boxes:boxes, optimized:ashen || MAPD.id === 'blackwater_old_quarter', rivers:ashen ? MAPD.rivers : null, maxWalkHeight:ashen ? 14 : 8});
   SightlineTactics.prepareRayIndex(NAV.boxes);
   // The solo AI and LAN authority must agree which platforms can actually be
   // reached from a spawn. Reject disconnected islands as tactical posts.
@@ -4512,8 +4561,13 @@ function clearWorld() {
   var geometries=new Set(),materials=new Set(),textures=new Set();
   worldObjs.forEach(function (o) {
     scene.remove(o);
-    if(o.geometry)geometries.add(o.geometry);
-    if(o.material){var m=Array.isArray(o.material)?o.material:[o.material];m.forEach(function(mat){if(mat){materials.add(mat);if(mat.map)textures.add(mat.map);}});}
+    o.traverse(function(node) {
+      if (node.isInstancedMesh) node.dispose();
+      if (node.geometry) geometries.add(node.geometry);
+      if (!node.material) return;
+      var list = Array.isArray(node.material) ? node.material : [node.material];
+      list.forEach(function(mat) { if (mat) { materials.add(mat); if (mat.map) textures.add(mat.map); } });
+    });
   });
   geometries.forEach(function(g){g.dispose();});
   materials.forEach(function(m){m.dispose();});
@@ -4553,7 +4607,7 @@ function buildDeco(m) {
     box(0.08, 1.0, 1.7, '#ececec', h[0] + h[2] * 0.4, 3.1, h[1], false);
     var rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 6, 14), lam('#e2631a')); rim.rotation.x = Math.PI / 2; rim.position.set(h[0] + h[2] * 0.75, 2.95, h[1]); add(rim, false);
   });
-  (m.trees || []).forEach(function (t, i) {
+  (m.id === 'ashen_kingdom' ? [] : m.trees || []).forEach(function (t, i) {
     if(m.palmTrees) {
       var pos=[],green=new THREE.Color(i%2?'#39774c':'#56863d');
       for(var f=0;f<7;f++){var ang=f*Math.PI*2/7+i*.37,ux=Math.cos(ang),uz=Math.sin(ang),vx=-uz,vz=ux;
@@ -7744,7 +7798,57 @@ var sunforgedViewKick = 0;
 
 /* ---------- physics helpers ---------- */
 var PR = 0.4;
-function resolve(pos, r, feetY) {
+function resolveAdventure(pos, r, feetY, diag) {
+  // BOXES is the authoritative, map-wide collision set. Rendering chunks may
+  // turn meshes on and off, but they must never remove gameplay colliders.
+  // A static spatial index narrows the exact tests without making streaming
+  // or collision correctness depend on which scenery chunks are visible.
+  var nearbyBoxes = collisionCandidatesAt(pos.x, pos.z, r), queryEpoch = COLLISION_QUERY_EPOCH,
+    queryCellX = Math.floor(pos.x / COLLISION_CELL_SIZE), queryCellZ = Math.floor(pos.z / COLLISION_CELL_SIZE),
+    collisionCount = nearbyBoxes ? nearbyBoxes.length : BOXES.length;
+  for (var ci = 0; ci < collisionCount; ci++) {
+    var i = nearbyBoxes ? nearbyBoxes[ci] : ci;
+    var b = BOXES[i];
+    if (!b.jumpBarrier && (b.top <= feetY + 0.35 || (b.bottom || 0) >= feetY + 1.8)) continue;
+    var cx = Math.max(b.minx, Math.min(pos.x, b.maxx)), cz = Math.max(b.minz, Math.min(pos.z, b.maxz));
+    var dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      if (diag && !diag.blocker) { var src = OBST && OBST[i]; diag.blocker = { type: 'map-box', index: i, kind: src && (src.k || src.kind) || b.kind || b.k || 'unknown', id: src && (src._architectureId || src.buildingId) || b.buildingId || b._architectureId || '', bounds: [b.minx, b.maxx, b.minz, b.maxz].map(function (n) { return Math.round(n * 100) / 100; }), overlap: Math.round((r - Math.sqrt(d2)) * 1000) / 1000 } }
+      if (d2 > 1e-8) { var d = Math.sqrt(d2), p = r - d; pos.x += dx / d * p; pos.z += dz / d * p; }
+      else {
+        var l = pos.x - b.minx, rr = b.maxx - pos.x, t = pos.z - b.minz, bt = b.maxz - pos.z, m = Math.min(l, rr, t, bt);
+        if (m === l) pos.x = b.minx - r; else if (m === rr) pos.x = b.maxx + r; else if (m === t) pos.z = b.minz - r; else pos.z = b.maxz + r;
+      }
+      // A previous box may have pushed this point across a cell edge. Add
+      // later boxes from the new cell, then restore original OBST order so
+      // chained corner contacts resolve exactly as in the exhaustive loop.
+      if (nearbyBoxes) {
+        var nextCellX = Math.floor(pos.x / COLLISION_CELL_SIZE), nextCellZ = Math.floor(pos.z / COLLISION_CELL_SIZE);
+        if (nextCellX !== queryCellX || nextCellZ !== queryCellZ) {
+          collisionCollectCell(pos.x, pos.z, r, i, queryEpoch, nearbyBoxes);
+          nearbyBoxes.sort(collisionIndexOrder);
+          queryCellX = nextCellX; queryCellZ = nextCellZ;
+          collisionCount = nearbyBoxes.length;
+        }
+      }
+    }
+  }
+  // Deep water is a non-walkable volume, not a thin collider that can be
+  // jumped over. Keep the authored bridge/ford rectangles open.
+  if(deepRiverBlocked(pos.x,pos.z,r)){
+    var nearest=null,nearestD=Infinity,rr=MAPD&&MAPD.rivers||[];
+    for(var rix=0;rix<rr.length;rix++){var rv=rr[rix];if(!rv.deep||!rv.pts)continue;var cs=rv.crossings||[],isOpen=cs.some(function(c){return Math.abs(pos.x-c.x)<=c.halfX&&Math.abs(pos.z-c.z)<=c.halfZ;});if(isOpen)continue;
+      for(var sj=0;sj<rv.pts.length-1;sj++){var p0=rv.pts[sj],p1=rv.pts[sj+1],vx=p1[0]-p0[0],vz=p1[1]-p0[1],den=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((pos.x-p0[0])*vx+(pos.z-p0[1])*vz)/den)),qx=p0[0]+vx*t,qz=p0[1]+vz*t,dx=pos.x-qx,dz=pos.z-qz,d2=dx*dx+dz*dz;if(d2<nearestD){nearestD=d2;nearest={x:qx,z:qz,vx:vx,vz:vz,width:(rv.w||0)*.5+r};}}
+    }
+    if(nearest){var dist=Math.sqrt(nearestD),nx,nz;if(dist>.0001){nx=(pos.x-nearest.x)/dist;nz=(pos.z-nearest.z)/dist;}else{var sl=Math.hypot(nearest.vx,nearest.vz)||1;nx=-nearest.vz/sl;nz=nearest.vx/sl;}var push=nearest.width-dist+.03;pos.x+=nx*push;pos.z+=nz*push;if(diag&&!diag.blocker)diag.blocker={type:'deep-water',kind:'river-water',distance:Math.round(dist*100)/100};}
+  }
+  var beforeClampX = pos.x, beforeClampZ = pos.z;
+  pos.x = Math.max(AREA.x0 + r, Math.min(AREA.x1 - r, pos.x));
+  pos.z = Math.max(AREA.z0 + r, Math.min(AREA.z1 - r, pos.z));
+  if (diag && !diag.blocker && (pos.x !== beforeClampX || pos.z !== beforeClampZ)) diag.blocker = { type: 'world-bound', bounds: [AREA.x0, AREA.x1, AREA.z0, AREA.z1] };
+}
+function resolve(pos, r, feetY, diag) {
+  if (typeof CURMAP !== 'undefined' && CURMAP.id === 'ashen_kingdom') return resolveAdventure(pos,r,feetY,diag);
   for (var i = 0; i < BOXES.length; i++) {
     var b = BOXES[i];
     // Preserve box order and re-check the current position after each push.
@@ -7768,7 +7872,7 @@ function groundAt(x, z, feetY) {
   for (var i = 0; i < BOXES.length; i++) {
     var b = BOXES[i];
     if (x < b.minx - groundRadius || x > b.maxx + groundRadius || z < b.minz - groundRadius || z > b.maxz + groundRadius) continue;
-    if (b.top > feetY + 0.35) continue;
+    if (b.walkable === false || b.top > feetY + 0.35) continue;
     var cx = Math.max(b.minx, Math.min(x, b.maxx)), cz = Math.max(b.minz, Math.min(z, b.maxz));
     var dx = x - cx, dz = z - cz;
     if (dx * dx + dz * dz < (PR + 0.06) * (PR + 0.06)) gy = Math.max(gy, b.top);
@@ -9317,6 +9421,30 @@ function unitShoot(u, t, dist) {
     if (hit) dmgUnit(t, foe ? (8 + Math.random() * 7) * DIFF[R.diff].dmg : (11 + Math.random() * 9) * (activeGun ? SightlineLoadout.damage(activeGun,dist) : 1), u);
   }
 }
+function adventureGarrisonTarget(u) {
+  advTacticalRefresh(false);
+  var ref = u.supportState === 'returning' ? u.supportSource : u.supportTarget || u.garrisonRef || u.supportSource, local=advTacticalNearby(u.x,u.z,70,u._advThreatScratch||(u._advThreatScratch=[])),candidates=u._advCandidateScratch||(u._advCandidateScratch=[{z:null,score:0,d:0},{z:null,score:0,d:0},{z:null,score:0,d:0},{z:null,score:0,d:0}]),candidateCount=0,best = null, bestScore = 1e9;
+  if (!ref) return null;
+  for (var i = 0; i < local.length; i++) {
+    var z = local[i], dx = z.x-u.x, dz = z.z-u.z, d = Math.hypot(dx,dz);
+    var verticalLimit=u.garrisonRole==='tower'?14:5;
+    if (d > 70 || Math.abs((z.y||0)-(u.y||0)) > verticalLimit || u.supportState!=='enroute' && Math.hypot(z.x-ref.x,z.z-ref.z) > ref.r+58) continue;
+    var score = d + (z._advClaims||0)*5 + (z._squadClaims||0)*4;
+    if (z.tgt && z.tgt.garrison && z.tgt.alive) score -= z.tgt.hp < z.tgt.maxhp*.45 ? 13 : 7;
+    var gateDistance=Math.hypot(z.x-ref.gate.x,z.z-ref.gate.z);if(gateDistance<ref.r+18)score-=Math.max(0,18-gateDistance)*(u.garrisonRole==='gate'?1.12:.72);
+    if(u.garrisonRole==='tower'&&d>22)score-=Math.min(8,(d-22)*.12);
+    if (u.garrisonRole === 'outer' && Math.hypot(z.x-u.post.x,z.z-u.post.z)<22) score -= 3;
+    var at=candidateCount;while(at>0&&candidates[at-1].score>score)at--;
+    if(at<4){var end=Math.min(3,candidateCount);for(var sh=end;sh>at;sh--){candidates[sh].z=candidates[sh-1].z;candidates[sh].score=candidates[sh-1].score;candidates[sh].d=candidates[sh-1].d;}candidates[at].z=z;candidates[at].score=score;candidates[at].d=d;if(candidateCount<4)candidateCount++;}
+  }
+  for (var j=0;j<candidateCount;j++) { var c=candidates[j], target=c.z;
+    if (losClear(u.x,(u.y||0)+1.55,u.z,target.x,(target.y||0)+1.25,target.z)) { best=target;bestScore=c.score;break; }
+  }
+  if (u._advTarget) u._advTarget._advClaims = Math.max(0,(u._advTarget._advClaims||0)-1);
+  u._advTarget = best;
+  if (best) best._advClaims=(best._advClaims||0)+1;
+  return best;
+}
 function stepUnit(u, dt) {
   if (!u.zombie && u.side === 'ally' && u.aiAmmo) {
     var aa = u.aiAmmo;
@@ -9326,6 +9454,9 @@ function stepUnit(u, dt) {
     } else if (aa.mag === 0 && aa.res > 0) aa.reload = (WEAPONS[u.weapon] || WEAPONS.pistol).reload || 2.3;
   }
   var foe = u.side === 'foe', pace = u.op.paceMul, t = u.tgt, mvx = 0, mvz = 0, spd = 0, dxp = P.x - u.x, dzp = P.z - u.z, startX = u.x, startZ = u.z;
+  var adventureAlly = !foe && R.mode === 'outbreak' && outbreakEnabled();
+  var elevatedGarrison = adventureAlly && u.garrison && u.post && u.post.y >= 2.5 && ['tower','wall','rampart'].indexOf(u.garrisonRole) >= 0;
+  if (adventureAlly) { u._garrisonOnPost = false; advPersonalSurvivalTick(u); }
   u.dP = Math.sqrt(dxp * dxp + dzp * dzp);
   if (u.flashT > 0) { u.flashT -= dt; if (u.flashT <= 0) u.flash.visible = false; }
   if (u.hurtT > 0) { u.hurtT -= dt; if (u.hurtT <= 0) hurtGlow(u, false); }
@@ -9337,7 +9468,11 @@ function stepUnit(u, dt) {
   u.losT -= dt;
   if (u.losT <= 0) {
     u.losT = (u.dP < 50 ? 0.12 : 0.28) + Math.random() * 0.05;
-    var was = u.sees, nt = scanTarget(u);
+    var was = u.sees, nt = adventureAlly && u._backupOrder && u._backupOrder.state === 'responding'
+      ? advBackupTarget(u) : adventureAlly && u.garrison ? adventureGarrisonTarget(u) : scanTarget(u);
+    var order = adventureAlly && u._playerTacticalOrder;
+    if (order && ADVPLAYERORDER.active && order.id === ADVPLAYERORDER.active.id && order.kind === 'attack' &&
+        order.target && order.target.alive && unitSees(u, order.target)) { nt = order.target; order.lastSeenAt = T; }
     if (nt) { if (!was || nt !== t) u.seenT = 0; u.tgt = t = nt; u.sees = true; u.last.set(nt.x, nt.z); u.lastY = nt.y || 0; u.alert = Math.max(u.alert, 3); u.searchUntil = 0; u.searchGoal = null; u.searchStep = 0; if (!foe) nt.shownT = 0.5; }
     else { if (was) beginLastKnownSearch(u); u.sees = false; u.tgt = t = null; }
   }
@@ -9347,8 +9482,10 @@ function stepUnit(u, dt) {
     u.seenT += dt; if (t === P) u.shownT = 0.4;
     u.yaw = turnTo(u.yaw, Math.atan2(-dx, -dz), dt * (foe ? 5 : 6.5));
     u.strafeT -= dt; if (u.strafeT <= 0) { u.strafe = Math.random() < 0.5 ? -1 : 1; u.strafeT = 0.8 + Math.random() * 1.4; }
+    var moveOrder = adventureAlly && advMovementOrder(u);
+    var lowerThreat = elevatedGarrison && Math.abs((t.y || 0) - u.post.y) > 2.2;
     var survivalParkour = !foe && !MP.on && (R.mode === 'infection' || R.mode === 'outbreak') &&
-      (t.zombie || t.infected) && dist >= 4 && dist < 16, parkourMove = false;
+      (t.zombie || t.infected) && dist >= 4 && dist < 16 && !moveOrder && !lowerThreat, parkourMove = false;
     if (survivalParkour) {
       var parkourSlot = Math.max(0,u.slot|0);
       if (!Number.isFinite(u.parkourNextAt)) u.parkourNextAt = T + (parkourSlot%7)*.18;
@@ -9376,7 +9513,14 @@ function stepUnit(u, dt) {
     var bombMove=soloBombBotMovement(u,bombPlan,dt);
     if (bombMove && bombMove.wait) { /* hold a validated plant/defuse action while combat fire remains active */ }
     else if (bombMove && bombMove.move) { mvx=bombMove.x;mvz=bombMove.z;spd=2.9*pace; }
-    else if (parkourMove) { /* keep firing governed by the existing sight and cooldown checks */ }
+    else if (moveOrder || lowerThreat) {
+      var goal = moveOrder ? moveOrder.goal : u.post;
+      if (Math.hypot(u.x-goal.x,u.z-goal.z) > (moveOrder ? 1.7 : 2.8) || Math.abs((u.y||0)-(goal.y||0)) >= 1.2) {
+        var waypoint = steerTo(u,goal.x,goal.z,dt,goal.y||0);
+        var gx = waypoint[0]-u.x, gz = waypoint[1]-u.z, gl = Math.hypot(gx,gz);
+        if (gl > .05) { mvx=gx/gl; mvz=gz/gl; spd=3.25*pace; }
+      }
+    } else if (parkourMove) { /* keep firing governed by the existing sight and cooldown checks */ }
     else if (!foe && u.hp < u.maxhp * .38 && dist < 18) {
       // Wounded companions move toward nearby cover while the normal firing
       // cooldown and visibility checks still govern their return fire.
@@ -9483,7 +9627,21 @@ function stepUnit(u, dt) {
     else if (d > 0.25) { var st=steerTo(u,gx,gz,dt,gy),sx=st[0]-u.x,sz=st[1]-u.z,sd=Math.hypot(sx,sz)||1;mvx=sx/sd;mvz=sz/sd;spd=(searching||u.alert>0?3.6:2.8)*pace;u.yaw=turnTo(u.yaw,Math.atan2(-sx,-sz),dt*4); }
   } else {
     var ax, az, mode, stopR;
-    if (u.alert > 0) { ax = u.last.x; az = u.last.y; mode = 1; stopR = 1.5; }
+    var noTargetOrder=adventureAlly && advMovementOrder(u);
+    if (noTargetOrder) { ax=noTargetOrder.goal.x;az=noTargetOrder.goal.z;u.navY=noTargetOrder.goal.y||0;mode=3;stopR=1.7; }
+    else if(elevatedGarrison&&u.alert>0&&Math.abs((u.lastY||0)-u.post.y)>2.2&&!(u._survivalOrder&&u._survivalOrder.goal)){
+      // Lost visual contact is not a reason to leave the rampart and descend
+      // after a ground-level last-known position. Clear that stale pursuit and
+      // return to the assigned firing post; explicit survival/support orders
+      // above still take precedence.
+      u.alert=0;ax=u.post.x;az=u.post.z;u.navY=u.post.y;u._garrisonOnPost=true;u._garrisonMoveGoal=u.post;mode=3;stopR=1.4;
+    }
+    else if (u.alert > 0) { ax = u.last.x; az = u.last.y; mode = 1; stopR = 1.5; }
+    else if (adventureAlly && u.garrison && u.post) {
+      var rescue = localSquadRescue(u), pos = rescue || u.squadGoal || u.post;
+      if (!rescue && Math.hypot(u.x-u.post.x,u.z-u.post.z) > 7) pos = u.post;
+      ax = pos.x; az = pos.z; u.navY = pos.y || 0; u._garrisonOnPost = !rescue && pos === u.post; u._garrisonMoveGoal = pos; mode = 3; stopR = rescue ? 4 : 1.4;
+    }
     else if (T < (u.searchUntil || 0) && u.searchGoal) { ax=u.searchGoal.x;az=u.searchGoal.z;u.navY=u.searchGoal.y||0;mode=4;stopR=1.25; }
     else if (P.alive && u.squadGoal) {
       var rescue = localSquadRescue(u), pos = rescue || u.squadGoal;
@@ -9541,6 +9699,15 @@ function stepUnit(u, dt) {
       u.navStuckT = 0;
     }
   } else if (!moved || routeProgress > 0.06) u.navStuckT = 0;
+  if (adventureAlly && u.garrison) {
+    var survivalMove=u.garrison&&u._survivalOrder&&u._survivalOrder.goal&&['fallback','evacuate','recover','evade'].indexOf(u._survivalOrder.state)>=0;
+    if (u.garrison && ((u._garrisonOnPost && u._garrisonMoveGoal)||survivalMove)) {
+      var moveGoal=survivalMove?u._survivalOrder.goal:u._garrisonMoveGoal,leftToPost = Math.hypot(moveGoal.x-u.x,moveGoal.z-u.z), movedThisStep = Math.hypot(u.x-startX,u.z-startZ);
+      if (leftToPost > 2.4 && (movedThisStep < Math.max(0.012,dt*0.35) || (u.navNoPathT||0) > 0.45)) u.garrisonStuckT = (u.garrisonStuckT||0)+dt;
+      else u.garrisonStuckT = Math.max(0,(u.garrisonStuckT||0)-dt*2);
+      if (u.garrisonStuckT > 0.6) { u.garrisonStuckT = 0;if(survivalMove){u.navNoPathT=Math.max(u.navNoPathT||0,.7);u._survivalReplanAt=0;}else recoverGarrisonRoute(u); }
+    } else u.garrisonStuckT = 0;
+  }
   settleUnitHeight(u, dt); u.g.position.x = u.x; u.g.position.z = u.z; u.g.rotation.y = u.yaw;
   if(u.worldGun){
     // Dynamic hand-carried pose: counteract leg bob, hold forward, recover after shots.
@@ -9578,7 +9745,8 @@ function updateBots(dt) {
   }
   formYaw = turnTo(formYaw, P.yaw, dt * 0.9);
   if (OB.on) { OB.nearD = 99; if (state === 'live') { if(SOLO_INF.on) infectionSoloTick(dt); else if(outbreakEnabled()) adventureTick(dt); else outbreakTick(dt); } }
-  if(outbreakEnabled()&&ADVOUT.ready&&(state==='live'||state==='roundend'))outbreakArmyPrepare(dt);
+  var armyActive=outbreakEnabled()&&ADVOUT.ready&&(state==='live'||state==='roundend');
+  if(armyActive)outbreakArmyPrepare(dt);
   if (state === 'live') localSquadUpdate(dt);
   if ((R.mode === 'outbreak' && !SOLO_INF.on) || (R.mode === 'infection' && SOLO_INF.on)) {
     var hordeCount = 0; for (var hc = 0; hc < units.length; hc++) if (units[hc].alive && units[hc].zombie) hordeCount++;
@@ -9599,8 +9767,10 @@ function updateBots(dt) {
       u.gone += dt; if (u.gone > (u.zombie ? 2 : 5) && u.g.parent) scene.remove(u.g);
       continue;
     }
+    if (armyActive && (u._hordeView || (u.garrison && u.garrisonDistant))) continue;
     if (u.zombie) stepZombie(u, dt); else stepUnit(u, dt);
   }
+  if (armyActive) {outbreakArmyRun();zombieAudioFrame(dt);}
   if (units.length) {
     for (var ps = 0; ps < units.length; ps++) {
       var servedIndex = (pathScanStart + ps) % units.length;
@@ -9751,7 +9921,8 @@ ZKINDS.forEach(function (k) {
     return { id: 'z-' + k + '-' + v, team: 'zombie', name: t.name, real: '', role: '', bio: '', zombie: true, ztype: k, zvar:v, skin: ZSKIN_BY_TYPE[k][v], hair: '#2a2a24', uni: ZCLOTH_BY_TYPE[k][v], vest: '#2a2a28', gear: '#2a2a28', head: 'bare', face: 'bare', w: t.w, h: t.h, hp: t.hp, aim: 3, pace: 3, grit: 3, aimMul: 1, paceMul: 1, react: 1, headY: 1.5 };
   });
 });
-function allZOps() { var o = []; ZKINDS.forEach(function (k) { o.push(ZOPS[k][0], ZOPS[k][1]); }); return o; }
+function allZOps() { var o = []; ZKINDS.forEach(function (k) { o.push.apply(o,ZOPS[k]); }); return o; }
+var hordeWarmAppearances = allZOps();
 function buildZRig(op) {
   var g = new THREE.Group(), t = op.ztype,variant=op.zvar||0,tearSide=variant?-1:1;
   var L = function (c) { return new THREE.MeshLambertMaterial({ color: c }); };
@@ -10140,7 +10311,12 @@ function stepOutbreakZombie(u, dt) {
   }
 }
 function stepZombie(u, dt) {
-  if(outbreakEnabled()&&state==='live'&&!SOLO_INF.on){stepOutbreakZombie(u,dt);return;}
+  if(outbreakEnabled()&&state==='live'&&!SOLO_INF.on){
+    zombieAttackAdvance(u,dt);
+    stepAdventureZombie(u,dt);
+    if(!u._hordeView){zombiePoseTick(u,dt);zombieVocalTick(u,dt);}
+    return;
+  }
   if (!MP.on && state === 'live' && R.mode === 'outbreak' && !SOLO_INF.on) return stepOutbreakZombie(u, dt);
   var T_ = u.tr, dxp = P.x - u.x, dzp = P.z - u.z, i, t, live = state === 'live', mvx = 0, mvz = 0, spd = 0;
   u.dP = Math.sqrt(dxp * dxp + dzp * dzp);
@@ -11452,6 +11628,267 @@ var ADVINF = { key: 'sightline.adventure.outbreak.dev1749.v1', records: [], acto
 
 // DEV17.49: territorial state shares the individual invasion ledger, never a second population.
 var ADVOUT={ready:false,origins:[],hordes:[],byId:Object.create(null),regions:Object.create(null),nextId:1,birthCursor:0,tickT:0,cursor:0,credit:0,mapT:0};
+function deepRiverBlocked(x,z,radiusPad) {
+  var rivers=MAPD&&MAPD.rivers||[];
+  for(var ri=0;ri<rivers.length;ri++){
+    var river=rivers[ri];if(!river.deep||!river.pts||river.pts.length<2)continue;
+    var crossings=river.crossings||[],open=false;
+    for(var ci=0;ci<crossings.length;ci++){var cr=crossings[ci];if(Math.abs(x-cr.x)<=cr.halfX&&Math.abs(z-cr.z)<=cr.halfZ){open=true;break;}}
+    if(open)continue;
+    var best=Infinity;
+    for(var si=0;si<river.pts.length-1;si++){
+      var a=river.pts[si],b=river.pts[si+1],vx=b[0]-a[0],vz=b[1]-a[1],den=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-a[0])*vx+(z-a[1])*vz)/den)),dx=x-(a[0]+vx*t),dz=z-(a[1]+vz*t),d2=dx*dx+dz*dz;
+      if(d2<best)best=d2;
+    }
+    if(best<Math.pow((river.w||0)*.5+radiusPad,2))return true;
+  }
+  return false;
+}
+
+function resolveMotion(pos, targetX, targetZ, r, feetY, diag) {
+  var dx=targetX-pos.x,dz=targetZ-pos.z,dist=Math.hypot(dx,dz);
+  if(!dist){resolve(pos,r,feetY,diag);return;}
+  // Sweep fast steps so low frame rates cannot carry a player, soldier, or
+  // infected through a thin wall between collision samples.
+  var stride=CURMAP&&CURMAP.id==='ashen_kingdom'?Math.max(.12,Math.min(.2,r*.5)):dist;
+  var steps=Math.min(64,Math.max(1,Math.ceil(dist/stride))),sx=dx/steps,sz=dz/steps;
+  for(var i=1;i<=steps;i++){
+    pos.x+=sx;pos.z+=sz;resolve(pos,r,feetY,diag);
+  }
+}
+
+var ADVTACT = { next: 0, zombies: [], cells: Object.create(null), cellList: [], cellSize: 24 };
+
+function initBotInventory(u){
+  if(!u||u.side!=='ally'||MP.on||!u.aiAmmo)return false;
+  if(!u.aiWeapons)u.aiWeapons=Object.create(null);
+  if(u.aiAmmo.unlimitedReserve){var spec=WEAPONS[u.weapon];u.aiAmmo.res=Math.max(0,spec&&spec.reserve||0);delete u.aiAmmo.unlimitedReserve;}
+  if(u.weapon&&!u.aiWeapons[u.weapon])u.aiWeapons[u.weapon]=u.aiAmmo;
+  return true;
+}
+
+function botCombatContext(u,t,dist){
+  var count=u.garrison?3:1;
+  if(Number.isFinite(u._combatPressure))count=Math.max(count,Math.min(8,u._combatPressure));
+  return {distance:Number.isFinite(dist)?dist:(u.garrison?SightlineLoadout.distance(WEAPONS[u.weapon]||{}):18),targetCount:count,
+    targetSpeed:t?Math.hypot(t._botTrackVx||0,t._botTrackVz||0):0,steady:!u._lastStepSpeed||u._lastStepSpeed<0.35,switchThreshold:0.14};
+}
+
+function advTacticalCell(x,z){
+  var size=ADVTACT.cellSize,cx=Math.floor(x/size),cz=Math.floor(z/size),key=cx+','+cz,cell=ADVTACT.cells[key];
+  if(!cell){cell=ADVTACT.cells[key]={zombies:[],allies:[]};ADVTACT.cellList.push(cell);}
+  return cell;
+}
+
+function advTacticalRefresh(force) {
+  if (!force && T < ADVTACT.next) return;
+  ADVTACT.next=T+0.28;ADVTACT.version=(ADVTACT.version||0)+1;ADVTACT.zombies.length=0;
+  for(var c=0;c<ADVTACT.cellList.length;c++){ADVTACT.cellList[c].zombies.length=0;ADVTACT.cellList[c].allies.length=0;}
+  for(var i=0;i<bots.length;i++){var z=bots[i];if(!z.alive||!z.zombie||z.dormant)continue;z._advClaims=0;z._squadClaims=0;z._squadClaimVersion=ADVTACT.version;ADVTACT.zombies.push(z);advTacticalCell(z.x,z.z).zombies.push(z);}
+  for(var j=0;j<mates.length;j++){var m=mates[j];if(!m.alive||m.side!=='ally')continue;advTacticalCell(m.x,m.z).allies.push(m);
+    if(m.sees&&m.tgt&&m.tgt.alive&&m.tgt.zombie)m.tgt._squadClaims=(m.tgt._squadClaims||0)+1;
+    if(m.garrison&&m._advTarget&&m._advTarget.alive)m._advTarget._advClaims=(m._advTarget._advClaims||0)+1;
+  }
+}
+
+function advTacticalNearby(x,z,r,out,allies){
+  out=out||[];out.length=0;advTacticalRefresh(false);var size=ADVTACT.cellSize,r2=r*r;
+  for(var cz=Math.floor((z-r)/size);cz<=Math.floor((z+r)/size);cz++)for(var cx=Math.floor((x-r)/size);cx<=Math.floor((x+r)/size);cx++){
+    var cell=ADVTACT.cells[cx+','+cz];if(!cell)continue;var list=allies?cell.allies:cell.zombies;
+    for(var i=0;i<list.length;i++){var u=list[i],dx=u.x-x,dz=u.z-z;if(u.alive&&dx*dx+dz*dz<=r2)out.push(u);}
+  }
+  return out;
+}
+
+function actorLocomotion(u,fromX,fromZ,dt,wanted,desiredSpeed){
+  var m=u._locomotion;
+  if(!m)m=u._locomotion={speed:0,blendSpeed:0,distance:0,gait:0,blockedTime:0,retryAt:0,recoveries:0,state:'idle',moving:false};
+  if(!Number.isFinite(dt)||dt<=0)return m;
+  if(!Number.isFinite(u.x)||!Number.isFinite(u.z)){
+    // Reject an invalid integration at its last valid position; do not choose a new spawn.
+    if(Number.isFinite(fromX)&&Number.isFinite(fromZ)){u.x=fromX;u.z=fromZ;}
+    m.speed=0;m.distance=0;m.state='recovering';m.invalidStep=true;wanted=false;
+  }
+  var distance=Number.isFinite(fromX)&&Number.isFinite(fromZ)&&Number.isFinite(u.x)&&Number.isFinite(u.z)?Math.hypot(u.x-fromX,u.z-fromZ):0;
+  var speed=distance/dt,reference=Math.max(.25,Number(desiredSpeed)||0),walking=!!wanted&&speed>.09;
+  m.speed=Number.isFinite(speed)?speed:0;m.distance=distance;m.wanted=!!wanted;m.desiredSpeed=reference;
+  var target=walking?Math.min(12,m.speed):0;
+  m.blendSpeed=target+(m.blendSpeed-target)*Math.exp(-dt*12);
+  m.moving=walking;m.state=walking?'moving':'idle';
+  if(!Number.isFinite(u.phase))u.phase=0;
+  if(walking)u.phase+=distance*(u.zombie?2:2.4);
+  m.gait=Math.sin(u.phase)*(u.zombie?.55:.65)*Math.min(1,m.blendSpeed/(u.zombie?2.2:3));
+  u._actualMoveSpeed=m.speed;
+  if(wanted&&m.speed<Math.max(.09,reference*.12)){
+    m.blockedTime+=dt;
+    if(m.blockedTime>.4)m.state='blocked';
+    if(m.blockedTime>.9&&T>=m.retryAt){
+      m.retryAt=T+1.1+(Math.abs(u.slot||u._invasionIndex||0)%5)*.07;m.recoveries++;m.state='recovering';
+      u.path=null;u.pathT=0;u.pi=0;u.direct=false;u.dirT=0;
+      u.pathRetryAt=Math.max(u.pathRetryAt||0,T+.15);
+      u.navNoPathT=Math.max(u.navNoPathT||0,.6);
+    }
+  }else m.blockedTime=Math.max(0,m.blockedTime-dt*2);
+  if(u.zombie)u._zhMove=walking;
+  return m;
+}
+
+function actorGaitPose(u,m,dt){
+  if(!m||!Number.isFinite(dt)||dt<=0)return;
+  var blend=1-Math.exp(-dt*15),gait=Number.isFinite(m.gait)?m.gait:0;
+  if(u.legs)u.legs.rotation.x+=(gait-u.legs.rotation.x)*blend;
+  if(u.legR)u.legR.rotation.x+=(-gait-u.legR.rotation.x)*blend;
+}
+
+function actorRenderedGait(u){
+  var m=u._displayGait,x=u.g.position.x,z=u.g.position.z;
+  if(!m){u._displayGait={x:x,z:z,at:T,phase:Number.isFinite(u.phase)?u.phase:0,blendSpeed:0,gait:0,poseAt:T};return;}
+  var dt=T-m.at;
+  if(!(dt>0)||!Number.isFinite(x)||!Number.isFinite(z))return;
+  var distance=Math.hypot(x-m.x,z-m.z),speed=distance/dt;m.speed=Number.isFinite(speed)?speed:0;
+  m.x=x;m.z=z;m.at=T;
+  var target=Number.isFinite(speed)&&speed>.09?Math.min(12,speed):0;
+  m.blendSpeed=target+(m.blendSpeed-target)*Math.exp(-dt*12);
+  if(target>0)m.phase+=distance*2;
+  m.gait=Math.sin(m.phase)*.55*Math.min(1,m.blendSpeed/2.2);
+  // Presentation runs at render cadence; AI may be staggered, but feet must
+  // follow the interpolated root every frame. Bound pose integration after stalls.
+  var poseDt=Number.isFinite(m.lastPoseAt)?Math.max(0,Math.min(.1,T-m.lastPoseAt)):Math.max(0,Math.min(.1,dt));
+  m.lastPoseAt=T;m.poseAt=T;actorGaitPose(u,m,poseDt);
+}
+
+function actorLocomotionSnapshot(limit){
+  var cap=Math.max(1,Math.min(32,Number(limit)||12));
+  var actors=units.filter(function(u){return u.alive&&(u.garrison||u.zombie);});
+  actors.sort(function(a,b){return Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z);});
+  return{build:window.SIGHTLINE_DEV_BUILD,state:state,at:T,actors:actors.slice(0,cap).map(function(u){
+    var m=u._locomotion,d=u._displayGait;
+    return{id:Number.isInteger(u._invasionIndex)?u._invasionIndex:u.id,name:u.op&&u.op.name,castle:u.garrisonRef&&u.garrisonRef.name||null,
+      x:u.x,y:u.y||0,z:u.z,order:u.garrisonRole||u.hunt&&u.hunt.state||null,
+      wanted:m&&m.wanted||false,actualSpeed:m&&m.speed||0,animationSpeed:m&&m.blendSpeed||0,
+      displayedSpeed:d&&d.speed||0,motionState:m&&m.state||'not sampled',blockedSeconds:m&&m.blockedTime||0,recoveries:m&&m.recoveries||0,
+      leftLeg:u.legs&&u.legs.rotation.x,rightLeg:u.legR&&u.legR.rotation.x};
+  })};
+}
+
+var ZH_PROFILES={idle:{dur:.92,lo:62,hi:43,air:.10,grit:.15,vol:.52,priority:.30},breath:{dur:.58,lo:78,hi:60,air:.48,grit:.22,vol:.34,priority:.25},alert:{dur:.58,lo:108,hi:58,air:.13,grit:.25,vol:.62,priority:.62},growl:{dur:.78,lo:76,hi:42,air:.08,grit:.23,vol:.58,priority:.48},attack:{dur:.48,lo:132,hi:59,air:.24,grit:.35,vol:.78,priority:1.0},pain:{dur:.60,lo:124,hi:48,air:.20,grit:.30,vol:.66,priority:.85},death:{dur:1.18,lo:68,hi:31,air:.18,grit:.24,vol:.72,priority:.82},distant:{dur:1.42,lo:176,hi:52,air:.34,grit:.17,vol:.52,priority:.18},impact:{dur:.20,lo:54,hi:37,air:.03,grit:.62,vol:.38,priority:.92}};
+
+var ZH_AUDIO={buffers:Object.create(null),active:[],nodePool:[],max:6,nextAmbient:7,lastLegacy:0,lastKindAt:Object.create(null),lastLowAt:0,spatialAt:0,voiceCount:0,played:0,skipped:0,listenerForward:new THREE.Vector3()};
+
+function zombieVoiceBuffer(kind,variant){
+  if(!AC||!ZH_PROFILES[kind])return null;
+  var key=kind+':'+variant+':'+AC.sampleRate;if(ZH_AUDIO.buffers[key])return ZH_AUDIO.buffers[key];
+  var p=ZH_PROFILES[kind],sr=Math.min(22050,AC.sampleRate),len=Math.max(1,Math.ceil(p.dur*sr)),buf=AC.createBuffer(1,len,sr),a=buf.getChannelData(0),seed=(2166136261^(variant*92821)^kind.length*131)|0,phase=0,low=0,mid=0,high=0,air=0;
+  for(var i=0;i<len;i++){
+    var t=i/sr;seed=(Math.imul(seed,1664525)+1013904223)|0;var n=seed/2147483648;
+    var q=t/p.dur,contour=p.lo+(p.hi-p.lo)*Math.pow(q,.72)+Math.sin(q*8.4+variant)*p.lo*.045;
+    phase+=6.2831853*contour/sr;
+    var pulse=Math.sin(phase)+.36*Math.sin(phase*2.03+.12)+.13*Math.sin(phase*3.07+.3)+.045*Math.sin(phase*5.11);
+    low+=.058*(pulse-low);mid+=.19*(pulse-mid);high+=.40*(pulse-high);air+=.12*(n-air);
+    var breath=n-air,form=low*.72+(mid-low)*1.9+(high-mid)*.82;
+    var env=Math.min(1,t/.035)*Math.min(1,(p.dur-t)/.10),wobble=.88+.12*Math.sin(t*17+variant*1.7);
+    var attack=kind==='attack'||kind==='pain'?Math.exp(-t/.024)*breath*.48:0;
+    var thud=kind==='impact'?(Math.sin(6.283*48*t)*Math.exp(-t/.048)*.68+breath*Math.exp(-t/.018)*.8):0;
+    var value=kind==='impact'?thud:env*wobble*(form*.42+low*.24+breath*p.air+air*p.grit+attack);
+    if(kind==='distant')value=env*(value*.48+breath*.22)*(.8+.2*Math.sin(q*3.14));
+    a[i]=Math.max(-.92,Math.min(.92,value*.82));
+  }
+  ZH_AUDIO.buffers[key]=buf;return buf;
+}
+
+function zombieAudioSetPos(node,x,y,z,now){
+  if(node.positionX){node.positionX.setTargetAtTime(x,now,.035);node.positionY.setTargetAtTime(y,now,.035);node.positionZ.setTargetAtTime(z,now,.035);}
+  else if(node.setPosition)node.setPosition(x,y,z);
+}
+
+function zombieAudioSpatial(now){
+  if(!AC||AC.state!=='running')return;
+  var listener=AC.listener,cp=camera.position;camera.updateMatrixWorld(true);camera.getWorldDirection(ZH_AUDIO.listenerForward);
+  if(listener.positionX){listener.positionX.setTargetAtTime(cp.x,now,.045);listener.positionY.setTargetAtTime(cp.y,now,.045);listener.positionZ.setTargetAtTime(cp.z,now,.045);
+    if(listener.forwardX){listener.forwardX.setTargetAtTime(ZH_AUDIO.listenerForward.x,now,.045);listener.forwardY.setTargetAtTime(ZH_AUDIO.listenerForward.y,now,.045);listener.forwardZ.setTargetAtTime(ZH_AUDIO.listenerForward.z,now,.045);listener.upX.setTargetAtTime(0,now,.045);listener.upY.setTargetAtTime(1,now,.045);listener.upZ.setTargetAtTime(0,now,.045);}}
+  else if(listener.setPosition){listener.setPosition(cp.x,cp.y,cp.z);listener.setOrientation(ZH_AUDIO.listenerForward.x,ZH_AUDIO.listenerForward.y,ZH_AUDIO.listenerForward.z,0,1,0);}
+  for(var i=0;i<ZH_AUDIO.active.length;i++){var rec=ZH_AUDIO.active[i],z=rec.zombie;if(z&&z.alive)zombieAudioSetPos(rec.panner,z.x,(z.y||0)+1.15,z.z,now);}
+}
+
+function zombieSound(z,kind,scale){
+  if(!soundOn||!AC||AC.state!=='running'||!z||!z.g||!ZH_PROFILES[kind]){ZH_AUDIO.skipped++;return false;}
+  var profile=ZH_PROFILES[kind],cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,dx=z.x-cx,dy=(z.y||0)+1.15-cy,dz=z.z-cz,dist=Math.sqrt(dx*dx+dy*dy+dz*dz),limit=kind==='distant'?82:58;
+  if(dist>limit){ZH_AUDIO.skipped++;return false;}
+  var wall=performance.now(),gap=kind==='attack'||kind==='pain'||kind==='death'||kind==='impact'?90:kind==='alert'?230:760;
+  if(wall-(ZH_AUDIO.lastKindAt[kind]||0)<gap){ZH_AUDIO.skipped++;return false;}ZH_AUDIO.lastKindAt[kind]=wall;
+  if(profile.priority<.55&&wall-ZH_AUDIO.lastLowAt<640){ZH_AUDIO.skipped++;return false;}if(profile.priority<.55)ZH_AUDIO.lastLowAt=wall;
+  var priority=profile.priority*(scale===undefined?1:scale)/(1+dist*.055),active=ZH_AUDIO.active;
+  if(active.length>=ZH_AUDIO.max){var far=0;for(var j=1;j<active.length;j++)if(active[j].priority<active[far].priority)far=j;if(priority<=active[far].priority){ZH_AUDIO.skipped++;return false;}var victim=active[far];try{victim.gain.gain.cancelScheduledValues(AC.currentTime);victim.gain.gain.setTargetAtTime(.0001,AC.currentTime,.004);victim.source.stop(AC.currentTime+.02);}catch(_stop){}active.splice(far,1);ZH_AUDIO.voiceCount=active.length; }
+  var variant=(Math.random()*4)|0,buf=zombieVoiceBuffer(kind,variant);if(!buf)return false;
+  try{
+    var now=AC.currentTime,nodes=ZH_AUDIO.nodePool.pop(),src=AC.createBufferSource(),gain=nodes?nodes.gain:AC.createGain(),pan=nodes?nodes.panner:AC.createPanner(),typePitch=z.ztype==='brute'?.84:z.ztype==='sprinter'?1.16:z.ztype==='spitter'?1.04:1;src.buffer=buf;src.playbackRate.value=typePitch*(.92+Math.random()*.16);
+    pan.panningModel='HRTF';pan.distanceModel='inverse';pan.refDistance=5;pan.maxDistance=82;pan.rolloffFactor=.82;
+    zombieAudioSetPos(pan,z.x,(z.y||0)+1.15,z.z,now);var attenuation=1/(1+Math.pow(dist/15,1.28)),volume=profile.vol*attenuation*(scale===undefined?1:scale);
+    gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(Math.max(.001,volume),now);gain.gain.setTargetAtTime(.0001,now+Math.max(.03,buf.duration-.18),.10);
+    src.connect(gain);gain.connect(pan);pan.connect(busFx);var rec={source:src,gain:gain,panner:pan,zombie:z,priority:priority};active.push(rec);ZH_AUDIO.voiceCount=active.length;ZH_AUDIO.played++;
+    src.onended=function(){var idx=active.indexOf(rec);if(idx>=0)active.splice(idx,1);ZH_AUDIO.voiceCount=active.length;src.disconnect();gain.disconnect();pan.disconnect();if(ZH_AUDIO.nodePool.length<ZH_AUDIO.max)ZH_AUDIO.nodePool.push({gain:gain,panner:pan});};src.start(now);
+    if(AC.currentTime-ZH_AUDIO.spatialAt>.12){ZH_AUDIO.spatialAt=AC.currentTime;zombieAudioSpatial(now);}
+    return true;
+  }catch(_audioError){ZH_AUDIO.skipped++;return false;}
+}
+
+function zombieAttackSchedule(z,target,dt){
+  z.atkT-=dt;if(z.atkT>0||z._zhAttackRemaining>0)return;
+  z.atkT=z.tr.rate*(.9+Math.random()*.2);z._zhAttackTotal=z.ztype==='brute'?.34:.27;z._zhAttackRemaining=z._zhAttackTotal;z._zhAttackTarget=target;z._zhAttackSide=(Math.random()<.5?-1:1);zombieSound(z,'attack',1);z.lunge=.38;
+}
+
+function dev1739TraceCombat(type,data){
+  if(!window.__dev1739CombatTraceOn)return;var q=window.__dev1739CombatTrace;if(!Array.isArray(q))return;
+  if(q.length>=800)q.splice(0,200);data=data||{};data.type=type;data.at=+performance.now().toFixed(1);q.push(data);
+}
+
+function zombieAttackAdvance(z,dt){
+  if(!(z._zhAttackRemaining>0))return;
+  z._zhAttackRemaining=Math.max(0,z._zhAttackRemaining-dt);if(z._zhAttackRemaining>0)return;
+  var t=z._zhAttackTarget;z._zhAttackTarget=null;z._zhStrike=.15;z.lunge=1;
+  var distance=t?Math.hypot(t.x-z.x,t.z-z.z):Infinity,vertical=t?Math.abs((t.y||0)-(z.y||0)):Infinity;
+  if(!t||!t.alive||distance>z.tr.reach||vertical>=1.1){if(window.__dev1739CombatTraceOn)dev1739TraceCombat('zombie-strike-blocked',{zombieId:z.id,invasionIndex:Number.isInteger(z._invasionIndex)?z._invasionIndex:null,zombieType:z.ztype,targetRef:t&&t.garrisonRef&&t.garrisonRef.id||null,targetRole:t&&t.garrisonRole||null,distance:Number.isFinite(distance)?+distance.toFixed(2):null,reach:z.tr.reach,vertical:Number.isFinite(vertical)?+vertical.toFixed(2):null,lineOfSight:null,reason:!t?'no-target':!t.alive?'dead-target':distance>z.tr.reach?'out-of-reach':'height-mismatch'});return;}
+  var line=losClear(z.x,(z.y||0)+1.2,z.z,t.x,(t.y||0)+1.2,t.z);if(!line){if(window.__dev1739CombatTraceOn)dev1739TraceCombat('zombie-strike-blocked',{zombieId:z.id,invasionIndex:Number.isInteger(z._invasionIndex)?z._invasionIndex:null,zombieType:z.ztype,targetRef:t.garrisonRef&&t.garrisonRef.id||null,targetRole:t.garrisonRole||null,distance:+distance.toFixed(2),reach:z.tr.reach,vertical:+vertical.toFixed(2),lineOfSight:false,reason:'occluded'});return;}
+  var hpBefore=Number.isFinite(t.hp)?t.hp:null,dmg=z.tr.dmg*(z.dmgK||1);if(t===P)hurtPlayer(dmg*DIFF[R.diff].dmg,z);else if(t.zombie||t.side==='foe')hurtBot(t,dmg*1.1,false,true,z);else hurtMate(t,dmg*1.1,z);
+  if(window.__dev1739CombatTraceOn)dev1739TraceCombat('zombie-strike-connected',{zombieId:z.id,invasionIndex:Number.isInteger(z._invasionIndex)?z._invasionIndex:null,zombieType:z.ztype,targetRef:t.garrisonRef&&t.garrisonRef.id||null,targetRole:t.garrisonRole||null,targetIndex:t.garrisonIndex,targetIsPlayer:t===P,distance:+distance.toFixed(2),reach:z.tr.reach,vertical:+vertical.toFixed(2),lineOfSight:line,requestedDamage:+dmg.toFixed(2),hpBefore:hpBefore,hpAfter:Number.isFinite(t.hp)?t.hp:null,alive:!!t.alive,infected:!!t.infected});
+  zombieSound(z,'impact',.72);clawSfx(z.dP||Math.hypot(P.x-z.x,P.z-z.z));
+}
+
+function zombiePoseTick(z,dt){
+  if(!z||!z.zombie||!z.zUpper||!z.alive)return;
+  var poseDist=z.mp||z.dP===undefined?Math.hypot(z.x-camera.position.x,z.z-camera.position.z):z.dP;
+  if(poseDist>42){z._zhPoseAccum=(z._zhPoseAccum||0)+dt;var poseInterval=poseDist>82?.24:.12;if(z._zhPoseAccum<poseInterval)return;dt=z._zhPoseAccum;z._zhPoseAccum=0;}
+  var reactSide=Number.isFinite(z._zhReactSide)?z._zhReactSide:0; var p=Number.isFinite(z.phase)?z.phase:0,idle=z.mp?p:T*.9+(z._zhSeed||0),move=z._locomotion?Math.min(1,z._locomotion.blendSpeed/2.2):z._zhMove?1:0,react=z._zhReact||0,stagger=z._zhStagger||0,wind=z._zhAttackRemaining>0?1-z._zhAttackRemaining/Math.max(.01,z._zhAttackTotal):0,strike=z._zhStrike>0?Math.min(1,z._zhStrike/.15):0,spit=z._zhSpitRemaining>0?Math.min(1,z._zhSpitRemaining/.48):0;
+  z._zhReact=Math.max(0,react-dt*3.2);z._zhStagger=Math.max(0,stagger-dt*1.8);z._zhStrike=Math.max(0,(z._zhStrike||0)-dt);z._zhSpitRemaining=Math.max(0,(z._zhSpitRemaining||0)-dt);
+  var search=z.hunt&&(z.hunt.state==='search'||z.hunt.state==='investigate')?1:0,breath=Math.sin(idle*.47+z._zhSeed)*.025;
+  z.zUpper.rotation.x=breath-(wind>0?Math.sin(wind*Math.PI)*.12:0)-strike*.10-react*.14-spit*.10;
+  z.zUpper.rotation.y=search*Math.sin(idle*.22+z._zhSeed)*.15+Math.sin(idle*.17+z._zhSeed)*.035;
+  z.zUpper.rotation.z=Math.sin(idle*.34+z._zhSeed)*.035+Math.sin(p*.34+z._zhSeed)*.035*move+reactSide*(react*.12+stagger*.10);
+  var armSwing=Math.sin(p*.72+z._zhSeed)*.16*move+Math.sin(idle*.31+z._zhSeed)*.035*(1-move);
+  var reach=wind>0?(wind<.55?-.30*wind:.12+(wind-.55)*1.25):spit*.24;
+  if(z.armR){z.armR.rotation.x=armSwing+reach*(z._zhAttackSide||1)+strike*.42;z.armR.rotation.z=-.08+Math.sin(p*.5+z._zhSeed)*.045+reactSide*react*.12;}
+  if(z.armL){z.armL.rotation.x=-armSwing+reach*(z._zhAttackSide||1)*.72+strike*.34;z.armL.rotation.z=.08-Math.sin(p*.5+z._zhSeed)*.04-reactSide*react*.12;}
+}
+
+function zombieVocalTick(z,dt){
+  if(!z.alive||z.dormant)return;var d=Math.hypot(z.x-camera.position.x,z.z-camera.position.z);if(d>47)return;
+  z._zhNextVoice-=dt;var hunt=z.hunt&&z.hunt.state,target=z.tgt&&z.tgt.alive?z.tgt:null,chase=(hunt==='chase'||hunt==='attack'||(z._zhMove&&d<32)),state=chase?'chase':(z.alert>0||hunt==='investigate'||hunt==='search')?'alert':'idle';
+  if(state!==z._zhState){if(state==='alert'&&d<39)zombieSound(z,'alert',Math.max(.3,1-d/54));z._zhState=state;z._zhNextVoice=state==='chase'?1.8:3.6;}
+  if(z._zhNextVoice>0)return;
+  if(state==='chase'&&d<28){zombieSound(z,'growl',Math.max(.28,1-d/48));z._zhNextVoice=3.2+Math.random()*3.4;}
+  else if(state==='idle'&&d<22){zombieSound(z,Math.random()<.3?'breath':'idle',Math.max(.24,1-d/38));z._zhNextVoice=8+Math.random()*8;}
+  else z._zhNextVoice=3+Math.random()*4;
+}
+
+function zombieAudioFrame(dt){
+  if(!AC||AC.state!=='running'||!soundOn)return;var now=AC.currentTime;
+  if(now-ZH_AUDIO.spatialAt>.14){ZH_AUDIO.spatialAt=now;zombieAudioSpatial(now);}
+  ZH_AUDIO.nextAmbient-=dt;if(ZH_AUDIO.nextAmbient>0)return;ZH_AUDIO.nextAmbient=10+Math.random()*9;
+  var candidates=[],min=1e9;for(var i=0;i<bots.length;i++){var z=bots[i];if(!z.alive||!z.zombie)continue;var d=Math.hypot(z.x-camera.position.x,z.z-camera.position.z);if(d>22&&d<76){candidates.push(z);if(d<min)min=d;}}
+  if(MP.on)for(var key in MP.zombies){var mz=MP.zombies[key];if(!mz.alive)continue;var md=Math.hypot(mz.x-camera.position.x,mz.z-camera.position.z);if(md>22&&md<76){candidates.push(mz);if(md<min)min=md;}}
+  if(candidates.length){var far=candidates.filter(function(z){return Math.hypot(z.x-camera.position.x,z.z-camera.position.z)>Math.max(24,min+9);});var list=far.length?far:candidates;zombieSound(list[(Math.random()*list.length)|0],'distant',.28);}
+}
+
 function outbreakEnabled(){
   // fillStatic renders the lobby before MP and outbreak state are initialized.
   return !!(typeof CURMAP!=='undefined'&&CURMAP&&CURMAP.id==='ashen_kingdom'&&typeof R!=='undefined'&&R&&R.adv&&R.mode==='outbreak'&&!R.royale&&typeof MP!=='undefined'&&MP&&!MP.on);
@@ -11675,10 +12112,10 @@ function outbreakArmyRetire(a){
 function outbreakArmyTick(){
   if(!outbreakEnabled()||!ADVOUT.ready||ADVINF.loadFailed||state!=='live')return;
   var s=HORDEVIEW;if(s.records!==ADVINF.records)outbreakArmyReset();
-  // Spread the existing 16 approved zombie-template bakes across the warning interval.
-  if((ADVOUT.plan||ADVINF.aliveCount>0)&&s.warm<16&&T>=s.warmAt){
-    s.warmAt=T+.12;var kind=ZKINDS[Math.floor(s.warm/4)],variant=s.warm%4;
-    bakeOp(ZOPS[kind][variant]);s.warm++;return;
+  // Spread the registered zombie-template bakes across the warning interval.
+  if((ADVOUT.plan||ADVINF.aliveCount>0)&&s.warm<hordeWarmAppearances.length&&T>=s.warmAt){
+    s.warmAt=T+.12;
+    bakeOp(hordeWarmAppearances[s.warm]);s.warm++;return;
   }
   outbreakArmyScan();
   // Retire at most four obsolete views, without killing or deleting ledger records.
@@ -11742,6 +12179,8 @@ function outbreakArmyPrepare(dt){
         var draw=a._hordeDraw;
         if(Math.hypot(draw.x-a.x,draw.z-a.z)<.12){
           a._hordeLogical=false;a._hordeCatchup=false;a._hordeAiAt=T;
+          // A segment from the previous physical controller is no longer valid.
+          a._hordeMotion=null;
           a.atkT=Math.max(0,(r[21]||0)-ADVINF.elapsed);a._hordeWaypoint=null;
           a.hunt=SightlineZombieHunt.create(a.id);
           if(r[9]>ADVINF.elapsed&&Number.isFinite(r[7])&&Number.isFinite(r[8]))SightlineZombieHunt.hear(a.hunt,{x:r[7],y:r[2]||0,z:r[8]},performance.now());
@@ -11754,6 +12193,7 @@ function outbreakArmyPrepare(dt){
       var ox=r[0],oz=r[1];r[0]=a.x;r[1]=a.z;r[2]=a.y||0;r[3]=a.hp;
       invasionSyncHunt(a._invasionIndex,a,r);invasionGridMove(a._invasionIndex,ox,oz,r[0],r[1]);
       a._hordeLogical=true;a._hordeCatchup=false;r[20]=ADVINF.elapsed;
+      a._hordeMotion=null;
       a._hordeDraw.x=a.x;a._hordeDraw.y=a.y;a._hordeDraw.z=a.z;
     }
   }
@@ -11872,8 +12312,8 @@ function outbreakArmyWarmDraw(){
   var s=HORDEVIEW;s.warmDraw=s.warmDraw||0;
   var fields=['body','legL','legR','armR','armL'];
   while(s.warmDraw<s.warm*5&&!s.batchCreated){
-    var item=s.warmDraw++,op=Math.floor(item/5),kind=ZKINDS[Math.floor(op/4)],variant=op%4;
-    var tpl=bakeOp(ZOPS[kind][variant]),geo=tpl[fields[item%5]];
+    var item=s.warmDraw++,op=Math.floor(item/5);
+    var tpl=bakeOp(hordeWarmAppearances[op]),geo=tpl[fields[item%5]];
     if(geo)outbreakArmyBatchFor({geometry:geo,material:tpl.mat,receiveShadow:true});
   }
 }
@@ -12235,7 +12675,7 @@ function outbreakGoal(id,r){
   var d=Math.hypot(t.x-r[0],t.z-r[1]),offset=t.kind==='gate'&&d<28?0:Math.min(7,d*.08),angle=(id%29)*2.3999632297;
   return{x:t.x+Math.cos(angle)*offset,z:t.z+Math.sin(angle)*offset,y:t.y||0,key:'horde-'+h.id};
 }
-function outbreakTick(dt){
+function territorialOutbreakTick(dt){
   if(!outbreakEnabled()||!ADVOUT.ready||state!=='live')return;
   ADVOUT.tickT-=dt;if(ADVOUT.tickT>0)return;ADVOUT.tickT=.25;
   var o=ADVOUT.origins[ADVOUT.cursor++%ADVOUT.origins.length],near=outbreakNearby(o.x,o.z,o.r+4,128),present=P.alive&&Math.hypot(P.x-o.x,P.z-o.z)<o.r;
@@ -12400,7 +12840,7 @@ function invasionSyncHunt(index, actor, record) {
   }
 }
 function invasionResetActors() {
-  ADVINF.activeIds.forEach(function (i) { var a = ADVINF.actors[i], r = ADVINF.records[i]; if (a && a.alive && r && r[6]) { var ox = r[0], oz = r[1]; r[0] = +a.x.toFixed(1); r[1] = +a.z.toFixed(1); r[2] = +(a.y || 0).toFixed(1); r[3] = Math.max(0, Math.round(a.hp)); invasionSyncHunt(i, a, r); invasionGridMove(i, ox, oz, r[0], r[1]); } delete ADVINF.actors[i]; });
+  ADVINF.activeIds.forEach(function (i) { var a = ADVINF.actors[i], r = ADVINF.records[i]; if (a && a.alive && r && r[6]) { if (!outbreakEnabled() || !a._hordeLogical) invasionStorePhysicalActor(i,a,r,outbreakEnabled()); } delete ADVINF.actors[i]; });
   ADVINF.activeIds = []; ADVINF.activeCount = 0;
 }
 function invasionApplyPack(pack, mapId) {
@@ -12480,19 +12920,54 @@ function castleSoldierRestore(pack){
     return !SightlineNav.blocked(boxes,p.x,p.y,p.z,.42,MAPD.rivers||[])&&Math.abs(groundAt(p.x,p.z,p.y)-p.y)<.4;
   },ADVINF.elapsed,function(p){return p.x>=AREA.x0&&p.x<=AREA.x1&&p.z>=AREA.z0&&p.z<=AREA.z1&&p.y>=0&&p.y<=14;});
 }
+function invasionStorePhysicalActor(index, actor, record, territorial) {
+  var ox = record[0], oz = record[1];
+  record[0] = territorial ? actor.x : +actor.x.toFixed(1);
+  record[1] = territorial ? actor.z : +actor.z.toFixed(1);
+  record[2] = territorial ? (actor.y || 0) : +(actor.y || 0).toFixed(1);
+  record[3] = Math.max(0, territorial ? actor.hp : Math.round(actor.hp));
+  invasionSyncHunt(index, actor, record);
+  invasionGridMove(index, ox, oz, record[0], record[1]);
+}
 function invasionPersist(force) {
-  if(outbreakEnabled()&&ADVOUT.ready)outbreakArmySyncLogical();
   if (!ADVINF.loadedMap || ADVINF.loadFailed || !CURMAP || CURMAP.id !== ADVINF.loadedMap || !R.adv || R.mode !== 'outbreak' || R.royale) return false;
-  for (var ai = 0; ai < ADVINF.activeIds.length; ai++) { var i = ADVINF.activeIds[ai], a = ADVINF.actors[i], r = ADVINF.records[i]; if (r && r[6] && a && a.alive) { var ox = r[0], oz = r[1]; r[0] = +a.x.toFixed(1); r[1] = +a.z.toFixed(1); r[2] = +(a.y || 0).toFixed(1); r[3] = Math.max(0, Math.round(a.hp)); invasionSyncHunt(i, a, r); invasionGridMove(i, ox, oz, r[0], r[1]); } }
+  var territorial = outbreakEnabled();
+  for (var ai = 0; ai < ADVINF.activeIds.length; ai++) {
+    var i = ADVINF.activeIds[ai], a = ADVINF.actors[i], r = ADVINF.records[i];
+    if (!r || !r[6] || !a || !a.alive || (territorial && a._hordeLogical)) continue;
+    // Logical views follow the ledger. Only an active physical controller
+    // can write a position back, and saving must preserve that position.
+    invasionStorePhysicalActor(i, a, r, territorial);
+  }
   var soldiers=SightlineCastleSoldierState.snapshot(kingdomGarrisonRefs());
   if(!soldiers.records.length){ADVINF.saveError='castle soldier state unavailable';return false;}
   var pack = { v: 1, map: ADVINF.loadedMap, elapsed: +ADVINF.elapsed.toFixed(2), growthProgress: +ADVINF.growthProgress.toFixed(4), added: ADVINF.records.length, waveAdded:ADVINF.added, savedAt: Date.now(), records: ADVINF.records, castleSoldiers:soldiers, outbreak:outbreakPack() }, localOK = false;
   ADVINF.castlePack=soldiers;
   try { localStorage.setItem(ADVINF.key + '.' + ADVINF.loadedMap, JSON.stringify(pack)); localOK = true; }
   catch (e) { ADVINF.saveError = 'local storage full'; }
-  if (ADVINF.db) { try { var tx = ADVINF.db.transaction('ledger', 'readwrite'); tx.objectStore('ledger').put(pack, (outbreakEnabled()?'territorial:':'')+ADVINF.loadedMap); tx.oncomplete = function () { if (!localOK) ADVINF.saveError = ''; }; tx.onerror = function () { if (!localOK) ADVINF.saveError = 'persistent storage full'; }; } catch (e) { if (!localOK) ADVINF.saveError = 'persistent storage unavailable'; } }
-  else if (localOK) ADVINF.saveError = '';
-  ADVINF.dirty = !localOK && !ADVINF.db; return localOK || !!ADVINF.db;
+  ADVINF.pendingWrite = null;
+  if (localOK) ADVINF.saveError = '';
+  if (ADVINF.db) {
+    try {
+      var tx = ADVINF.db.transaction('ledger', 'readwrite');
+      tx.objectStore('ledger').put(pack, (territorial ? 'territorial:' : '') + pack.map);
+      ADVINF.pendingWrite = tx;
+      tx.oncomplete = function () {
+        if (ADVINF.pendingWrite !== tx) return;
+        ADVINF.pendingWrite = null;
+        if (!localOK) ADVINF.saveError = '';
+      };
+      tx.onabort = tx.onerror = function () {
+        if (ADVINF.pendingWrite !== tx) return;
+        ADVINF.pendingWrite = null;
+        if (!localOK) { ADVINF.dirty = true; ADVINF.saveError = 'persistent write failed'; }
+      };
+    } catch (e) {
+      if (!localOK) ADVINF.saveError = 'persistent storage unavailable';
+    }
+  }
+  ADVINF.dirty = !localOK && !ADVINF.pendingWrite;
+  return localOK || !!ADVINF.pendingWrite;
 }
 function invasionLoad() {
   if (!CURMAP || !R.adv || R.mode !== 'outbreak' || R.royale) return;
@@ -12505,13 +12980,19 @@ function invasionLoad() {
   ADVINF.records = []; ADVINF.actors = Object.create(null); ADVINF.activeIds = []; ADVINF.activeCount = 0; ADVINF.aliveCount = 0; ADVINF.grid = Object.create(null); ADVINF.elapsed = 0; ADVINF.growthProgress = 0; ADVINF.added = 0; ADVINF.moveT = 0; ADVINF.activateT = 0; ADVINF.saveT = 8; ADVINF.loadedMap = mapId; ADVINF.loadFailed = false; ADVINF.targets = invasionTargets(); ADVINF.sites = invasionSites();
   ADVOUT.ready=false;
   try {
-    var raw = localStorage.getItem(ADVINF.key + '.' + mapId);
-    if(!raw&&outbreakEnabled())raw=localStorage.getItem('sightline.adventure.invasion.dev1727.v1.'+mapId);
-    var localPack = raw ? JSON.parse(raw) : null, localValid = localPack ? invasionApplyPack(localPack, mapId) : false, chosenPack=localValid?localPack:null;
-    if (localPack && !localValid) ADVINF.loadFailed = true;
+    var localPack = null, localUnreadable = false;
+    try {
+      var raw = localStorage.getItem(ADVINF.key + '.' + mapId);
+      if (!raw && outbreakEnabled()) raw = localStorage.getItem('sightline.adventure.invasion.dev1727.v1.' + mapId);
+      if (raw !== null) { localPack = JSON.parse(raw); localUnreadable = !localPack; }
+    } catch (error) { localUnreadable = true; }
     var dbPack = ADVINF.dbPack && ADVINF.dbPack.map === mapId ? ADVINF.dbPack : null;
-    if (dbPack && (!localPack || +dbPack.savedAt > +localPack.savedAt || ADVINF.loadFailed)) { if (invasionApplyPack(dbPack, mapId)) {ADVINF.loadFailed = false;chosenPack=dbPack;} }
-    else if (localPack && !localValid) ADVINF.loadFailed = true;
+    var dbFirst = dbPack && (!localPack || (Number(dbPack.savedAt)||0) > (Number(localPack.savedAt)||0));
+    var chosenPack = null;
+    if (dbFirst && invasionApplyPack(dbPack, mapId)) chosenPack = dbPack;
+    else if (localPack && invasionApplyPack(localPack, mapId)) chosenPack = localPack;
+    else if (!dbFirst && dbPack && invasionApplyPack(dbPack, mapId)) chosenPack = dbPack;
+    ADVINF.loadFailed = !chosenPack && !!(localUnreadable || localPack || dbPack);
     if(outbreakEnabled()&&!ADVOUT.ready&&!outbreakReset(null))ADVINF.loadFailed=true;
     ADVINF.castlePack=chosenPack&&chosenPack.castleSoldiers||null;ADVINF.castleRestorePending=false;if(!ADVINF.loadFailed&&ADVINF.castlePack&&!castleSoldierRestore(ADVINF.castlePack))ADVINF.loadFailed=true;
     ADVINF.saveError = ADVINF.loadFailed ? 'saved ledger or castle soldiers need recovery' : '';
@@ -12655,6 +13136,7 @@ function invasionHuntGoal(id, r, targets) {
 }
 function invasionMoveDistant(dt) {
   var targets = ADVINF.targets; if (!targets.length) return;
+  var territorial = outbreakEnabled();
   var count = ADVINF.records.length, slice = ADVINF.routeCursor || 0;
   // Advance one deterministic population slice. Eleven slices cover one 4s
   // logical step, so distant actors retain the same movement rate without a
@@ -12663,7 +13145,8 @@ function invasionMoveDistant(dt) {
   for (var ai = ADVINF.activeIds.length - 1; ai >= 0; ai--) {
     var ix = ADVINF.activeIds[ai], actor = ADVINF.actors[ix], activeRec = ADVINF.records[ix];
     if (actor && actor.alive && !actor._hordeLogical && activeRec && activeRec[6]) {
-      var ax = activeRec[0], az = activeRec[1]; activeRec[0] = +actor.x.toFixed(1); activeRec[1] = +actor.z.toFixed(1); activeRec[2] = +(actor.y || 0).toFixed(1); activeRec[3] = Math.max(0, Math.round(actor.hp)); activeRec[20] = ADVINF.elapsed; invasionSyncHunt(ix, actor, activeRec); invasionGridMove(ix, ax, az, activeRec[0], activeRec[1]);
+      activeRec[20] = ADVINF.elapsed;
+      invasionStorePhysicalActor(ix, actor, activeRec, territorial);
     }
   }
   var grid = invasionBuildObstacleGrid(), routeBudget = slice % 2 === 0 ? 1 : 0, remoteNow = ADVINF.elapsed;
@@ -12673,7 +13156,7 @@ function invasionMoveDistant(dt) {
     var lastRemote = Number.isFinite(r[20]) ? r[20] : remoteNow - Math.min(12, Math.max(0, dt || 0));
     var stepDt = Math.min(12, Math.max(0, remoteNow - lastRemote)); r[20] = remoteNow;
     if (stepDt <= 0) continue;
-    if (outbreakEnabled() && dev1752Resting(r)) continue;
+    if (territorial && dev1752Resting(r)) continue;
     // Wait for a visible combat slot before distant abstraction can cross the nearby player line.
     if(outbreakEnabled()&&P.alive&&Math.hypot(r[0]-P.x,r[1]-P.z)<55&&(!a||!a._hordeView))continue;
     var goal = invasionHuntGoal(i, r, targets), d = Math.hypot(goal.x - r[0], goal.z - r[1]); if (d < .55) continue;
@@ -12729,8 +13212,9 @@ function invasionActivateNearby() {
 }
 function invasionHudTick(dt) {
   ADVINF.hudT -= dt; if (ADVINF.hudT > 0) return; ADVINF.hudT = 1;
-  var s = invasionSnapshot(), debug = document.documentElement.classList.contains('sl-debug');
-  if (!debug && !s.failed) { if (ADVINF.hud) ADVINF.hud.hidden = true; return; }
+  var debug = document.documentElement.classList.contains('sl-debug');
+  if (!debug && !ADVINF.saveError) { if (ADVINF.hud) ADVINF.hud.hidden = true; return; }
+  var s = invasionSnapshot();
   if (!ADVINF.hud) { var h = document.createElement('div'); h.setAttribute('aria-live', 'polite'); h.setAttribute('data-dev1733-invasion', ''); h.style.cssText = 'position:absolute;top:192px;left:50%;transform:translateX(-50%);max-width:min(90vw,560px);box-sizing:border-box;padding:4px 9px;background:rgba(8,16,22,.9);color:#ffd48a;font:600 11px/1.2 system-ui,sans-serif;letter-spacing:.02em;border-radius:5px;pointer-events:none;z-index:5;text-align:center'; el.hud.appendChild(h); ADVINF.hud = h; }
   if (s.failed) ADVINF.hud.setAttribute('data-critical',''); else ADVINF.hud.removeAttribute('data-critical'); ADVINF.hud.hidden = false; var m = Math.floor(s.elapsed / 60), sec = Math.floor(s.elapsed % 60), text = s.failed ? 'INVASION SAVE WARNING · ' + s.failed : 'INVASION · ' + s.alive + ' ALIVE · +' + s.added + ' ADDED · ' + s.nearby + ' NEARBY ACTIVE · ' + m + ':' + ('0' + sec).slice(-2);
   ADVINF.hud.textContent = text;
@@ -12756,7 +13240,7 @@ function adventureInvasionTick(dt) {
   if(outbreakEnabled()){
     window.SIGHTLINE_DEV_BUILD=window.SIGHTLINE_DEV1750_BUILD;
     ADVOUT.credit=0;ADVOUT.origins.forEach(function(o){if(o.cleared)o.credit=0;else o.credit+=Math.max(0,Number(R.advGrowth)||0)*dt/60*Math.min(4,1+Math.floor(Math.max(0,ADVINF.elapsed-o.born)/180))/Math.max(1,ADVOUT.origins.length);ADVOUT.credit+=o.credit;});
-    outbreakTick(dt);
+    territorialOutbreakTick(dt);
     // Plan bounded groups during live Adventure. The last committed group sets the cadence.
     outbreakAddBatch();
     outbreakArmyTick();
@@ -12792,7 +13276,10 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 function advClear() {
   if(ADVINF.loadedMap&&!ADVINF.loadFailed&&CURMAP&&CURMAP.id===ADVINF.loadedMap&&R.adv&&R.mode==='outbreak'&&!R.royale&&kingdomGarrisonRefs().some(function(r){return r._soldierRecords&&r._soldierRecords.length;}))invasionPersist(true);
   if (ADV.beacon) { scene.remove(ADV.beacon); ADV.beacon.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); ADV.beacon = null; }
+  if (HORDEVIEW.list.length || HORDEVIEW.queue.length) outbreakArmyReset();
+  ADVTACT.next=0; ADVTACT.cellList.length=0;ADVTACT.zombies.length=0;ADVTACT.cells=Object.create(null);
   if (ADV.hud) ADV.hud.hidden = true;
+  if (ADVINF.hud) ADVINF.hud.hidden = true;
   ADV.seals.forEach(function (sl) { if (sl.mesh) { scene.remove(sl.mesh); sl.mesh.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } });
   ADV.seals = []; ADV.got = 0; ADV.open = true; ADV.chan = 0; ADV.pulseT = 0; ADV.bellT = 80; ADV.loudT = 0; ADV.hintT = 0;
   trialClear(); refClear(); if (ADVRADIO.el) { ADVRADIO.el.remove(); ADVRADIO.el=null; } ADVRADIO.last=0; ADV.quiet = 1; ADVHUNT.queue.length=0;ADVHUNT.heat=Object.create(null);ADVHUNT.nextAt=0;ADVHUNT.obstacleGrid=null;ADVHUNT.obstacleMap='';
@@ -12832,6 +13319,10 @@ function advStart() { initCastleSoldierRecords();
   if (!R.royale && CURMAP.advTrial) trialInit();
   if (!R.royale && CURMAP.advLoot) CURMAP.advLoot.forEach(function (lp) { var li = SightlineNav.nearest(NAV, lp[0], lp[2] || 0, lp[1]); if (li >= 0 && Number.isFinite(d[li])) royMakeCrate(N[li]); else if(CURMAP.id==='ashen_kingdom'&&window.SightlineAdventureWorldDev17&&window.SightlineAdventureWorldDev17.world().width>500)royMakeCrate({x:lp[0],y:lp[2]||0,z:lp[1]}); });
   if (!ADV.hud) { var h = document.createElement('div'); h.setAttribute('aria-live', 'polite'); h.style.cssText = 'position:absolute;top:80px;left:50%;transform:translateX(-50%);width:min(92vw,560px);max-height:28px;box-sizing:border-box;overflow:hidden;padding:4px 9px;background:rgba(13,21,28,.78);color:#bff5d4;font:600 11px/1.2 system-ui,sans-serif;letter-spacing:.02em;border-radius:5px;white-space:nowrap;text-overflow:ellipsis;text-align:center;pointer-events:none;z-index:5'; el.hud.appendChild(h); ADV.hud = h; }
+  if (outbreakEnabled()) {
+    var objective = refList()[REF.i];
+    ADV.hud.textContent = objective ? 'DEFEND ' + objective.name.toUpperCase() : 'DEFEND THE KINGDOM';
+  }
   ADV.hud.hidden = false;
   // Persistent origins initialize their own guards once; never reseed cleared ground on a new visit.
   if(outbreakEnabled()){ADV.total=ADVINF.aliveCount;return;}
@@ -13984,6 +14475,7 @@ function refTick(dt) {
   if (ADV.hud) ADV.hud.textContent = txt + ' · ' + asleep + ' asleep' + (T < ADV.loudT ? ' · LOUD' : ' · quiet');
 }
 function advEndRows(won, at) {
+  var s = M.stats, acc = s.shots ? Math.round(100 * s.hits / s.shots) : 0;
   var t = Math.floor(at / 60) + ':' + ('0' + at % 60).slice(-2);
   if (CURMAP.advRefuges) { var alive = mates.filter(function (m) { return m.alive; }).length; return [['Time', t], ['Forts defended', (REF.held + (won ? 1 : 0)) + ' / ' + CURMAP.advRefuges.length], ['Defenders lost', REF.lost], ['Survivors with you', alive], ['Hollowed down', OB.total], ['Looted', ROY.looted], ['Wardstone Trial', TRIAL.state === 'won' ? 'Won · Ward Lantern' : TRIAL.state === 'run' ? 'Failed' : 'Skipped'], ['Rank', !won ? '-' : alive >= 12 ? 'S · Commander' : alive >= 6 ? 'A · Captain' : alive >= 1 ? 'B · Survivor' : 'C · Last standing']]; }
   return [['Time', Math.floor(at / 60) + ':' + ('0' + at % 60).slice(-2)], ['Seals lit', ADV.got + ' / ' + ADV.seals.length], ['Wardstone Trial', !CURMAP.advTrial ? 'n/a' : TRIAL.state === 'won' ? 'Won · Ward Lantern' : TRIAL.state === 'run' ? 'Failed' : 'Skipped'], ['Woke', ADV.awake + ' / ' + ADV.total], ['Hollowed down', OB.total], ['Looted', ROY.looted], ['Headshots', s.hs], ['Accuracy', acc + '%'], ['Rank', (!won ? '-' : ADV.awake <= 10 ? 'S · Ghost' : ADV.awake <= 25 ? 'A · Quiet' : ADV.awake <= 45 ? 'B · Survivor' : 'C · Loud') + (won && TRIAL.state === 'won' ? ' +' : '')]];
@@ -14035,7 +14527,7 @@ function adventureTick(dt) {
   if (ADV.beacon) ADV.beacon.material.opacity = 0.28 + 0.12 * Math.sin(OB.t * 2.4);
   if (R.royale) return;
   ADV.seals.forEach(function (sl) { if (!sl.done && sl.beam) sl.beam.material.opacity = 0.4 + 0.15 * Math.sin(OB.t * 3 + sl.x); });
-  lootTick(); trialTick(dt); advBackupTick(dt); if (CURMAP.advRefuges||CURMAP.id==='ashen_kingdom') adventureGarrisonDirector(dt);advPlayerOrderTick();advObjectiveTick();
+  lootTick(); trialTick(dt); advBackupTick(dt); if (!outbreakEnabled() && (CURMAP.advRefuges||CURMAP.id==='ashen_kingdom')) adventureGarrisonDirector(dt);advPlayerOrderTick();advObjectiveTick();
   if (CURMAP.advRefuges) { refTick(dt); return; }
   if (!ADV.exit || !P.alive) return;
   // the bell: every 80-110 s another nest stirs somewhere near you
@@ -14151,17 +14643,8 @@ function royaleTick(dt) {
   if (out && dps) { ROY.msgT -= dt; if (ROY.msgT <= 0) { ROY.msgT = 5; showMsg('OUTSIDE THE ZONE', 'Get back inside the red circle.', 1400); } }
   if (state === 'live' && ROY.rivalTotal > 0 && alive === 0 && OB.t > 3) endRound(true, 'Last squad standing');
 }
-function separate(u, dt, dxp, dzp) {
-  var pushed = false, k, o, ox, oz, od2;
-  for (k = 0; k < units.length; k++) {
-    o = units[k]; if (o === u || !o.alive || Math.abs((o.y || 0) - (u.y || 0)) > 1.2) continue;
-    ox = u.x - o.x; oz = u.z - o.z; if (ox > 0.9 || ox < -0.9 || oz > 0.9 || oz < -0.9) continue;
-    od2 = ox * ox + oz * oz; if (od2 < 0.81 && od2 > 1e-6) { var od = Math.sqrt(od2), pu = (0.9 - od) * 0.5 * Math.min(1, dt * 10); u.x += ox / od * pu; u.z += oz / od * pu; pushed = true; }
-  }
-  if (P.alive && Math.abs(P.y - (u.y || 0)) < 1.2 && u.dP < 0.9 && u.dP > 1e-3) { var pp = (0.9 - u.dP) * Math.min(1, dt * 10); u.x -= dxp / u.dP * pp; u.z -= dzp / u.dP * pp; pushed = true; }
-  if (pushed) { npScratch.x = u.x; npScratch.z = u.z; resolve(npScratch, u.tr.r, u.y || 0); u.x = npScratch.x; u.z = npScratch.z; }
-}
-function spit(u, t, dist) {
+
+function adventureSpit(u, t, dist) {
   // This creates a WARNED shot, not instant random damage. Freeze the target
   // position at release so a sidestep is real counterplay.
   if (u.spitAim) return;
@@ -14169,17 +14652,8 @@ function spit(u, t, dist) {
   u.spitAim={x:t.x,y:t.y||0,z:t.z,wait:SightlineCounterplay.SPIT_WARN_MS/1000};
   if (u.dP<35) {addPuff(tvA.set(t.x,(t.y||0)+.12,t.z),0xf0b65d,.7);sfxTone(250,380,.2,.13,'triangle');}
 }
-function finishSpit(u,dt){
-  if(!u.spitAim)return;
-  var aim=u.spitAim;aim.wait-=dt;
-  if(aim.wait>0)return;
-  u.spitAim=null;
-  if(effects.length<160&&u.dP<90)addTracer(tvA.set(u.x,(u.y||0)+1.4,u.z),tvB.set(aim.x,aim.y+1.3,aim.z),0x7dffb0,.14);
-  sfxNoise(.18,900,.3/(1+u.dP*.08));
-  if(P.alive&&SightlineCounterplay.spitHits(aim,P))hurtPlayer((9+Math.random()*3)*DIFF[R.diff].dmg,u);
-  for(var i=0;i<mates.length;i++){var q=mates[i];if(q.alive&&SightlineCounterplay.spitHits(aim,q))hurtMate(q,9+Math.random()*3,u);}
-}
-var outbreakHuntStats = { roam: 0, search: 0, heard: 0, visible: 0, stuck: 0 };
+
+
 function zombieTargetMotion(a, now) {
   now=Number.isFinite(now)?now:performance.now();
   if (a === P) return Math.max(0, Math.min(1, (speedFrac || 0) + (Math.hypot(P.vx || 0, P.vz || 0) > 0.65 ? 0.22 : 0)));
@@ -14208,7 +14682,7 @@ function outbreakReachableHuntApproach(u,goal){
 }
 function outbreakNearestBegin(u){var c=u._zhNearest;if(!c)c=u._zhNearest={units:new Array(5),dist2:new Float64Array(5),count:0};c.count=0;return c;}
 function outbreakNearestAdd(c,t,tx,tz,ux,uz){var dx=tx-ux,dz=tz-uz,d2=dx*dx+dz*dz,count=c.count;if(count>=5&&d2>=c.dist2[4])return;var at=Math.min(count,4);while(at>0&&c.dist2[at-1]>d2){if(at<5){c.units[at]=c.units[at-1];c.dist2[at]=c.dist2[at-1];}at--;}if(at<5){c.units[at]=t;c.dist2[at]=d2;if(count<5)c.count=count+1;}}
-function stepOutbreakZombie(u, dt) {
+function stepAdventureZombie(u, dt) {
   var T_ = u.tr, dxp = P.x - u.x, dzp = P.z - u.z, live = state === 'live', mvx = 0, mvz = 0, spd = 0;
   var motionStartX=u.x,motionStartZ=u.z,huntNow=performance.now();
   u._huntTrying=false;u._zhMove=false;u._motionWanted=false;u._motionDesiredSpeed=0;
@@ -14258,7 +14732,7 @@ function stepOutbreakZombie(u, dt) {
       zombieAttackSchedule(u,target,dt);
     } else if (u.ztype === 'spitter' && d < 24 && d > 7 && losClear(u.x, (u.y || 0) + 1.4, u.z, target.x, (target.y || 0) + 1.3, target.z)) {
       SightlineZombieHunt.state(h, 'attack', performance.now()); u.yaw = turnTo(u.yaw, Math.atan2(-dx, -dz), dt * 6);
-      u.spitT -= dt; if (u.spitT <= 0) { u.spitT = T_.rate + Math.random(); spit(u, target, d); u.lunge = 0.6; }
+      u.spitT -= dt; if (u.spitT <= 0) { u.spitT = T_.rate + Math.random(); adventureSpit(u, target, d); u.lunge = 0.6; }
     } else {
       SightlineZombieHunt.state(h, 'chase', performance.now());
       if (d < 6 && navLine(u.x, u.z, target.x, target.z, u.y || 0, target.y || 0)) { mvx = dx / d; mvz = dz / d; }
@@ -14558,7 +15032,6 @@ function finishRoundEnd() {
   if (M.you >= CFG.winRounds || M.bots >= CFG.winRounds) endMatch(); else nextRound();
 }
 function endMatch() {
-  if(!MP.on&&ADVINF&&ADVINF.loadedMap&&R.adv&&R.mode==='outbreak')invasionPersist(true);
   state = 'matchend'; exitLock();
   el.hud.hidden = true; $('#touch').hidden = true; el.scope.hidden = true;
   resetTouchMotion(); setTouchTray(false);
@@ -14569,6 +15042,20 @@ function endMatch() {
     $('#end-text').textContent='Your placement: '+ffaPlacement+' of '+ffaRows.length+' · '+soloFFAScore(-1)+' eliminations. '+(ffaWinner===-1?'You reached the kill target.':ffaWinner==null?'The match ended tied.':'The match ended before you reached the lead.');
     $('#end-res').innerHTML=[['Placement',ffaPlacement+' / '+ffaRows.length],['Your kills',soloFFAScore(-1)],['Top score',ffaRows.length?ffaRows[0].score:0],['Deaths',s.deaths],['Headshots',s.hs],['Accuracy',acc+'%']].map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('');
     recordMatch(ffaWinner===-1,s);showOverlay('#ov-end');return;
+  }
+  if (!MP.on && R.adv && R.mode === 'outbreak') {
+    if (R.royale) {
+      var rt = Math.floor(OB.t), rs = Math.floor(rt / 60) + ':' + ('0' + rt % 60).slice(-2);
+      $('#end-title').textContent = won ? 'Last squad standing' : 'Eliminated';
+      $('#end-text').textContent = (won ? 'Your squad outlasted the rivals, the zone and the horde in ' : 'You fell after ') + rs + '.';
+      $('#end-res').innerHTML = [['Time', rs], ['Rivals down', ROY.rivalsDown + ' / ' + ROY.rivalTotal], ['Hollowed down', OB.total], ['Looted', ROY.looted], ['Headshots', s.hs], ['Accuracy', acc + '%'], ['Result', won ? 'Winner' : 'Eliminated']].map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('');
+      advClear(); recordMatch(!!won, s); showOverlay('#ov-end'); return;
+    }
+    var at = Math.floor(OB.t), ab = loadObj('sightline.adv.best.v1', { time: 0 }), anew = won && (!ab.time || at < ab.time); if (anew) { ab.time = at; saveObj('sightline.adv.best.v1', ab); }
+    $('#end-title').textContent = CURMAP.advRefuges ? (won ? 'Dawn' : 'Overrun') : (won ? 'Evacuated' : 'Overrun');
+    $('#end-text').textContent = (CURMAP.advRefuges ? (won ? 'You held the line until dawn after ' : 'The night took you after ') : (won ? 'You reached the beacon in ' : 'You fell after ')) + Math.floor(at / 60) + ':' + ('0' + at % 60).slice(-2) + '. ' + (won ? (anew ? 'New best time!' : 'Best time: ' + Math.floor(ab.time / 60) + ':' + ('0' + ab.time % 60).slice(-2) + '.') : (CURMAP.advRefuges ? 'The last fort stood. The sun is up.' : 'The horde woke and closed in.'));
+    $('#end-res').innerHTML = advEndRows(won, at).map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('');
+    advClear(); recordMatch(!!won, s); showOverlay('#ov-end'); return;
   }
   if (OB.inf) {
     var bst = loadObj('sightline.best.v1', { wave: 0, kills: 0 }), nb = OB.wave > bst.wave; if (nb) { bst.wave = OB.wave; bst.kills = OB.total; saveObj('sightline.best.v1', bst); }
@@ -15837,6 +16324,7 @@ document.addEventListener('keydown', function (e) {
 function quitToMenu() {
   if (MP.on) { mpLeave(); return; }
   if (state === 'idle') return;
+  if (outbreakEnabled() && state !== 'matchend') advClear();
   state = 'idle'; M = null; fireHeld = false; scoped = false; reloading = 0; endT = 0;
   clearNades(); clearUnits(); rebuildTargets();
   Object.keys(guns).forEach(function (k) { guns[k].visible = false; });
@@ -19377,8 +19865,15 @@ new MutationObserver(function () {
   }
   function setChunk(c,on) {
     c.active=on;if(c.ground)c.ground.visible=on;c.visuals.forEach(function(o){o.visible=on;});
-    if(on&&!c.collidersActive){Array.prototype.push.apply(obstacleMeshes,c.colliders);c.collidersActive=true;}
-    if(!on&&c.collidersActive){obstacleMeshes=obstacleMeshes.filter(function(o){return c.colliders.indexOf(o)<0;});c.collidersActive=false;}
+    // Floors can activate before the queued mesh build supplies raycast obstacles.
+    if (!c.colliders.length || !!c.collidersActive === on) return false;
+    if (on) obstacleMeshes.push.apply(obstacleMeshes,c.colliders);
+    else {
+      var retiring = new Set(c.colliders);
+      obstacleMeshes = obstacleMeshes.filter(function(o){return !retiring.has(o);});
+    }
+    c.collidersActive = on;
+    return true;
   }
   // Only a visible, player-focused neighborhood needs full renderer geometry.
   // Remote garrisons retain their world positions, physics and mission records;
@@ -19402,6 +19897,7 @@ new MutationObserver(function () {
   }
   function updateStream(force) {
     if(!S.streamReady||!isAshen())return;
+    var obstaclesChanged=false;
     var origin=playerFocus(),region=cellAt(origin.x,origin.z),regionKey=key(region.i,region.j);
     var now=typeof performance!=='undefined'?performance.now():Date.now();
     // Refresh the region set at most 5 Hz unless the player moves to a new
@@ -19419,13 +19915,14 @@ new MutationObserver(function () {
       });
       worldObjs.forEach(function(o){if(o.userData&&o.userData.dev17ChunkKey)
         o.visible=!!want[o.userData.dev17ChunkKey];});
-      S.chunks.forEach(function(c,k){if(c.active!==!!want[k])setChunk(c,!!want[k]);});
+      S.chunks.forEach(function(c,k){if(c.active!==!!want[k]&&setChunk(c,!!want[k]))obstaclesChanged=true;});
       S.wanted=want;S.streamChanges++;
     }
     if(S.queue.length&&(force||now-S.queueAt>=50)){
       S.queueAt=now;var k=S.queue.shift(),q=k.split(',').map(Number),c=makeChunk(q[0],q[1]);
-      makeInstances(c);setChunk(c,!!S.wanted[k]);
+      makeInstances(c);if(setChunk(c,!!S.wanted[k]))obstaclesChanged=true;
     }
+    if(obstaclesChanged)targets=obstacleMeshes.concat(hitMeshes);
   }
   function streamReset() { S.streamReady=false;S.floorMaterial=null;S.chunks.forEach(function(c){if(c.collidersActive)obstacleMeshes=obstacleMeshes.filter(function(o){return c.colliders.indexOf(o)<0;});c.ground=null;c.visuals=[];c.colliders=[];c.collidersActive=false;c.built=false;c.active=false;});S.queue=[];S.queueAt=0;S.streamKey='';S.streamAt=0;S.wanted={};Object.keys(shared).forEach(function(k){shared[k]=null;}); }
   function streamInit() {
@@ -19446,7 +19943,7 @@ new MutationObserver(function () {
   }
   function wrapNavActors() {
     if(typeof stepUnit==='function'&&!S.baseStepUnit){S.baseStepUnit=stepUnit;stepUnit=function(u,dt){actorNavigation(u);return S.baseStepUnit(u,dt);};}
-    if(typeof stepOutbreakZombie==='function'&&!S.baseStepZombie){S.baseStepZombie=stepOutbreakZombie;stepOutbreakZombie=function(u,dt){if(!u||!u.dormant)actorNavigation(u);return S.baseStepZombie(u,dt);};}
+    if(typeof stepAdventureZombie==='function'&&!S.baseStepZombie){S.baseStepZombie=stepAdventureZombie;stepAdventureZombie=function(u,dt){if(!u||!u.dormant)actorNavigation(u);return S.baseStepZombie(u,dt);};}
     if(typeof refPosts==='function'&&!S.baseRefPosts){S.baseRefPosts=refPosts;refPosts=function(ref){actorNavigation(ref);return S.baseRefPosts(ref);};}
     if(typeof refSpawnZ==='function'&&!S.baseRefSpawnZ){S.baseRefSpawnZ=refSpawnZ;refSpawnZ=function(ref,type){actorNavigation(ref);return S.baseRefSpawnZ(ref,type);};}
     ['refSpawnGarrison','refReplaceCasualties','advGarrisonIssue','dispatchRefSupport'].forEach(function(name){if(typeof root[name]!=='function'||S['wrapped_'+name])return;var old=root[name];S['wrapped_'+name]=old;root[name]=function(ref){actorNavigation(ref);return old.apply(this,arguments);};});

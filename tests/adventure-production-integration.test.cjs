@@ -60,7 +60,8 @@ test('Adventure mode enters Ashen Kingdom and starts its persistent simulation',
     const update = functionSource(page.html, 'updateBots');
     assert.match(update, /adventureTick\(dt\)/);
     assert.match(update, /outbreakArmyPrepare\(dt\)/);
-    assert.match(functionSource(page.html, 'stepZombie'), /stepOutbreakZombie\(u,dt\)/);
+    assert.match(functionSource(page.html, 'stepZombie'), /zombieAttackAdvance\(u,dt\);\s*stepAdventureZombie\(u,dt\)/);
+    assert.match(functionSource(page.html, 'stepZombie'), /return stepOutbreakZombie\(u, dt\)/);
     assert.match(update, /else outbreakTick\(dt\)/, 'ordinary Outbreak wave mode must remain routed');
   }
 });
@@ -70,13 +71,15 @@ test('Adventure save and return paths keep individual invasion and soldier recor
     assert.match(functionSource(page.html, 'advStart'), /initCastleSoldierRecords\(\)/);
     assert.match(functionSource(page.html, 'advStart'), /invasionLoad\(\)/);
     const persist = functionSource(page.html, 'invasionPersist');
-    assert.match(persist, /outbreakArmySyncLogical\(\)/);
+    assert.match(persist, /territorial && a\._hordeLogical\)\) continue/);
+    assert.match(persist, /invasionStorePhysicalActor\(i, a, r, territorial\)/);
     assert.match(persist, /SightlineCastleSoldierState\.snapshot\(kingdomGarrisonRefs\(\)\)/);
     assert.match(persist, /castleSoldiers:soldiers/);
     const load = functionSource(page.html, 'invasionLoad');
     assert.match(load, /invasionApplyPack\(localPack, mapId\)/);
     assert.match(load, /castleSoldierRestore\(ADVINF\.castlePack\)/);
-    assert.match(functionSource(page.html, 'endMatch'), /invasionPersist\(true\)/);
+    assert.match(functionSource(page.html, 'endMatch'), /advEndRows\(won, at\)[\s\S]*?advClear\(\)/);
+    assert.match(functionSource(page.html, 'advClear'), /invasionPersist\(true\)[\s\S]*outbreakArmyReset\(\)/);
     assert.match(page.html, /indexedDB\.open\(/);
   }
 });

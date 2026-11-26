@@ -230,7 +230,7 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
         S: {}, stick: {x:0,y:0}, slideCd:0, spaceActive:false, jumpQ:false,
         held: key => key === 'right' || (key === 'crouch' && c.crouchHeld),
         WEAPONS:{pistol:{speed:1,moveSpread:0,reload:1}}, soloInfectionPlayer:()=>false,
-        CURMAP:{id:'ashen_kingdom',fogN:10,fogF:100}, stepT:1,
+        CURMAP:{id:mode === 'tactical' ? 'courtyard' : 'ashen_kingdom',fogN:10,fogF:100}, stepT:1,
         invasionTargets:()=>[], invasionSites:()=>[], outbreakReset:()=>{c.ADVOUT.ready=true;return true;},
         localStorage:{getItem:()=>mode === 'restored Adventure' ? JSON.stringify({v:1,map:'ashen_kingdom',records:[],elapsed:45}) : null},
         gunKick:0, thornbloomViewKick:0, sunforgedViewKick:0, legendAdsCueLatched:false,
@@ -239,7 +239,8 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       });
       Object.assign(c.G,{drawDist:100,viewBob:0});
       vm.runInNewContext([productionOneLineFunction(page,'ruleModeKey'),productionGlobalLine(page,'MP'),
-        ...blocks, productionFunction(page,'ceilingAt'), productionFunction(page,'updatePlayer')].join('\n'), c);
+        page.slice(page.indexOf('var COLLISION_CELL_SIZE'),page.indexOf('function applyMapData')), ...blocks,
+        productionFunction(page,'deepRiverBlocked'), productionFunction(page,'resolveAdventure'), productionFunction(page,'ceilingAt'), productionFunction(page,'updatePlayer')].join('\n'), c);
       c.startMatch(); c.beginRound();
       if (c.R.adv) {
         assert.equal(c.ADVINF.loadFailed,false);
@@ -260,7 +261,7 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       });
       if (c.R.adv) {
         let moves = 0;
-        Object.assign(c,{castleConversionTick:noop,outbreakTick:noop,outbreakAddBatch:noop,outbreakArmyTick:noop,
+        Object.assign(c,{castleConversionTick:noop,territorialOutbreakTick:noop,outbreakAddBatch:noop,outbreakArmyTick:noop,
           invasionMoveDistant:()=>moves++, invasionHudTick:noop});
         Object.assign(c.ADVINF,{moveT:1,activateT:1,saveT:8}); c.ADVOUT.origins=[];
         c.adventureInvasionTick(.016);

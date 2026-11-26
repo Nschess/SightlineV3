@@ -26,10 +26,18 @@
     collisionCandidates(boxes,0,0,BLOCK_PAD);
     return blockIndex.has(boxes);
   }
-  function blocked(boxes,x,y,z,pad=radius) { return collisionCandidates(boxes,x,z,pad).some(b=>b[4]>y+.35 && (b[5]||0)<y+height && x>b[0]-pad&&x<b[1]+pad&&z>b[2]-pad&&z<b[3]+pad); }
+  function riverBlocked(rivers,x,z,pad){
+    for(const r of rivers||[]){if(!r.deep||!r.pts||r.pts.length<2)continue;
+      if((r.crossings||[]).some(c=>Math.abs(x-c.x)<=c.halfX&&Math.abs(z-c.z)<=c.halfZ))continue;
+      let best=Infinity;for(let i=0;i<r.pts.length-1;i++){const a=r.pts[i],b=r.pts[i+1],vx=b[0]-a[0],vz=b[1]-a[1],den=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-a[0])*vx+(z-a[1])*vz)/den)),dx=x-(a[0]+vx*t),dz=z-(a[1]+vz*t);best=Math.min(best,dx*dx+dz*dz);}
+      if(best<Math.pow((r.w||0)*.5+pad,2))return true;
+    }
+    return false;
+  }
+  function blocked(boxes,x,y,z,pad=radius,rivers){ return collisionCandidates(boxes,x,z,pad).some(b=>(b[6]===true||b[4]>y+.35) && (b[6]===true||(b[5]||0)<y+height) && x>b[0]-pad&&x<b[1]+pad&&z>b[2]-pad&&z<b[3]+pad) || !!(rivers && riverBlocked(rivers,x,z,pad)); }
   function build(m){
     const x0=Math.floor(m.area.x0),z0=Math.floor(m.area.z0),w=Math.ceil(m.area.x1)-x0,h=Math.ceil(m.area.z1)-z0;
-    const N={x0,z0,w,h,boxes:m.boxes,nodes:[],edges:[],columns:Array.from({length:w*h},()=>[]),c:new Uint8Array(w*h),y:new Float32Array(w*h),dist:null,groundDist:null,smoothVisibilityCache:new Map(),fieldDiagnostics:{started:0,completed:0,steps:0,lastPops:0,maxPops:0,lastTotalPops:0},pathDiagnostics:{calls:0,unboundedCalls:0,maxVisits:0,maxSmoothChecks:0,maxLandingChecks:0,maxCollisionChecks:0,lastVisits:0,lastSmoothChecks:0,lastLandingChecks:0,lastCollisionChecks:0,lastRawPoints:0,lastReached:0,lastBudgetExhausted:false,lastLimit:null,smoothCacheHits:0,smoothCacheMisses:0,smoothCacheEvictions:0,smoothCollisionSamples:0}};
+    const N={x0,z0,w,h,boxes:m.boxes,rivers:m.rivers,nodes:[],edges:[],columns:Array.from({length:w*h},()=>[]),c:new Uint8Array(w*h),y:new Float32Array(w*h),dist:null,groundDist:null,smoothVisibilityCache:new Map(),fieldDiagnostics:{started:0,completed:0,steps:0,lastPops:0,maxPops:0,lastTotalPops:0},pathDiagnostics:{calls:0,unboundedCalls:0,maxVisits:0,maxSmoothChecks:0,maxLandingChecks:0,maxCollisionChecks:0,lastVisits:0,lastSmoothChecks:0,lastLandingChecks:0,lastCollisionChecks:0,lastRawPoints:0,lastReached:0,lastBudgetExhausted:false,lastLimit:null,smoothCacheHits:0,smoothCacheMisses:0,smoothCacheEvictions:0,smoothCollisionSamples:0}};
     let candidates=null;
     if(m.optimized){
       candidates=Array.from({length:w*h},()=>[]);
@@ -44,10 +52,10 @@
       const i=Math.floor(x-x0),j=Math.floor(z-z0);
       return i>=0&&i<w&&j>=0&&j<h?candidates[j*w+i]:m.boxes;
     }
-    function blockedBuild(x,y,z){return blocked(localBoxes(x,z),x,y,z);}
+    function blockedBuild(x,y,z){return blocked(localBoxes(x,z),x,y,z,radius,m.rivers);}
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
       const x=x0+i+.5,z=z0+j+.5,k=j*w+i,ys=[0];
-      for(const b of localBoxes(x,z))if(x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&b[4]<=8&&!ys.some(y=>Math.abs(y-b[4])<.01))ys.push(b[4]);
+      for(const b of localBoxes(x,z))if(b[7]!==false&&x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&b[4]<=(m.maxWalkHeight??8)&&!ys.some(y=>Math.abs(y-b[4])<.01))ys.push(b[4]);
       ys.sort((a,b)=>a-b);
       for(const y of ys)if(!blockedBuild(x,y,z)) {const id=N.nodes.length;N.nodes.push({x,y,z,k});N.columns[k].push(id);N.edges.push([]);}
       N.c[k]=N.columns[k].length?0:1;N.y[k]=N.columns[k].length?N.nodes[N.columns[k][0]].y:0;
@@ -165,7 +173,7 @@
         if(landingChecks>=maxLandingChecks||timeBudgetReached()){budgetExhausted=true;break landingLoop;}
         landingChecks++;
         const t=k/Math.ceil(d/.2);
-        collisionChecks++;if(blocked(N.boxes,a[0]+(c[0]-a[0])*t,a[2],a[1]+(c[1]-a[1])*t))ok=false;
+        collisionChecks++;if(blocked(N.boxes,a[0]+(c[0]-a[0])*t,a[2],a[1]+(c[1]-a[1])*t,radius,N.rivers))ok=false;
       }
       if(ok){raw.splice(i,1);rawIds.splice(i,1);i--;}
     }
@@ -198,7 +206,7 @@
           const timeCap=timeBudgetReached();if(smoothChecks>=smoothLimit||timeCap){ok=false;complete=false;smoothCapped=true;budgetExhausted=true;break;}
           smoothChecks++;segmentSamples++;collisionChecks++;
           if(N.pathDiagnostics)N.pathDiagnostics.smoothCollisionSamples++;
-          if(blocked(N.boxes,A[0]+(B[0]-A[0])*k/steps,A[2],A[1]+(B[1]-A[1])*k/steps)){ok=false;break;}
+          if(blocked(N.boxes,A[0]+(B[0]-A[0])*k/steps,A[2],A[1]+(B[1]-A[1])*k/steps,radius,N.rivers)){ok=false;break;}
         }
         if(complete&&cache){
           if(cache.size>=16384){const oldest=cache.keys().next().value;cache.delete(oldest);if(N.pathDiagnostics)N.pathDiagnostics.smoothCacheEvictions++;}
@@ -282,7 +290,7 @@
         const q=N.nodes[c];if(q.y!==n.y||N.dist[c]>=N.dist[best]-.0001)continue;
         const d=Math.hypot(q.x-start.x,q.z-start.z),steps=Math.ceil(d/.2);
         let clear=true;
-        for(let k=1;k<=steps;k++)if(blocked(N.boxes,start.x+(q.x-start.x)*k/steps,start.y,start.z+(q.z-start.z)*k/steps)){clear=false;break;}
+        for(let k=1;k<=steps;k++)if(blocked(N.boxes,start.x+(q.x-start.x)*k/steps,start.y,start.z+(q.z-start.z)*k/steps,radius,N.rivers)){clear=false;break;}
         if(clear&&N.dist[c]<landingCost){landing=c;landingCost=N.dist[c];}
       }
       if(landing>=0){const q=N.nodes[landing];return[q.x,q.z,q.y];}
