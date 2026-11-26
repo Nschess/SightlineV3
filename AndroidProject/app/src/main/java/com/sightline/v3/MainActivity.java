@@ -52,7 +52,7 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final String ASSET_DOMAIN = "appassets.androidplatform.net";
     private static final String OFFLINE_URL = "https://" + ASSET_DOMAIN + "/assets/www/index.html";
-    private static final String HOST_BUNDLE_SHA256 = "c9c66c95ff02bba4b1f7f88688e6a2e57d28d4214be73dd92b6021f6bb58caa5";
+    private static final String HOST_BUNDLE_SHA256 = "55b2c89c99cc6636a77c26516be91a39e5ce6c9c33ff71dae44c51df2db28f49";
     private static final Set<String> FILES = new HashSet<>(Arrays.asList(
         "index.html", "three.min.js", "mp-transport-policy.js", "vr18-v31.js", "navigation.js", "adventure-world-dev16.js", "castle-soldier-state.js", "squad-tactics.js", "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "zombie-counterplay.js", "thirdperson-hands.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "combat-foundation.js",
         "threejs-license.txt", "sightline-theme.mp3",

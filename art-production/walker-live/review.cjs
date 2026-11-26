@@ -8,8 +8,14 @@ const {decodeAtlas,renderFrames}=require('../../tools/render-riptide-glb-review.
 const {createCanvas}=require('@napi-rs/canvas');
 const base='d2323323a3991b9530262975d435c3af585d968a';
 const rig={scale:[1,1,1],parts:{Body:[0,0,0],'Left leg':[-.14,.85,0],'Right leg':[.14,.85,0]}};
+const history=new Map();
+function historicalText(rev,name){
+  const key=rev+':AndroidProject/app/src/main/assets/www/'+name;
+  if(!history.has(key))history.set(key,execFileSync('git',['show',key],{maxBuffer:16e6,encoding:'utf8'}));
+  return history.get(key);
+}
 function actors(old,quality){
-  const readAsset=old?(name=>execFileSync('git',['show',base+':AndroidProject/app/src/main/assets/www/'+name],{maxBuffer:16e6,encoding:'utf8'})):undefined;
+  const readAsset=old?(name=>historicalText(typeof old==='string'?old:base,name)):undefined;
   const lab=armature('www',{readAsset,createCanvas:()=>createCanvas(1,1)});
   const ctx=lab.context;
   vm.runInContext(slice(lab.html,'var ZT = {','var hordeWarmAppearances'),ctx);
@@ -60,8 +66,10 @@ for(const q of [.85,.55,.35]){
     assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,128);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'walker-'+i+'.glb'),bytes);
-      const reference=importReview(exportAsset(ref),rig,'walker');
-      renderFrames(path.join(dest,'variant-'+i),[reference,asset].map((a,j)=>({name:j?'Candidate':'Live Walker',asset:a,texture:decodeAtlas(a.image)})),
+      const prior=actors('0925e6db44f7cf00cf71cfc08dcfab487ff69171',q).units[i];
+      const previous=importReview(exportAsset(prior),rig,'walker');
+      const rejected=importReview(execFileSync('git',['show','99813133ae5b54c297f24df2062e6c3fcf3bd7fe:art-production/walker/ebbmark.glb']),rig,'walker');
+      renderFrames(path.join(dest,'variant-'+i),[rejected,previous,asset].map((a,j)=>({name:['Rejected Ebbmark','Previous native Walker','Selective recovery'][j],asset:a,texture:decodeAtlas(a.image)})),
         [['front',0,.92,2.02],['profile',90,.92,2.02],['rear',180,.92,2.02],['three-quarter',30,.92,2.02],['face',8,1.58,.52],
          ...[10,20,30].map(d=>[d+'m',0,.92,0,d])],{selfShadow:true,method:'Native baked geometry and texture, opaque software review, identical cameras.'});
     }
