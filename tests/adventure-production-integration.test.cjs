@@ -189,3 +189,16 @@ for (const page of pages) {
     assert.deepEqual(selected('advSquad'),['64']);
   });
 }
+
+for(const page of pages){
+  test(page.name+' Adventure mission brief reports the scheduled territorial rate',()=>{
+    const R={mode:'outbreak',adv:1,advSquad:6}, groupSize=20;
+    const context=vm.createContext({R,DEV1752_GROUP_SIZE:groupSize,ruleModeKey:()=> 'adventure'});
+    vm.runInContext(functionSource(page.html,'lobbyRulePreview')+'\n'+functionSource(page.html,'dev1752BirthInterval'),context);
+    for(const setting of [0,100,200,300,400]){
+      R.advGrowth=setting;
+      const scheduled=setting===0?0:60*groupSize/context.dev1752BirthInterval();
+      assert.equal(context.lobbyRulePreview().value.split(' · ')[0],scheduled+' zombies / min max');
+    }
+  });
+}

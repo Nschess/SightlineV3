@@ -15442,7 +15442,7 @@ var RULE_SPEC = [
   { k: 'zinf', m: 'o', l: 'Outbreak length', opts: [[1, 'Infinity ∞'], [0, 'Timed']], h: 'Infinity has no clock: each wave is bigger and tougher, supply drops arrive between waves, and the run ends only when you fall.' },
   { k: 'zhorde', m: 'o', l: 'Horde size', opts: [[0.75, 'Light'], [1, 'Normal'], [1.5, 'Heavy'], [2, 'Swarm']], h: 'Scales how many Hollowed each wave brings, from the very first wave.' },
   { k: 'ztime', m: 'o', l: 'Timed length', ifx: 'timed', opts: [[120, '2:00'], [180, '3:00'], [240, '4:00'], [300, '5:00']] },
-  { k: 'advGrowth', m: 'adv', l: 'Persistent zombies / min', opts: [[0, 'Off'], [100, '100'], [200, '200'], [300, '300'], [400, '400']], h: 'New zombies arrive in staggered groups at fixed outbreak origins.' },
+  { k: 'advGrowth', m: 'adv', l: 'Persistent zombies / min', opts: [[0, 'Off'], [100, '100'], [200, '200'], [300, '300'], [400, '400']], h: 'Territorial groups arrive at up to 200 zombies per minute when an origin is clear.' },
   { k: 'advSquad', m: 'adv', l: 'Starting allied squad', opts: [[0, 'None'], [2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12'], [16, '16'], [32, '32'], [64, '64']], h: 'Your companions are independent of the permanent castle garrisons.' },
   { k: 'advInfection', m: 'adv', l: 'Infection pressure', opts: [[0.25, 'Low'], [0.5, 'Standard'], [0.75, 'High']], h: 'Controls infection pressure under the existing Adventure combat rules.' },
   { k: 'advGarrison', m: 'adv', l: 'Defenders per standard castle', fixed: '20 assigned soldiers', h: 'Permanent assignment; distant forces use lightweight simulation.' },
@@ -15609,7 +15609,7 @@ function adventureRulesPanelHtml(){
   var h='<button class="btn ghost sl-match-rules-back" type="button" data-act="rules-back" aria-label="Back to match setup">← Back</button><header class="pn-h"><span class="no">'+panelNo('rules')+'</span><h2>Adventure rules</h2><span class="sub">Applies to the next Offline Adventure</span></header><p>'+DIFF[R.diff].note+(lock?' These are locked during a match.':'')+'</p>';
   h+=row('Game mode','Outbreak is wave survival; Adventure is a separate persistent campaign.','mode',modes);
   h+=row('Bot skill','Applied to the starting survivor squad.','diff',Object.keys(DIFF).map(function(k){return[k,DIFF[k].name];}));
-  h+=row('Persistent zombies / min','Staggered arrivals at fixed outbreak origins.','advGrowth',[[0,'Off'],[100,'100'],[200,'200'],[300,'300'],[400,'400']]);
+  h+=row('Persistent zombies / min','Territorial groups arrive at up to 200 zombies per minute when an origin is clear.','advGrowth',[[0,'Off'],[100,'100'],[200,'200'],[300,'300'],[400,'400']]);
   h+=row('Starting allied squad','Independent of permanent castle garrisons.','advSquad',[[0,'None'],[2,'2'],[4,'4'],[6,'6'],[8,'8'],[12,'12'],[16,'16'],[32,'32'],[64,'64']]);
   h+=row('Infection pressure','Uses the production infection rules.','advInfection',[[0.25,'Low'],[0.5,'Standard'],[0.75,'High']]);
   h+='<div class="srow"><span class="lb">Defenders per standard castle<small>Fixed permanent garrison assignment.</small></span><span class="small" role="note">20 soldiers</span></div><div class="srow"><span class="lb">Royal Castle elite guards<small>Fixed elite garrison, separate from player allies.</small></span><span class="small" role="note">40 Royal Guards</span></div>';
@@ -15650,7 +15650,7 @@ outbreak:'<path d="m5 3 6 8-3 4 8 13M14 2l5 10-3 4 7 12M26 3l-3 9 3 5-2 11"/>',
 infection:'<path d="M16 14c-2.7-1.7-6.3-3.3-6.3-6.3 0-3.2 2.6-5.4 6.3-5.4s6.3 2.2 6.3 5.4c0 3-3.6 4.6-6.3 6.3Z"/><path d="M16 14c-2.7-1.7-6.3-3.3-6.3-6.3 0-3.2 2.6-5.4 6.3-5.4s6.3 2.2 6.3 5.4c0 3-3.6 4.6-6.3 6.3Z" transform="rotate(120 16 16)"/><path d="M16 14c-2.7-1.7-6.3-3.3-6.3-6.3 0-3.2 2.6-5.4 6.3-5.4s6.3 2.2 6.3 5.4c0 3-3.6 4.6-6.3 6.3Z" transform="rotate(240 16 16)"/><circle cx="16" cy="16" r="2.8"/>'
 };return '<svg class="mode-glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(art[id]||art.tactical)+'</svg>';}
 function lobbyRulePreview(){
-  if(ruleModeKey(R)==='adventure')return {label:'ADVENTURE RULES',value:(R.advGrowth||0)+' zombies / min · '+(R.advSquad||0)+' allies',detail:'20 standard defenders per castle · 40 Royal Guards · persistent world'};
+  if(ruleModeKey(R)==='adventure')return {label:'ADVENTURE RULES',value:Math.min(200,R.advGrowth||0)+' zombies / min max · '+(R.advSquad||0)+' allies',detail:'20 standard defenders per castle · 40 Royal Guards · persistent world'};
   if(R.mode==='outbreak'){
     var requested=R.mates<0?0:(R.mates||6),allies=outbreakSelectedAllies(),horde=Math.min(Math.max(0,Number(R.zcap)||24),64-allies);
     return {label:'OUTBREAK RULES',value:requested+' requested → '+allies+' survivor bots',detail:'Squad '+(allies+1)+' incl. you · up to '+horde+' Hollowed · 64 AI slots shared'};
