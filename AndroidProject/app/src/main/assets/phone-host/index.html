@@ -9714,12 +9714,25 @@ function buildZRig(op) {
   return { g: g, torso: null, head: head, legs: legs, legR: legR, arms: [], flash: flash, mats: [] };
 }
 var OB = { on: false, inf: false, phase: 'prep', rest: 0, quota: 0, spawned: 0, waveT: 0, tail: 0, t: 0, wave: 0, spawnCd: 0, kills: {}, total: 0, infected: 0, groanT: 2, nearD: 99 }, infecting = [], targetsDirty = false, compactT = 4, ffT = 0;
-var FF = { d: null };
-function ffUpdate() {
+var FF = { d: null, pending: false, refreshAfterPending: false, nav: null };
+function ffUpdate(incremental) {
   var targets = [];
   if (P.alive) targets.push({ x: P.x, y: P.y, z: P.z });
   for (var i = 0; i < mates.length; i++) if (mates[i].alive) targets.push({ x: mates[i].x, y: mates[i].y || 0, z: mates[i].z });
+  if(incremental&&state==='live'&&!MP.on&&R.adv&&R.mode==='outbreak'&&NAV.nodes.length>12000){
+    if(FF.pending){FF.refreshAfterPending=true;return;}
+    FF.nav=NAV;FF.pending=true;FF.refreshAfterPending=false;SightlineNav.fieldStart(NAV,targets);return;
+  }
   FF.d = SightlineNav.field(NAV, targets);
+  FF.pending=false;FF.nav=null;FF.refreshAfterPending=false;
+}
+function ffAdvance(){
+  if(!FF.pending)return false;
+  if(FF.nav!==NAV){FF.pending=false;FF.nav=null;FF.d=null;FF.refreshAfterPending=false;ffUpdate(true);return false;}
+  if(!SightlineNav.fieldStep(NAV,1200))return false;
+  FF.d=NAV.dist;FF.pending=false;FF.nav=null;
+  if(FF.refreshAfterPending){FF.refreshAfterPending=false;ffUpdate(true);}
+  return true;
 }
 function ffNext(u) {
   // During a jump, route from the floor under the feet, not the adjacent
@@ -13682,6 +13695,14 @@ function refClear() {
 }
 function refPosts(ref) {
   if(ref._posts&&ref._posts.length>=ref.garrison)return ref._posts.slice(0,ref.garrison);
+  // initCastlePostJobs has already checked these authored posts against the
+  // current collision fingerprint. Reuse that validated assignment rather
+  // than scanning the entire streamed navigation window during deployment.
+  var records=ref._soldierRecords,status=ref._logicalPostStatus,recordPosts=[];
+  if(records&&records.length>=ref.garrison&&status&&status.validated===ref.garrison){
+    for(var ri=0;ri<ref.garrison;ri++){var saved=records[ri]&&records[ri].post;if(!saved||!Number.isFinite(saved.x)||!Number.isFinite(saved.y)||!Number.isFinite(saved.z)){recordPosts.length=0;break;}recordPosts.push({x:saved.x,y:saved.y,z:saved.z,role:records[ri].role||'reserve'});}
+    if(recordPosts.length===ref.garrison){ref._posts=recordPosts;return ref._posts.slice();}
+  }
   var N=NAV.nodes,b=ref.box,candidates=[],chosen=[],entryId=SightlineNav.nearest(NAV,ref.gate.x,0,ref.gate.z),entry=entryId>=0?N[entryId]:null;
   function navContains(p){var a=NAV&&NAV._dev17Area;return !a||p&&p.x>=a.x0&&p.x<=a.x1&&p.z>=a.z0&&p.z<=a.z1;}
   // Garrison posts belong to the castle's walkable component, not whichever
@@ -14077,8 +14098,11 @@ function adventureGarrisonDirector(dt){
   refSupportTick(dt);
   var list=kingdomGarrisonRefs();if(!list.length)return;var now=OB.t,spawnBudget=4,spawnWork={remaining:3},first=(adventureGarrisonDirector._spawnCursor||0)%list.length;
   adventureGarrisonDirector._spawnCursor=(first+1)%list.length;
-  list.forEach(function(unused,offset){var ref=list[(first+offset)%list.length];
-    if(!ref._armyUnits)ref._armyUnits=[];if(ref._simAt===undefined)ref._simAt=now;
+  list.forEach(function(unused,offset){var refSlot=(first+offset)%list.length,ref=list[refSlot];
+    if(!ref._armyUnits)ref._armyUnits=[];
+    // Give each castle a stable first-tick phase so the 0.42 s director work
+    // is spread across frames instead of all garrisons updating together.
+    if(!Number.isFinite(ref._simAt)||ref._simAt<=0)ref._simAt=now+(refSlot/list.length)*0.42;
     var elapsed=Math.min(4,Math.max(0,now-ref._simAt));if(elapsed<0.42)return;ref._simAt=now;
     var dp=Math.hypot(P.x-ref.x,P.z-ref.z),zombies=advTacticalNearby(ref.x,ref.z,ref.r+55,ref._directorThreatScratch||(ref._directorThreatScratch=[])),close=0,nearThreat=0,mid=zombies,logicalMid=0,logicalClose=0;
     for(var i=0;i<zombies.length;i++){var d=Math.hypot(zombies[i].x-ref.x,zombies[i].z-ref.z);if(d<38)nearThreat++;if(d<38)close++;}
@@ -14235,7 +14259,8 @@ function advHorn() {
   showMsg('THE GATE HORN SOUNDS', 'The dead are rising. The beacon is lit: run for the castle!', 3600);
 }
 function adventureTick(dt) {
-  OB.t += dt; adventureSoundTick(dt); adventureInvasionTick(dt); if (R.royale) royaleTick(dt); ffT -= dt; if (ffT <= 0) { ffT = NAV.nodes.length > 15000 ? 1.4 : 0.5; ffUpdate(); }
+  if(FF.pending)ffAdvance();
+  OB.t += dt; adventureSoundTick(dt); adventureInvasionTick(dt); if (R.royale) royaleTick(dt); ffT -= dt; if (ffT <= 0) { ffT = NAV.nodes.length > 12000 ? 1.4 : 0.5; ffUpdate(true); }
   OB.phase = 'fight'; OB.wave = 1; OB.groanT -= dt;
   var nd = 99, asleep = 0, i;
   for (i = 0; i < bots.length; i++) { var b = bots[i]; if (!b.alive || !b.zombie) continue; if (b.dormant) asleep++; else if (b.dP < nd) nd = b.dP; }
@@ -14518,12 +14543,17 @@ function nextRound() {
   el.hud.hidden = true; $('#touch').hidden = true; el.scope.hidden = true;
   showBuy();
 }
-var prewarmQ = [];
+var prewarmQ = [], adventureStartPending = false;
 function prewarmBakes() {
-  prewarmQ = ((R.mode === 'outbreak' || R.mode === 'infection') ? allZOps() : ROSTER[ENEMY]).concat(ROSTER[ME.team]).filter(function (o) { return !BAKED[o.id]; });
-  (function step() { if (!prewarmQ.length) return; var t0=performance.now();
+  var adventureGarrisons=!MP.on&&R.adv&&R.mode==='outbreak'&&!R.royale;
+  var ops=((R.mode === 'outbreak' || R.mode === 'infection') ? allZOps() : ROSTER[ENEMY]).concat(ROSTER[ME.team]);
+  if(adventureGarrisons)ops=ops.concat(ROSTER.red,ROSTER.blue);
+  var queued=Object.create(null);
+  prewarmQ=ops.filter(function(o){if(!o||BAKED[o.id]||queued[o.id])return false;queued[o.id]=true;return true;});
+  (function step() { if (!prewarmQ.length) {if(adventureStartPending){adventureStartPending=false;if(state==='buy'&&!MP.on&&R.adv&&R.mode==='outbreak')beginRound();}return;} var t0=performance.now();
   while(prewarmQ.length&&performance.now()-t0<6){var op=prewarmQ.shift();try{bakeOp(op);}catch(e){visualModelFault('prewarm character',op.id,e);}}
   if(prewarmQ.length)setTimeout(step,30);
+  else if(adventureStartPending){adventureStartPending=false;if(state==='buy'&&!MP.on&&R.adv&&R.mode==='outbreak')beginRound();}
 })();
 }
 function showBuy() {
@@ -14697,6 +14727,8 @@ function initializeAdventureFirstPerson() {
 function beginRound() {
   if (audio()) {}
   var adventureMode=!MP.on&&R.adv&&R.mode==='outbreak';
+  if(adventureMode&&prewarmQ.length){adventureStartPending=true;showMsg('PREPARING ADVENTURE','Character models are warming up. Deployment will begin automatically.',2600);return;}
+  adventureStartPending=false;
   var ob = R.mode === 'outbreak' || R.mode === 'infection', infectedMode=R.mode==='infection', n = R.bots || Math.min(2 + M.round, 7), nm = R.mates < 0 ? 0 : (R.mates || (ob ? 6 : Math.max(0, n - 1)));
   if (R.mode === 'outbreak') nm = adventureMode ? Math.max(0,Math.min(64,Number(R.advSquad)||0)) : outbreakSelectedAllies();
   // Infection uses the bot-count control for its complete companion roster;

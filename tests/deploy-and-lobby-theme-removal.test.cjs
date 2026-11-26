@@ -69,7 +69,7 @@ function createDeployHarness() {
     M: {}, owned: { pistol: true }, cur: 'pistol', curBuys: [], lastBuys: [],
     mel: { t: 0 }, decals: [], scene: { remove() {} },
     el: { hud: { hidden: false }, scope: { hidden: false } },
-    state: 'menu', touchMode: false, guns: { pistol: { visible: true } }, T: 0,
+    state: 'menu', touchMode: false, guns: { pistol: { visible: true } }, T: 0, prewarmQ: [], adventureStartPending: false,
     events,
     performance: { now: () => 1000 }, setTimeout() { return 0; }, clearTimeout() {},
     applySelectedFirstPersonAppearance() { events.push(['appearance']); },
@@ -227,7 +227,7 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       for (const key of ['rel','relf','scope','ret','xh','stance']) c.el[key] = hudElement();
       scene.fog = new THREE.Fog(0, 1, 100);
       Object.assign(c, {
-        S: {}, stick: {x:0,y:0}, slideCd:0, spaceActive:false, jumpQ:false,
+        S: {}, prewarmQ: [], adventureStartPending: false, stick: {x:0,y:0}, slideCd:0, spaceActive:false, jumpQ:false,
         held: key => key === 'right' || (key === 'crouch' && c.crouchHeld),
         WEAPONS:{pistol:{speed:1,moveSpread:0,reload:1}}, soloInfectionPlayer:()=>false,
         CURMAP:{id:mode === 'tactical' ? 'courtyard' : 'ashen_kingdom',fogN:10,fogF:100}, stepT:1,

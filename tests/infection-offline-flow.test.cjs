@@ -40,7 +40,7 @@ for (const client of ['www', 'phone-host']) {
       const ctx = vm.createContext({
         R: { mode:'infection', bots:requested, mates:6, ztime:180, zinf:1, zhorde:1 }, SightlineModeRules:Rules,
         M: { round:1 }, CFG: { roundTime:120 }, SOLO_INF: {}, OB: {},
-        state:'buy', T:0, touchMode:false, cur:'pistol', P:{ alive:true },
+        state:'buy', T:0, touchMode:false, cur:'pistol', prewarmQ:[], adventureStartPending:false, P:{ alive:true },
         guns:{ pistol:{visible:true}, knife:{visible:false} },
         el:{ hud:{hidden:true} }, audio(){},
         spawnBots(enemies, allies){ lastSpawn=[enemies,allies]; },
