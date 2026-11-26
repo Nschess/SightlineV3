@@ -14,7 +14,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const manifest=readFileSync(join(host,'SHA256SUMS'),'utf8').trim().split(/\r?\n/).map(line=>{
   const m=line.match(/^([a-f0-9]{64})  (.+)$/);assert.ok(m,`bad manifest entry: ${line}`);return [m[2],m[1]];
 });
-assert.equal(manifest.length,51,'host staging count must match native host service');
+assert.equal(manifest.length,54,'host staging count must match native host service');
 for(const [name,expected] of manifest){
   assert.ok(!name.startsWith('/')&&!name.includes('\\')&&!name.split('/').some(p=>!p||p==='.'||p==='..'),`unsafe path: ${name}`);
   const data=readFileSync(join(host,name));assert.equal(hash(data),expected,`host hash mismatch: ${name}`);
@@ -27,7 +27,7 @@ const sourceRows=readFileSync(join(androidRoot,'CURRENT-SOURCE-SHA256.txt'),'utf
 for(const [name,expected] of sourceRows)assert.equal(hash(readFileSync(join(androidRoot,name))),expected,`Android source hash mismatch: ${name}`);
 console.log(`PASS ${sourceRows.length}/${sourceRows.length} Android source files match CURRENT-SOURCE-SHA256.txt`);
 
-const shared=['weapon-skins.js','character-skins.js','deathmatch-rules.js','gameplay-mode-rules.js','optics-v1.js','weapon-realism.js','infection-evasion.js','zombie-hunt.js','bot-tactics.js','character-poses.js','character-prototypes.js','character-realism.js','zombie-counterplay.js','navigation.js','mp-transport-policy.js','adventure-world-dev16.js','castle-soldier-state.js'];
+const shared=['weapon-skins.js','character-skins.js','deathmatch-rules.js','gameplay-mode-rules.js','optics-v1.js','weapon-realism.js','infection-evasion.js','zombie-hunt.js','bot-tactics.js','character-animation-foundation.js','character-poses.js','character-prototypes.js','character-realism.js','character-realism-v12.js','riptide-stylized-runtime.js','zombie-counterplay.js','navigation.js','mp-transport-policy.js','adventure-world-dev16.js','castle-soldier-state.js'];
 for(const name of [...shared,'legendary-packs.js'])assert.deepEqual(readFileSync(join(host,name)),readFileSync(join(offline,name)),`offline copy differs: ${name}`);
 console.log(`PASS ${shared.length}/${shared.length} shared libraries match offline assets`);
 
@@ -64,7 +64,7 @@ for(const [label,html] of [['offline',offlinePage],['phone-host',page]]){
 }
 const offlineAllowlist=main.match(/private static final Set<String> FILES = new HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\);/);
 assert.ok(offlineAllowlist&&offlineAllowlist[1].includes('"sightline-theme.mp3"'),'Android WebView offline allowlist blocks the theme asset');
-assert.ok(service.includes('hashes.size()!=51'),'Android host service count differs');
+assert.ok(service.includes('hashes.size()!=54'),'Android host service count differs');
 assert.ok(service.includes('hashes.containsKey("sightline-theme.mp3")'),'Android host staging does not require the active theme');
 assert.ok(service.includes('b.size()>16_000_000'),'Android host staging file-size guard is missing');
 assert.ok(service.includes('hashes.containsKey("legendary-packs.js")'),'Android host staging does not require Legendary module');
@@ -85,8 +85,17 @@ for(const [label,html] of [['host',page],['offline',readFileSync(join(offline,'i
     new Script(match[2],{filename:`${label}-inline-${++inlineCount}.js`});
   }
   assert.ok(inlineCount>0,`${label} page has no inline game scripts`);
+  assert.ok(html.includes('riptideReview=1'),`${label} page does not explicitly gate the approved Riptide review candidate`);
+  assert.ok(html.includes('SightlineRiptideVisual.load(THREE)'),`${label} page does not load the Riptide candidate through its runtime adapter`);
   console.log(`PASS ${label} page Infection hooks and ${inlineCount} inline script syntax blocks`);
 }
+const approvedRiptide='riptide-stylized.glb';
+assert.ok(main.includes('"'+approvedRiptide+'"'),'Android WebView allowlist omits the approved Riptide GLB');
+assert.ok(manifest.some(([name])=>name===approvedRiptide),'host manifest omits the approved Riptide GLB');
+assert.deepEqual(readFileSync(join(host,approvedRiptide)),readFileSync(join(offline,approvedRiptide)),'approved Riptide GLB differs across Android trees');
+assert.ok(server.includes("'/riptide-stylized.glb':['riptide-stylized.glb','model/gltf-binary']"),'phone-host server omits the binary GLB route');
+assert.ok(server.includes("if(RELEASE_TLS&&u==='/riptide-stylized.glb')"),'release TLS host exposes the private Riptide review GLB');
+console.log('PASS approved Riptide GLB Offline/phone-host parity, native allowlist, route MIME and release-host exclusion');
 const modelPaths=['rook117/rook117-model.js',...['coated_gunmetal','parkerized_steel','graphite_polymer','recoil_rubber','sight_steel','recess'].flatMap(f=>['albedo','normal','roughness'].map(c=>`rook117/rook117_${f}_${c}.png`))];
 for(const name of modelPaths){
   assert.ok(main.includes(name),`native allowlist missing ${name}`);

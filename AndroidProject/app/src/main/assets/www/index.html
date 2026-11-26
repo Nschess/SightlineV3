@@ -2352,6 +2352,7 @@ body.sl-lobby-screen[data-sl-route=play] #ov-start .mn-subtab:hover,body.sl-lobb
 <script src="zombie-hunt.js"></script>
 <script src="squad-tactics.js"></script>
 <script src="bot-tactics.js"></script>
+<script src="character-animation-foundation.js"></script>
 <script src="character-poses.js"></script>
 <script src="zombie-counterplay.js"></script>
 <script src="infection-evasion.js"></script>
@@ -2367,6 +2368,7 @@ body.sl-lobby-screen[data-sl-route=play] #ov-start .mn-subtab:hover,body.sl-lobb
 <script src="character-prototypes.js"></script>
 <script src="character-realism.js"></script>
 <script src="character-realism-v12.js"></script>
+<script src="riptide-stylized-runtime.js"></script>
 <script src="thirdperson-hands.js"></script>
 <script src="rook117/rook117-model.js"></script>
 
@@ -7713,8 +7715,11 @@ function p11PhoneCharacterPreview(op,skin,canvas){
   }
   if(p11CpGroup)p11CpScene.remove(p11CpGroup);
   var look=SightlineCharacterSkins.look(op,skin),tpl=bakeOp(look);
-  p11CpGroup=new THREE.Group();var body=new THREE.Mesh(tpl.body,tpl.mat),left=new THREE.Mesh(tpl.legL,tpl.mat),right=new THREE.Mesh(tpl.legR,tpl.mat);
-  left.position.set(-.14,.85,0);right.position.set(.14,.85,0);p11CpGroup.add(body,left,right);p11CpGroup.scale.set(op.w,op.h,op.w);p11CpGroup.rotation.y=p11CpYaw;p11CpScene.add(p11CpGroup);
+  var approvedRiptide=RIPTIDE_REVIEW_ENABLED&&riptideAsset&&SightlineRiptideVisual.eligible(look);
+  if(approvedRiptide)p11CpGroup=SightlineRiptideVisual.preview(THREE,riptideAsset);
+  else{p11CpGroup=new THREE.Group();var body=new THREE.Mesh(tpl.body,tpl.mat),left=new THREE.Mesh(tpl.legL,tpl.mat),right=new THREE.Mesh(tpl.legR,tpl.mat);
+   left.position.set(-.14,.85,0);right.position.set(.14,.85,0);p11CpGroup.add(body,left,right);}
+  p11CpGroup.scale.set(op.w,op.h,op.w);p11CpGroup.rotation.y=p11CpYaw+(approvedRiptide?Math.PI:0);p11CpScene.add(p11CpGroup);
   prev=renderer.getRenderTarget();renderer.setRenderTarget(p11CpTarget);renderer.render(p11CpScene,p11CpCamera);renderer.readRenderTargetPixels(p11CpTarget,0,0,300,320,p11CpPixels);
   var ctx=canvas.getContext('2d'),frame=ctx.createImageData(300,320);
   for(var y=0;y<320;y++)frame.data.set(p11CpPixels.subarray((319-y)*1200,(320-y)*1200),y*1200);
@@ -8703,8 +8708,17 @@ function worldViewmodelGeometry(key){
   bounds:[worldSize.x,worldSize.y,worldSize.z],muzzle:muzzle?[(muzzle.x-anchor.x)*scale,(muzzle.y-anchor.y)*scale,(muzzle.z-anchor.z)*scale]:null};
  return WORLD_GEO[key]=geometry;
 }
-function poseWorldArms(u){
+var riptideAsset=null,RIPTIDE_REVIEW_ENABLED=typeof location!=='undefined'&&/(?:^|[?&])riptideReview=1(?:&|$)/.test(location.search||'');
+function syncRiptideVisual(u){
+ if(!u||!window.SightlineRiptideVisual)return;
+ if(!riptideAsset&&!u.riptideVisual)return;
+ var visual=window.SightlineRiptideVisual,asset=RIPTIDE_REVIEW_ENABLED&&visual.eligible(u.op)?riptideAsset:null;
+ visual.apply(u,asset,THREE);
+}
+function releaseRiptideVisual(u){if(u&&u.riptideVisual&&window.SightlineRiptideVisual)window.SightlineRiptideVisual.apply(u,null,THREE);}
+function poseWorldArms(u,gunPose){
  if(!u||!u.worldGun||(!u.armR&&!u.armL))return;
+ if(u.riptideVisual)SightlineRiptideVisual.preparePose(u);
  var meta=worldWeaponUsesModelGrip(u.worldKey)?WORLD_WEAPON_META[u.worldKey]:null,profile=WORLD_WEAPON_PRESENTATION[u.worldKey]||null;
  function target(dst,offset){
   if(Array.isArray(offset))WORLD_ARM_OFFSET.set(offset[0]||0,offset[1]||0,offset[2]||0);else WORLD_ARM_OFFSET.set(0,0,0);
@@ -8720,6 +8734,18 @@ function poseWorldArms(u){
  target(WORLD_ARM_LEFT_TARGET,meta&&meta.leftGrip||profile&&profile.leftGrip||WORLD_DEFAULT_LEFT_GRIP);
  pose(u.armR,u.armRShoulder||WORLD_RIGHT_SHOULDER,u.armRDefaultDir||WORLD_RIGHT_DEFAULT_DIR,WORLD_ARM_RIGHT_TARGET);
  pose(u.armL,u.armLShoulder||WORLD_LEFT_SHOULDER,u.armLDefaultDir||WORLD_LEFT_DEFAULT_DIR,WORLD_ARM_LEFT_TARGET);
+ if(u.riptideVisual){
+  // Preserve the legacy proxy pose already computed from raw stance. Fade the
+  // duplicate crouch drop only for this approved model's visible weapon/arms.
+  if(gunPose&&gunPose.crouch>0&&gunPose.prone>0){
+   gunPose.crouch*=1-gunPose.prone;
+   SightlinePoses.weapon(u,gunPose);
+   target(WORLD_ARM_RIGHT_TARGET,meta&&meta.rightGrip||profile&&profile.rightGrip||null);
+   target(WORLD_ARM_LEFT_TARGET,meta&&meta.leftGrip||profile&&profile.leftGrip||WORLD_DEFAULT_LEFT_GRIP);
+  }
+  SightlineRiptideVisual.pose(u,WORLD_ARM_RIGHT_TARGET,WORLD_ARM_LEFT_TARGET);
+  if(u.flash&&u.flash.visible&&meta&&meta.muzzle)target(u.flash.position,meta.muzzle);
+ }
  // The wrist must reach the weapon socket, while the palm/fingers must follow
  // the actual weapon frame. Inheriting only the arm's shortest-arc rotation
  // leaves the fingers rolled away from the trigger/handguard on many guns.
@@ -8796,16 +8822,19 @@ function makeUnit(x, z, op) {
   b.flash = flash; b.meshes = [body, lL, lR];if(armR)b.meshes.push(armR);if(armL)b.meshes.push(armL);
   body.userData={bot:b,body:true};lL.userData={bot:b,leg:true};lR.userData={bot:b,leg:true};
   if(armR)armR.userData={bot:b,body:true};if(armL)armL.userData={bot:b,body:true};
+  syncRiptideVisual(b);
   ensureWorldWeapon(b,'carbine');
   return b;
 }
 function hurtGlow(b, on) {
   if (b.tpl) { var m = on ? b.tpl.hurt : b.tpl.mat; for(var mi=0;mi<b.meshes.length;mi++)b.meshes[mi].material=m; }
   else for (var i = 0; i < b.mats.length; i++) b.mats[i].emissive.setHex(on ? 0x992211 : 0x000000);
+  if(b.riptideVisual)SightlineRiptideVisual.hitEffect(b,on);
 }
 function setShadow(b, on) {
   if (b.shadowOn === on) return; b.shadowOn = on;
   if (b.tpl) { for(var mi=0;mi<b.meshes.length;mi++)b.meshes[mi].castShadow=on; } else b.g.traverse(function (o) { if (o.isMesh) o.castShadow = on; });
+  if(b.riptideVisual)b.riptideVisual.meshes.forEach(function(mesh){mesh.castShadow=on;});
 }
 function isHeadHit(ud, h) { return !!ud.head || (!!ud.body && h.point.y - ud.bot.g.position.y > (ud.bot.op.headY || 1.56) * ud.bot.op.h); }
 
@@ -8926,7 +8955,7 @@ function findSpot(x0, z0, x1, z1, list, sep, avoid) {
   }
 }
 function clearUnits() {
-  for (var i = 0; i < units.length; i++) { if (units[i].g.parent) scene.remove(units[i].g); }
+  for (var i = 0; i < units.length; i++) { releaseRiptideVisual(units[i]); if (units[i].g.parent) scene.remove(units[i].g); }
   bots = []; mates = []; units = []; specCur = null; infecting = []; OB.on = false;
 }
 function outbreakAllyLimit() { return 56; /* Reserve at least eight of the shared 64 AI slots for the Hollowed. */ }
@@ -9731,6 +9760,7 @@ function stepUnit(u, dt) {
   }
   if(u.aiAmmo && u.aiAmmo.reload > 0)SightlinePoses.apply(u,{reload:Math.max(0,Math.min(1,u.aiAmmo.reload/((WEAPONS[u.weapon]||{}).reload||2))),move:spd},dt);
   else if(u.body)SightlinePoses.apply(u,{reload:0,move:spd,gaitL:u.legs.rotation.x*.8,gaitR:u.legR.rotation.x*.8},dt);
+    if(u.riptideVisual)SightlineRiptideVisual.setLegPose(u,spd>0&&u.dP<75&&Number.isFinite(swing)?swing:0,0,0,Math.max(-1,Math.min(1,(u.vy||0)*.18)),dt);
   poseWorldArms(u);
 }
 function updateBots(dt) {
@@ -16662,6 +16692,7 @@ function mpDressPuppet(u,skin){
   u.tpl=tpl;u.op=look;u.g.scale.set(look.w,look.h,look.w);
   u.body.geometry=tpl.body;u.legs.geometry=tpl.legL;u.legR.geometry=tpl.legR;if(u.armR&&tpl.armR)u.armR.geometry=tpl.armR;if(u.armL&&tpl.armL)u.armL.geometry=tpl.armL;
   u.meshes.forEach(function(mesh){mesh.material=tpl.mat;});u.skin=skin;
+  syncRiptideVisual(u);if(u.riptideVisual)poseWorldArms(u);
  }catch(e){visualModelFault('LAN wardrobe',look.id,e);}
 }
 var WORLD_FINISH_MATS={},WORLD_LEGEND_OVERLAY_GEO={},WORLD_LEGEND_FLASH_MATS={},WORLD_LEGEND_OVERLAY_MAT=new THREE.MeshPhongMaterial({vertexColors:true,shininess:72,specular:0x90979a}),WORLD_LEGEND_BASE_HIDDEN_MAT=new THREE.MeshPhongMaterial({visible:false});
@@ -16951,6 +16982,7 @@ function mpPuppetStep(u, dt, rt) {
   if(u.poseRecoveryPending&&al&&u.wasAlive){var rx=(Number.isFinite(u.x)?u.x:x)-x,rz=(Number.isFinite(u.z)?u.z:z)-z,ryaw=(Number.isFinite(u.yaw)?u.yaw:yaw)-yaw;while(ryaw>Math.PI)ryaw-=6.2832;while(ryaw< -Math.PI)ryaw+=6.2832;if(Math.hypot(rx,rz)>.01||Math.abs(ryaw)>.01){u.poseRecovery={x:rx,z:rz,yaw:ryaw};if(typeof LAN_DIAG!=='undefined'&&LAN_DIAG)LAN_DIAG.correction(Math.hypot(rx,rz),ryaw,u.zombie?'zombie-pose-recovery':'player-pose-recovery');}u.poseRecoveryPending=false;}
   if(u.poseRecovery){var recoverDt=Math.max(0,Math.min(.05,dt||0)),recoverFade=Math.exp(-recoverDt/.18),recoverYawFade=Math.exp(-recoverDt/.25);x+=u.poseRecovery.x;z+=u.poseRecovery.z;yaw+=u.poseRecovery.yaw||0;u.poseRecovery.x*=recoverFade;u.poseRecovery.z*=recoverFade;u.poseRecovery.yaw=(u.poseRecovery.yaw||0)*recoverYawFade;if(Math.hypot(u.poseRecovery.x,u.poseRecovery.z)<.01&&Math.abs(u.poseRecovery.yaw)<.01)u.poseRecovery=null;}
   var spd = dt > 0 ? Math.hypot(x - u.x, z - u.z) / dt : 0; if (spd > 14) spd = 0;
+  var firstAlivePose=al&&!u.wasAlive;
   if (al !== u.wasAlive) {
     u.wasAlive = al; u.alive = al; MP.dirty = true;
     if (al) { u.fall = 0; u.gone = 0; u.g.rotation.x = 0; u.g.visible = true; if (!u.g.parent) scene.add(u.g); hurtGlow(u, false); x = a.x; z = a.z; y = a.y; spd = 0; }
@@ -16965,7 +16997,9 @@ function mpPuppetStep(u, dt, rt) {
     u.phase += spd * dt * 1.9;
     var sw = spd > 0.4 ? Math.sin(u.phase) * 0.55 : u.legs.rotation.x * 0.8;
     var rl=(a.rl||0)+((c.rl||0)-(a.rl||0))*k;
-    SightlinePoses.apply(u,{crouch:cr,prone:pr,air:Math.abs(c.y-a.y)>.12?Math.max(-1,Math.min(1,(c.y-a.y)*2)):0,reload:rl,move:spd,gaitL:sw,gaitR:-sw},dt);
+    var air=Math.abs(c.y-a.y)>.12?Math.max(-1,Math.min(1,(c.y-a.y)*2)):0;
+    SightlinePoses.apply(u,{crouch:cr,prone:pr,air:air,reload:rl,move:spd,gaitL:sw,gaitR:-sw},dt);
+    if(u.riptideVisual)SightlineRiptideVisual.setLegPose(u,spd>.4?sw:0,cr,pr,air,firstAlivePose?1/15:dt);
   } else if (dt > 0) {
     if (u.fall < 1) { u.fall = Math.min(1, u.fall + dt * 3); u.g.rotation.x = -u.fall * Math.PI / 2; }
     u.gone += dt; if (u.gone > 5) u.g.visible = false;
@@ -16978,8 +17012,9 @@ function mpPuppetStep(u, dt, rt) {
     var sharedPose=worldWeaponUsesModelGrip(u.worldKey),worldProfile=WORLD_WEAPON_PRESENTATION[u.worldKey],meleePose=!!(WEAPONS[u.worldKey]&&WEAPONS[u.worldKey].melee);
     u.worldGun.position.z=(sharedPose?WORLD_RIGHT_GRIP.z:(meleePose?-.36:-.44))+pulse*.045;
     u.worldGun.visible=al;
-    if(al)SightlinePoses.weapon(u,{baseGunY:sharedPose?WORLD_RIGHT_GRIP.y:worldProfile&&worldProfile.root?worldProfile.root[1]:meleePose?1.20:1.31,baseGunPitch:u.worldGun.rotation.x,crouch:cr,prone:pr,air:Math.abs(c.y-a.y)>.12?Math.max(-1,Math.min(1,(c.y-a.y)*2)):0,reload:(a.rl||0)+((c.rl||0)-(a.rl||0))*k});
-    poseWorldArms(u);
+    var gunPose=al?{baseGunY:sharedPose?WORLD_RIGHT_GRIP.y:worldProfile&&worldProfile.root?worldProfile.root[1]:meleePose?1.20:1.31,baseGunPitch:u.worldGun.rotation.x,crouch:cr,prone:pr,air:Math.abs(c.y-a.y)>.12?Math.max(-1,Math.min(1,(c.y-a.y)*2)):0,reload:(a.rl||0)+((c.rl||0)-(a.rl||0))*k}:null;
+    if(gunPose)SightlinePoses.weapon(u,gunPose);
+    poseWorldArms(u,gunPose);
   }
   if (u.flashT > 0) { u.flashT -= dt; if (u.flashT <= 0) u.flash.visible = false; }
   if (u.hurtT > 0) { u.hurtT -= dt; if (u.hurtT <= 0) hurtGlow(u, false); }
@@ -17288,6 +17323,14 @@ if (/[?&]debug\b/.test(location.search)) window.__sl = { MP: MP, P: P, camera: c
 if(window.__sl){window.__sl.rules=R;window.__sl.soloBombState=function(){var s=SOLO_BOMB.state;return s?{phase:s.phase,attackTeam:s.attackTeam,carrierId:s.carrierId,siteId:s.siteId,x:s.x,y:s.y,z:s.z,sites:s.sites,use:s.use?{action:s.use.action,actorId:s.use.actorId,actorName:s.use.actorName,siteId:s.use.siteId,x:s.use.x,y:s.use.y,z:s.use.z,startedAt:s.use.startedAt,completeAt:s.use.completeAt}:null,plantedAt:s.plantedAt||null,scores:s.scores}:null;};window.__sl.qa={resolve:resolve,groundAt:groundAt,settle:settleUnitHeight,stepZombie:stepZombie,ffUpdate:ffUpdate,updatePlayer:updatePlayer,bombVisualStatus:function(){var v=BOMB_WORLD_VIS;if(!v)return null;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);function point(o){var p=o.getWorldPosition(new THREE.Vector3()),q=p.clone().project(camera);return{world:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],screen:[+((q.x+1)*innerWidth/2).toFixed(1),+((1-q.y)*innerHeight/2).toFixed(1)],inFrustum:q.z>=-1&&q.z<=1&&Math.abs(q.x)<=1&&Math.abs(q.y)<=1};}return{rootVisible:v.root.visible,deviceVisible:v.device.visible,device:point(v.device),progressVisible:v.progress.visible,siteAVisible:v.sites.A.visible,siteA:point(v.sites.A),siteBVisible:v.sites.B.visible,siteB:point(v.sites.B)};},get nav(){return NAV;},get map(){return MAPD;}};}
 applyG(); refreshSpec();
 renderMenu(false);
+if(RIPTIDE_REVIEW_ENABLED&&window.SightlineRiptideVisual){
+ SightlineRiptideVisual.load(THREE).then(function(asset){
+  if(!asset)return;riptideAsset=asset;
+  units.forEach(function(unit){if(SightlineRiptideVisual.eligible(unit.op)){syncRiptideVisual(unit);poseWorldArms(unit);if(unit.hurtT>0)hurtGlow(unit,true);}});
+  if(LOBBY_PREVIEW&&SightlineRiptideVisual.eligible(LOBBY_PREVIEW.op)){syncRiptideVisual(LOBBY_PREVIEW);poseWorldArms(LOBBY_PREVIEW);}
+ }).catch(function(error){visualModelFault('approved Riptide GLB','riptide',error);});
+ window.addEventListener('pagehide',function(event){if(!event.persisted){riptideAsset=null;SightlineRiptideVisual.dispose();}});
+}
 if (document.querySelector('meta[name="sightline-route"]')?.content === 'lan-host' && new URLSearchParams(location.search).get('join') === '1') {
   menuTab='net'; MP.status='Joining the selected verified LAN host…'; renderMenu(false);
   setTimeout(function(){ if(!MP.on && MP.addr) mpConnect(); },180);
@@ -17487,7 +17530,7 @@ function updatePlayer(dt) {
 }
 var LOBBY_PREVIEW=null,LOBBY_PREVIEW_KEY='';
 var lobbyPreviewFrameFault=null;
-function lobbyPreviewUpdate(active){if(!active){if(LOBBY_PREVIEW&&LOBBY_PREVIEW.g)LOBBY_PREVIEW.g.visible=false;return;}var isOp=menuOpen()&&menuTab==='op',isLoadout=menuOpen()&&menuTab==='settings'&&setTab==='customization',operator=isOp?(opById(pendingOpId)||ME):ME,weapon=isLoadout?finishWeapon:'carbine',key=operator.id+'|'+CURMAP.id+'|'+weapon;if(!LOBBY_PREVIEW||LOBBY_PREVIEW_KEY!==key){if(LOBBY_PREVIEW&&LOBBY_PREVIEW.g)scene.remove(LOBBY_PREVIEW.g);var spawn=MAPD.spawn||{x:0,z:0};LOBBY_PREVIEW=makeUnit(spawn.x-3.2,spawn.z-4.0,operator);ensureWorldWeapon(LOBBY_PREVIEW,weapon);LOBBY_PREVIEW.g.userData.sightlineLobbyPreview=true;LOBBY_PREVIEW.g.userData.sightlineLobbyOperator=operator.id;LOBBY_PREVIEW.g.userData.sightlineLobbyBackdropMap=CURMAP.id;LOBBY_PREVIEW_KEY=key;LOBBY_PREVIEW.baseY=.08;LOBBY_PREVIEW.baseYaw=Math.PI;LOBBY_PREVIEW.g.position.y=.08;LOBBY_PREVIEW.g.rotation.y=Math.PI;var lobbyFill=new THREE.PointLight(0xffeadb,.94,8.5,2);lobbyFill.name='sightlineLobbyOperatorFill';lobbyFill.position.set(0,2.22,-.92);lobbyFill.castShadow=false;LOBBY_PREVIEW.g.add(lobbyFill);var lobbyRim=new THREE.PointLight(0x70cbb4,.36,5.5,2);lobbyRim.name='sightlineLobbyOperatorRim';lobbyRim.position.set(.48,2.05,.52);lobbyRim.castShadow=false;LOBBY_PREVIEW.g.add(lobbyRim);var contact=new THREE.Mesh(new THREE.CircleGeometry(.58,20),new THREE.MeshBasicMaterial({color:0x090d0b,transparent:true,opacity:.22,depthWrite:false}));contact.name='sightlineLobbyContactShadow';contact.rotation.x=-Math.PI/2;contact.position.y=-.045;contact.renderOrder=1;contact.castShadow=false;contact.receiveShadow=false;LOBBY_PREVIEW.g.add(contact);LOBBY_PREVIEW.g.traverse(function(n){if(n.isMesh&&n!==contact){n.castShadow=false;n.receiveShadow=false;}});}LOBBY_PREVIEW.g.visible=true;var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches,t=performance.now()*.001;LOBBY_PREVIEW.g.rotation.y=LOBBY_PREVIEW.baseYaw+(reduced?0:Math.sin(t*.22)*.022);LOBBY_PREVIEW.g.position.y=LOBBY_PREVIEW.baseY+(reduced?0:Math.sin(t*.7)*.0025);}
+function lobbyPreviewUpdate(active){if(!active){if(LOBBY_PREVIEW&&LOBBY_PREVIEW.g)LOBBY_PREVIEW.g.visible=false;return;}var isOp=menuOpen()&&menuTab==='op',isLoadout=menuOpen()&&menuTab==='settings'&&setTab==='customization',operator=isOp?(opById(pendingOpId)||ME):ME,weapon=isLoadout?finishWeapon:'carbine',key=operator.id+'|'+CURMAP.id+'|'+weapon;if(!LOBBY_PREVIEW||LOBBY_PREVIEW_KEY!==key){if(LOBBY_PREVIEW&&LOBBY_PREVIEW.g){releaseRiptideVisual(LOBBY_PREVIEW);scene.remove(LOBBY_PREVIEW.g);}var spawn=MAPD.spawn||{x:0,z:0};LOBBY_PREVIEW=makeUnit(spawn.x-3.2,spawn.z-4.0,operator);ensureWorldWeapon(LOBBY_PREVIEW,weapon);LOBBY_PREVIEW.g.userData.sightlineLobbyPreview=true;LOBBY_PREVIEW.g.userData.sightlineLobbyOperator=operator.id;LOBBY_PREVIEW.g.userData.sightlineLobbyBackdropMap=CURMAP.id;LOBBY_PREVIEW_KEY=key;LOBBY_PREVIEW.baseY=.08;LOBBY_PREVIEW.baseYaw=Math.PI;LOBBY_PREVIEW.g.position.y=.08;LOBBY_PREVIEW.g.rotation.y=Math.PI;var lobbyFill=new THREE.PointLight(0xffeadb,.94,8.5,2);lobbyFill.name='sightlineLobbyOperatorFill';lobbyFill.position.set(0,2.22,-.92);lobbyFill.castShadow=false;LOBBY_PREVIEW.g.add(lobbyFill);var lobbyRim=new THREE.PointLight(0x70cbb4,.36,5.5,2);lobbyRim.name='sightlineLobbyOperatorRim';lobbyRim.position.set(.48,2.05,.52);lobbyRim.castShadow=false;LOBBY_PREVIEW.g.add(lobbyRim);var contact=new THREE.Mesh(new THREE.CircleGeometry(.58,20),new THREE.MeshBasicMaterial({color:0x090d0b,transparent:true,opacity:.22,depthWrite:false}));contact.name='sightlineLobbyContactShadow';contact.rotation.x=-Math.PI/2;contact.position.y=-.045;contact.renderOrder=1;contact.castShadow=false;contact.receiveShadow=false;LOBBY_PREVIEW.g.add(contact);LOBBY_PREVIEW.g.traverse(function(n){if(n.isMesh&&n!==contact){n.castShadow=false;n.receiveShadow=false;}});}LOBBY_PREVIEW.g.visible=true;var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches,t=performance.now()*.001;LOBBY_PREVIEW.g.rotation.y=LOBBY_PREVIEW.baseYaw+(reduced?0:Math.sin(t*.22)*.022);LOBBY_PREVIEW.g.position.y=LOBBY_PREVIEW.baseY+(reduced?0:Math.sin(t*.7)*.0025);}
 function updateLobbyPreviewForFrame(active){if(lobbyPreviewFrameFault)return;try{lobbyPreviewUpdate(active);}catch(error){lobbyPreviewFrameFault=error;try{if(window.__slStage&&typeof window.__slStage.recover==='function')window.__slStage.recover();}catch(recoveryError){console.error('[Sightline] lobby preview cleanup failed',recoveryError);}try{if(LOBBY_PREVIEW&&LOBBY_PREVIEW.g)LOBBY_PREVIEW.g.visible=false;}catch(ignore){}document.body.classList.remove('sl-stage-on');console.error('[Sightline] lobby preview disabled after its frame update failed; continuing the main renderer',error);}}
 function idleCamera(dt){orbit+=dt*.08;if(state==='idle'&&menuOpen()&&LOBBY_PREVIEW&&LOBBY_PREVIEW.g){var a=LOBBY_PREVIEW.g.position,angle=.38+(SL_SWAY?Math.sin(orbit*5)*.09:0),d=4.2;camera.position.set(a.x+Math.sin(angle)*d,2.05,a.z+Math.cos(angle)*d);var rx=Math.cos(angle),rz=-Math.sin(angle),off=0;camera.lookAt(a.x-rx*off,1.38,a.z-rz*off);if(camera.fov!==50){camera.fov=50;camera.updateProjectionMatrix();}camera.rotation.z=0;return;}camera.position.set(Math.cos(orbit)*CURMAP.view.r*.6,CURMAP.view.h,Math.sin(orbit)*CURMAP.view.r);camera.lookAt(0,1.5,0);if(camera.fov!==baseFov){camera.fov=baseFov;camera.updateProjectionMatrix();}camera.rotation.z=0;}
 var last = performance.now();

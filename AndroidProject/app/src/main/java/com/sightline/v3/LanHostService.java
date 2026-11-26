@@ -72,7 +72,7 @@ public final class LanHostService extends Service {
                 hashes.put(parts[1],parts[0]);
             }
         }
-        if(hashes.size()!=51 || !hashes.containsKey("server.js") || !hashes.containsKey("index.html") || !hashes.containsKey("sightline-theme.mp3") || !hashes.containsKey("mp-transport-policy.js") || !hashes.containsKey("gameplay-mode-rules.js") || !hashes.containsKey("character-realism-v12.js") || !hashes.containsKey("zombie-hunt.js") || !hashes.containsKey("weapon-realism.js") || !hashes.containsKey("legendary-packs.js") || !hashes.containsKey("adventure-world-dev16.js") || !hashes.containsKey("castle-soldier-state.js")) throw new Exception("Incomplete host bundle");
+        if(hashes.size()!=54 || !hashes.containsKey("server.js") || !hashes.containsKey("index.html") || !hashes.containsKey("sightline-theme.mp3") || !hashes.containsKey("mp-transport-policy.js") || !hashes.containsKey("gameplay-mode-rules.js") || !hashes.containsKey("character-realism-v12.js") || !hashes.containsKey("zombie-hunt.js") || !hashes.containsKey("weapon-realism.js") || !hashes.containsKey("legendary-packs.js") || !hashes.containsKey("adventure-world-dev16.js") || !hashes.containsKey("castle-soldier-state.js") || !hashes.containsKey("character-animation-foundation.js") || !hashes.containsKey("riptide-stylized-runtime.js") || !hashes.containsKey("riptide-stylized.glb")) throw new Exception("Incomplete host bundle");
         for(Map.Entry<String,String> item:hashes.entrySet()) {
             String name=item.getKey();
             byte[] buf;

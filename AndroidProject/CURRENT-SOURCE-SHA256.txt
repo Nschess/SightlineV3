@@ -5,12 +5,12 @@ f5f0c4fd7fbb46156930016017390da715ab2743a9906be21799ebf07f6ba64b  ANDROID-SECURI
 95cfe417244e9c4453731f20f75ee70d62777c670b59defdc38c18fba8be0a26  app/src/main/assets/phone-host/adventure-world-dev16.js
 47fef53e91c47acd4011f4db8863fc8937a10d53bbf48ae5164ab230c6d58d11  app/src/main/assets/phone-host/character-realism.js
 9008f3b30202c0581ab7e537a49babc48834aa76007d2d072e055aca9cf6e4ea  app/src/main/assets/phone-host/castle-soldier-state.js
-8c295ec52f4cf3b4cbbf635ed7de598b6516bffe6623ec65528e2c66e85b1112  app/src/main/assets/phone-host/index.html
+c7445ee771486da14eaa373391a3099cf482a64dd048427587995a779142ac15  app/src/main/assets/phone-host/index.html
 73ac4f84ec90849badd9d7c7998d4f872c0974db9d2b9aa054f5769020552cec  app/src/main/assets/phone-host/infection-evasion.js
 72fc58f364d0cea602514c99f932d5dfd9ef70237a94e4acafa06200e8390b6c  app/src/main/assets/phone-host/navigation.js
 6978d8b88cff5770caf2d5c73030b56fc08df7a7ff584fc7a743318fb10e4a53  app/src/main/assets/phone-host/rook117/rook117-model.js
-fcc1fff35001f5cf144966321d2c93a98450127e696c9d362a73522e3a7f5a60  app/src/main/assets/phone-host/server.js
-96f999c8b53dd6223713cc3d40a5ecc7982de1a2bc797c729f0868189005b6d4  app/src/main/assets/phone-host/SHA256SUMS
+38c7c8ea979753e4cf354f0d6db5214b5fe439af3baee6e466dcdec0f1a35db4  app/src/main/assets/phone-host/server.js
+c930a84d32d9c04f1fd92fd02b74101824d7c88afe143cbd3e73dccd2ee21f58  app/src/main/assets/phone-host/SHA256SUMS
 964eeb1a087f753a41910d933b7bf256472351bf4c3fc79d2a4ca3eb5b9d3bee  app/src/main/assets/phone-host/weapon-realism.js
 1ed8dbec5889c5b180008a8aad1ac1927702277cfd16f9d26353c7111be28fd6  app/src/main/assets/phone-host/zombie-hunt.js
 95cfe417244e9c4453731f20f75ee70d62777c670b59defdc38c18fba8be0a26  app/src/main/assets/www/adventure-world-dev16.js
@@ -21,7 +21,7 @@ fcc1fff35001f5cf144966321d2c93a98450127e696c9d362a73522e3a7f5a60  app/src/main/a
 545eb491447b27ca67de1077294574b92625f87af35439668fa71e356114743f  app/src/main/assets/www/character-skins.js
 e49ec0b3d6d8d87e14626c833686996793232bb82bc3d42c00341bcee5b4894a  app/src/main/assets/www/combat-foundation.js
 ed41f5b08dfc61f9be0c01372696c05da40e06304c9843de411fbbf89d5a2272  app/src/main/assets/www/deathmatch-rules.js
-2cdc465bc35a6d85b9414edb601cc5b403f3d08479181700c596839711f35bbf  app/src/main/assets/www/index.html
+9d3d8d009bf091d94a1ee5be2a2d77ac96b99ad48b566d85d6ab38b56800f335  app/src/main/assets/www/index.html
 73ac4f84ec90849badd9d7c7998d4f872c0974db9d2b9aa054f5769020552cec  app/src/main/assets/www/infection-evasion.js
 72fc58f364d0cea602514c99f932d5dfd9ef70237a94e4acafa06200e8390b6c  app/src/main/assets/www/navigation.js
 6978d8b88cff5770caf2d5c73030b56fc08df7a7ff584fc7a743318fb10e4a53  app/src/main/assets/www/rook117/rook117-model.js
@@ -35,8 +35,8 @@ d05277319eec398ba49f1610175f339c8b19603371f90f2068b7a580da296ee1  app/src/main/a
 f02d1fdaa261f2db760de0d45ffc71f18125c894b5f106146b31901be8c45493  app/src/main/assets/www/zombie-counterplay.js
 1ed8dbec5889c5b180008a8aad1ac1927702277cfd16f9d26353c7111be28fd6  app/src/main/assets/www/zombie-hunt.js
 8812d43f52b0017fbca984e644d22ea9fb2848cc131d650c7767f6f4478b54b2  app/src/main/java/com/sightline/v3/HostPolicy.java
-4c225e8a6ac2529d7d871b9b42be8919de12d5951ca2ab68a26ff4923b2e8571  app/src/main/java/com/sightline/v3/LanHostService.java
-d8950adeda0d1c20e07f961b0607047d96fb3a491794bd55125e8fb79f1b4086  app/src/main/java/com/sightline/v3/MainActivity.java
+b30be86d98b2a391efa977a64d81a86f1103e68c328750bff91f7a488e177a7f  app/src/main/java/com/sightline/v3/LanHostService.java
+e9391b177fab6f6571bf485e7c4253569dd98572df8ac4344915bc976d5ec09b  app/src/main/java/com/sightline/v3/MainActivity.java
 8f010cdfea8ff723672eb33c22ea2a5d86f0892600a4ab390b27c48767d2b914  app/src/main/java/com/sightline/v3/UpdateManager.java
 bdcf6b4a260bf2517d77b83e967e8abaa48171f11e0de305daff2585cc642028  app/src/main/java/com/sightline/v3/UpdatePolicy.java
 ac18306bf065657870381495d74a2b5fc9a56ca752665453e9309fd735f7c847  app/src/main/res/drawable-nodpi/ic_sightline_foreground.png
@@ -114,3 +114,9 @@ ddd97d80b22b017286b5c10e6646024100e7f399d10613724612732e7e15dc56  UPDATE-RELEASE
 183ccd89a26d41a967aa77f207603b0c0ca5d5ec75a78bd1eb6733602b773ef6  app/src/debug/res/xml/network_security_config.xml
 db86107d00dc84f9de86ac29eca14d2f7259e04859e86f2db4513df9fcfda7ef  app/src/main/assets/phone-host/legendary-packs.js
 db86107d00dc84f9de86ac29eca14d2f7259e04859e86f2db4513df9fcfda7ef  app/src/main/assets/www/legendary-packs.js
+fbff2aa6f6020031098c5fedb290b3065be7d8848b57744f7fb068c3a53fc591  app/src/main/assets/www/character-animation-foundation.js
+90ed6592a09945baa4f4f3e8db8b1af9174c7fa6a7b77b45d05bb36421be323e  app/src/main/assets/www/riptide-stylized-runtime.js
+da546c34f4880b659e049f3afcbfce7c207dca8850535126d7667d55f4c8e0bf  app/src/main/assets/www/riptide-stylized.glb
+fbff2aa6f6020031098c5fedb290b3065be7d8848b57744f7fb068c3a53fc591  app/src/main/assets/phone-host/character-animation-foundation.js
+90ed6592a09945baa4f4f3e8db8b1af9174c7fa6a7b77b45d05bb36421be323e  app/src/main/assets/phone-host/riptide-stylized-runtime.js
+da546c34f4880b659e049f3afcbfce7c207dca8850535126d7667d55f4c8e0bf  app/src/main/assets/phone-host/riptide-stylized.glb
