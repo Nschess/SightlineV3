@@ -118,7 +118,7 @@ function atlas(doc,bin) {
   return {bytes,width,height,material};
 }
 function importReview(bytes, rig = currentRig(), family = 'riptide') {
-  const partNamesExpected = ['walker','brute'].includes(family) ? ['Body','Left leg','Right leg'] : names;
+  const partNamesExpected = ['walker','brute','sprinter'].includes(family) ? ['Body','Left leg','Right leg'] : names;
   const {doc,bin}=decodeGlb(bytes);
   const scene=at(doc.scenes,doc.scene??0,'scene');
   requireThat(scene.nodes?.length===partNamesExpected.length && doc.nodes?.length===partNamesExpected.length &&

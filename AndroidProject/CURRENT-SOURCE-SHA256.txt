@@ -10,7 +10,7 @@ f5f0c4fd7fbb46156930016017390da715ab2743a9906be21799ebf07f6ba64b  ANDROID-SECURI
 72fc58f364d0cea602514c99f932d5dfd9ef70237a94e4acafa06200e8390b6c  app/src/main/assets/phone-host/navigation.js
 6978d8b88cff5770caf2d5c73030b56fc08df7a7ff584fc7a743318fb10e4a53  app/src/main/assets/phone-host/rook117/rook117-model.js
 71a12387f0957f95cd7eff773ff175247cb4b47150e284a5dbf24a7f5331ebcf  app/src/main/assets/phone-host/server.js
-c4a29b528f2b4ab9bc014a1e2c82b66cd72f08d51591a9bb617e86edca491d3e  app/src/main/assets/phone-host/SHA256SUMS
+b5ac8ab0aade8e558ed32b688d1be94b18a19a11362a401ec2d691eb02e85e44  app/src/main/assets/phone-host/SHA256SUMS
 964eeb1a087f753a41910d933b7bf256472351bf4c3fc79d2a4ca3eb5b9d3bee  app/src/main/assets/phone-host/weapon-realism.js
 1ed8dbec5889c5b180008a8aad1ac1927702277cfd16f9d26353c7111be28fd6  app/src/main/assets/phone-host/zombie-hunt.js
 95cfe417244e9c4453731f20f75ee70d62777c670b59defdc38c18fba8be0a26  app/src/main/assets/www/adventure-world-dev16.js
