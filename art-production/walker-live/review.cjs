@@ -73,6 +73,7 @@ for(const q of [.85,.55,.35]){
     assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,256);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'walker-'+i+'.glb'),bytes);
+      if(process.argv.includes('--export-only'))continue;
       const prior=actors('3ed906f21d6845d6a8f5f550d0b0e0e2472bf08a',q).units[i];
       const previous=importReview(exportAsset(prior),rig,'walker');
       const live=importReview(exportAsset(ref),rig,'walker');

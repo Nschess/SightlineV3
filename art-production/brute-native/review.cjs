@@ -51,7 +51,7 @@ function review({family,base,previous=base,scale,outputDir,views,labels,dest}){
   }
   for(const q of [.85,.55,.35]){
     const old=actors(true,q), now=actors(false,q);
-    const prior=dest&&q===.85?actors(previous,q):null;
+    const prior=dest&&q===.85&&!process.argv.includes('--export-only')?actors(previous,q):null;
     for(let i=0;i<2;i++){
       const unit=now.units[i],ref=old.units[i];
       compareDamage(ref,unit,now.three);
@@ -75,6 +75,7 @@ function review({family,base,previous=base,scale,outputDir,views,labels,dest}){
       assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,256);
       if(dest&&q===.85){
         fs.writeFileSync(path.join(dest,family+'-'+i+'.glb'),bytes);
+        if(process.argv.includes('--export-only'))continue;
         const referenceAsset=importReview(exportAsset(prior.units[i]),rig,family);
         renderFrames(path.join(dest,'variant-'+i),[referenceAsset,asset].map((a,j)=>({
           name:labels[j],asset:a,texture:decodeAtlas(a.image)

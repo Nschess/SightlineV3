@@ -1485,8 +1485,12 @@ function paintWalkerSkull(g,scale,seed){
   [-1,1].forEach(function(s){stain(64+s*24,54,17,9,'#54555a');stain(64+s*29,82,14,14,'#76685d');});
   stain(70,99,18,10,'#844a42');
   function crack(points,col,width){g.strokeStyle=col;g.lineWidth=width;g.beginPath();points.forEach(function(p,i){if(i)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1]);});g.stroke();}
+  // Cool scar tissue beside the warmer, inflamed cheek.
+  stain(91,74,28,24,'rgba(87,106,98,.79)');
+  stain(41,76,16,21,'rgba(106,78,66,.63)');
+  stain(53,90,13,12,'rgba(191,160,129,.58)');
   var fault=[[101,25],[94,38],[97,47],[88,56],[93,65],[85,75],[87,85],[81,95]];
-  crack(fault,'#5c4945',3.4);crack(fault,'#65a79a',1.35);
+  crack(fault,'#534842',3.4);crack(fault,'#8fcfc0',1.35);
   crack([[93,65],[102,69],[107,78]],'#51837b',1.5);
   // Registered lid pockets, cold rim-light and folded skin above the muzzle.
   [-1,1].forEach(function(side){
@@ -1680,7 +1684,7 @@ function sculptWalker(D,q){
     if(holes.some(function(h){return j>=h[0]&&j<h[1]&&i>=h[2]&&i<h[3];}))continue;
     var next=(j+1)%count;panel(grid[i][j],grid[i+1][j],grid[i+1][next],grid[i][next]);
   }
-  function lip(u){return 1.594+.008*u-.007*u*u;}
+  function lip(u){return 1.594+.005*u-.009*u*u;}
   function mouthPoint(u,v,depth){return facePoint(.043*u,lip(u)+v*.018*(1-.30*u),depth);}
   holes.forEach(function(h,index){
     var edge=[],angles=[],cx=(h[0]+h[1])/2,cy=(h[2]+h[3])/2;
@@ -1698,7 +1702,7 @@ function sculptWalker(D,q){
         var u=Math.cos(a),v=Math.sin(a),p,col;
         if(eye){
           var x=side*.043+.030*r*u,cy=1.682+side*.002;
-          var y=cy+.004*u*side+.0125*r*v*(.72+.28*Math.abs(v));
+          var y=cy+.006*u*side+.011*r*v*(v>0?.70:1.02)-.0018*side;
           p=facePoint(x,y,[.002,.006,.003,.009,.010][k]);
           col=[skin,[.55,.54,.47],[.14,.21,.18],[.17,.55,.49],[.36,.96,.86]][k];
         }else{
@@ -1722,13 +1726,13 @@ function sculptWalker(D,q){
 
   });
   for(var tooth=-3;tooth<=3;tooth++){
-    var u=tooth*.19,y=.70*Math.sqrt(1-u*u);
+    var u=tooth*.19,y=.64*Math.sqrt(1-u*u);
     mb.surface(2,2,function(i,j){return mouthPoint(u+(j-.5)*(i?.09:.14),y-i*(.22+.08*Math.cos(tooth)),.010);},
       {closed:false,flip:true,tag:'broken dental arch',col:bone});
   }
   // The shell flares from a close forehead to an open weather hood across
   // the nape. The lower edge follows the face instead of sealing the opening.
-  var hood=[[1.708,.110,.110],[1.720,.116,.116],[1.754,.115,.118],[1.798,.095,.102],[1.823,.059,.072],[1.830,.003,.003]];
+  var hood=[[1.714,.110,.110],[1.724,.116,.116],[1.754,.115,.118],[1.798,.095,.102],[1.823,.059,.072],[1.830,.003,.003]];
   mb.surface(hood.length,18,function(i,j){
     var a=TAU*j/18,h=hood[i],back=(1-Math.cos(a))*.5,side=Math.sin(a),fall=(1-i/5);
     var drape=back*fall*fall,pleat=.008*Math.cos(5*a)*drape;
@@ -1918,7 +1922,9 @@ function paintHollowedAtlas(g,D){
       shade(38,58,21,13,'rgba(44,51,51,.97)');shade(88,57,22,13,'rgba(47,48,45,.88)');
       shade(39,73,19,9,'rgba(154,145,117,.66)');shade(83,71,16,9,'rgba(171,150,121,.66)');
       shade(29,89,22,20,'rgba(92,70,62,.83)');shade(98,86,21,18,'rgba(93,76,71,.85)');
-      shade(64,90,29,17,'rgba(97,50,47,.78)');shade(65,110,22,14,'rgba(166,142,113,.78)');
+      shade(64,90,24,13,'rgba(97,50,47,.77)');shade(65,109,24,16,'rgba(171,149,117,.85)');
+      line([[43,88],[51,93],[62,95],[76,91],[84,85]],'#65544a',1.45);
+      line([[50,108],[57,113],[69,115],[75,111]],'#b19b7e',1.25);
       brush([[18,24],[23,18],[35,21],[42,30],[38,39],[26,42],[21,49],[15,40]],'#777f72');
       brush([[18,25],[24,22],[32,24],[36,31],[26,37],[22,34]],'#939581');
       brush([[104,83],[112,79],[117,89],[110,103],[97,109],[87,103],[93,98]],'#736c59');
@@ -2001,6 +2007,8 @@ function paintHollowedAtlas(g,D){
       line([[100,61],[98,69],[102,74],[95,85],[94,96],[86,102]],'#6eae9f',.8);
       line([[95,85],[104,88],[108,96]],'#83a596',.9);
       line([[96,76],[88,78],[83,85]],'#566e62',.8);
+      line([[23,81],[30,77],[37,79],[45,76]],'#b2a18a',1.1);
+      line([[96,40],[100,44],[98,50],[103,56]],'#788779',1.1);
       line([[24,68],[31,72],[43,71]],'#a79982',1.15);
       line([[29,81],[47,88],[43,94]],'#726457',1.1);
       line([[66,100],[63,105],[58,110]],'#715950',1.2);
@@ -2064,6 +2072,9 @@ function paintHollowedAtlas(g,D){
     shade(64,69,11,10,'rgba(184,147,119,.62)');
     shade(66,92,22,8,'rgba(99,58,50,.64)');
     shade(66,107,27,13,'rgba(112,100,87,.60)');
+    line([[19,54],[27,53],[32,50],[47,52]],'#665e50',1.55);
+    line([[76,53],[87,51],[99,53]],'#615e53',1.35);
+    line([[38,83],[48,79],[52,83]],'#807263',1.1);
     // Large pigment fields follow the temple, zygoma and jaw, then break
     // into separate flakes at the edges. These values survive mip filtering.
     brush([[6,20],[14,14],[25,17],[22,22],[32,29],[28,37],[34,46],[26,51],
@@ -2139,7 +2150,7 @@ function paintHollowedAtlas(g,D){
 
 function sculptBrute(q){
   var body=new MB();
-  var skin=[.91,.91,.84],sinew=[.71,.48,.45];
+  var skin=[.96,.92,.84],sinew=[.72,.46,.44];
   var shell=[.36,.44,.43],cyan=[.16,.81,.69],canvas=[.86,.83,.78];
   var skinUV=uvReg('hollowDermis',.96,.96), clothUV=uvReg('hollowCanvas',.95,.95);
   var shellUV=uvReg('hollowKeratin',.95,.93);
@@ -2242,7 +2253,7 @@ function sculptBrute(q){
     var injuredCheek=.019*bump(x,-.058,.024)*bump(y,1.598,.034);
     var scarLip=.008*bump(x,.031,.012)*bump(y,1.571,.028);
     var nasalShift=.010*bump(x,.021,.009)*bump(y,1.634,.016);
-    var brow=-.009*bump(x,.028,.024)*bump(y,1.681,.012);
+    var brow=-.010*bump(x,.028,.024)*bump(y,1.681,.012)-.006*bump(x,-.048,.024)*bump(y,1.681,.010);
     return z+injuredCheek-scarLip+nasalShift+brow;
   }
   function skull(x,y,z){
@@ -2363,7 +2374,7 @@ function sculptBrute(q){
       },{wrap:true,tag:'swept keratin fan',uv:shellUV,col:function(p,n,i,j){
         var pigment=[[.45,.36,.34],[.45,.57,.49],[.37,.71,.59],[.34,.84,.72],
           [.43,.96,.84],[.73,1,.86]][i];
-        return i>1&&j%3===1?mixc(pigment,cyan,.63):pigment;
+        return i>=2&&j%3===1?mixc(pigment,[.34,.96,.84],.72):pigment;
       }});
     });
 
@@ -2393,7 +2404,7 @@ function sculptBrute(q){
 }
 
 function sculptSprinter(q){
-  var mesh=new MB(),low=q<.5,skin=[.89,.91,.84],bruise=[.58,.57,.53],fabric=[.83,.87,.89];
+  var mesh=new MB(),low=q<.5,skin=[.94,.93,.85],bruise=[.58,.55,.53],fabric=[.79,.87,.94];
   var cyan=[.28,.91,.78],basalt=[.41,.59,.49];
   var skinUV=uvReg('hollowDermis',.92,.95),clothUV=uvReg('hollowCanvas',.94,.95);
   var mineralUV=uvReg('hollowKeratin',.94,.95);
@@ -2513,7 +2524,7 @@ function sculptSprinter(q){
     mesh.surface(4,10,function(i,j){
       var a=TAU*j/10,r=[1,.78,.33,.001][i],u=Math.cos(a),v=Math.sin(a),cx=side*.035;
       var x=cx+(.021-(i>1?.009:0))*u*r;
-      var y=1.663+(side>0?.002:0)+((side>0?.004:.006)*v+.007*side*u)*r;
+      var y=1.664+(side>0?.002:0)+((side>0?.004:.0055)*v+.008*side*u)*r;
       return head(x,y,-.091+.25*(Math.abs(x)-.035)-[.001,.004,.006,.007][i]);
     },{wrap:true,tag:'recessed lower eyelid and optic',col:function(p,n,i){
       return [[.44,.46,.39],[.16,.23,.21],[.18,.54,.46],[.70,1,.89]][i];
@@ -2596,15 +2607,15 @@ function sculptSprinter(q){
       return [r[0]+x,r[1]+r[4]*crest+.32*x*(index?-.8:1),r[2]+.38*x-.31*r[4]*crest];
     },{wrap:true,tag:'swept organic scapular vane',uv:mineralUV,col:function(p,n,i,j,t){
       var ridge=Math.pow(Math.max(0,Math.sin(TAU*j/vaneSides+.73*t)),2);
-      return mixc(basalt,cyan,smooth(.11,.85,t)*(.69+.31*ridge));
+      return mixc(basalt,[.34,.99,.85],smooth(.11,.76,t)*(.76+.24*ridge));
     }});
   });
   return mesh;
 }
 
 function sculptSpitter(q){
-  var body=new MB(),low=q<.5,skin=[.92,.93,.84],sinew=[.65,.49,.44];
-  var ducts=[.27,.83,.70],root=[.61,.62,.48],canvas=[.85,.85,.74];
+  var body=new MB(),low=q<.5,skin=[.95,.93,.82],sinew=[.66,.46,.42];
+  var ducts=[.32,.91,.77],root=[.60,.61,.47],canvas=[.77,.82,.68];
   var skinUV=uvReg('hollowDermis',.96,.94),clothUV=uvReg('hollowCanvas',.95,.93);
   var ductUV=uvReg('hollowKeratin',.95,.95);
   function bell(x){return Math.exp(-x*x);}
@@ -2733,7 +2744,8 @@ function sculptSpitter(q){
     }
     var x=w*columns[j],z=depth(x,y);
     if(i>=3&&i<=7)y=mouthHeight(x,y);
-    if(i===4||i===5)z+=.010*bell(x/.044);
+    if(i===4||i===5)z+=.013*bell(x/.034);
+    if(i===3||i===6)z-=.003*bell((x+.009)/.043);
     return head(x,y,z);
   },{wrap:true,uv:portrait,tag:'displaced mandible and facial cage',col:function(p,n,i,j){
     var tone=j>=columns.length?[.83,.85,.74]:[.97,.96,.88];
