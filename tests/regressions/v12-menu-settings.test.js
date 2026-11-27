@@ -4,11 +4,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 // phone-host asset bundle; there is no project-root index.html/data.json.
 const hostAssets=path.resolve(__dirname,'../../AndroidProject/app/src/main/assets/phone-host');
 const html=fs.readFileSync(path.join(hostAssets,'index.html'),'utf8');
-test('game identity, save namespaces and map identifiers are unchanged',()=>{
+test('game identity and saves stay stable as Uptown joins the original map catalog',()=>{
  assert.match(html,/sightline\.settings\.v1/);
  const ids=JSON.parse(fs.readFileSync(path.join(hostAssets,'data.json'))).maps.map(m=>m.id);
- const expected=['courtyard','dune','foundry','oldtown','yard','saltpan','kagay','divisoria','cathedral','gorge','overpass','bridge','park','divisoria_district','macasandig_riverside','uptown_ridge','horror_city','blackwater_old_quarter','meridian_labyrinth'];
- assert.deepEqual(ids,expected);assert.equal(ids.length,19);
+ const expected=['courtyard','dune','foundry','oldtown','yard','saltpan','kagay','divisoria','cathedral','gorge','overpass','bridge','park','divisoria_district','macasandig_riverside','uptown_ridge','horror_city','blackwater_old_quarter','meridian_labyrinth','cdo_uptown_district'];
+ assert.deepEqual(ids,expected);assert.equal(ids.length,20);
 });
 test('lobby settings use five accessible categories and avoid sticky overlay collisions',()=>{
  assert.match(html,/role="tablist" aria-label="Settings category"/);
