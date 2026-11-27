@@ -1912,29 +1912,36 @@ function paintHollowedAtlas(g,D){
   }
   if(D.sprinterVisual){
     paint('hollowPortrait',function(){
-      g.fillStyle=D.v?'#a4927e':'#9eaa9c';g.fillRect(0,0,128,128);
-      brush([[0,0],[128,0],[128,38],[114,31],[93,24],[64,21],[37,30],[15,40],[0,44]],'#424640');
-      line([[18,42],[34,31],[58,25],[76,26],[99,30],[115,40]],'#706e5c',2);
-      for(var j=0;j<18;j++){
-        var x=13+j*6.1,y=13+Math.cos(j*.4)*5;
-        line([[x,y],[x-2,y+10],[x-4,y+15]],j%3?'#51534b':'#706e5d',.9);
+      g.fillStyle=D.v?'#a39984':'#98a49c';g.fillRect(0,0,128,128);
+      // A receding sweep with irregular stubble at the exposed right temple.
+      brush([[0,0],[128,0],[128,36],[112,32],[97,24],[82,24],[68,18],[51,22],
+        [40,23],[31,31],[17,37],[0,45]],'#373c39');
+      for(var j=0;j<22;j++){
+        var x=8+j*5.1,y=10+Math.cos(j*.39)*6;
+        line([[x,y],[x+1,y+9],[x-4,y+19]],j%3?'#4c5046':'#646554',.75);
       }
-      shade(64,47,27,16,'rgba(197,184,153,.67)');
-      shade(39,65,22,11,'rgba(53,48,51,.86)');shade(90,65,20,10,'rgba(50,51,47,.70)');
-      shade(33,86,16,15,'rgba(100,65,68,.75)');shade(97,87,22,17,'rgba(102,59,60,.81)');
-      shade(61,80,12,11,'rgba(180,146,121,.72)');
-      brush([[89,75],[98,73],[109,79],[107,88],[98,91],[91,103],[84,99],[85,89]],'#77655f');
-      line([[99,69],[95,79],[100,84],[91,94],[95,104]],'#4b5551',3);
-      line([[99,69],[95,79],[100,84],[91,94],[95,104]],'#71b9a8',1.0);
-      line([[100,84],[111,89],[114,98]],'#77998c',1.1);
-      line([[19,68],[28,77],[39,79]],'#ae9d88',1.2);
-      line([[63,96],[60,100],[58,108]],'#78615a',1.4);
+      shade(61,44,31,18,'rgba(196,180,148,.65)');
+      shade(37,62,17,9,'rgba(43,43,43,.89)');shade(87,62,18,9,'rgba(47,47,44,.91)');
+      shade(34,87,22,11,'rgba(82,73,71,.76)');shade(94,87,20,16,'rgba(102,70,68,.77)');
+      shade(63,76,11,11,'rgba(176,145,109,.62)');
+      brush([[91,75],[100,69],[106,74],[104,81],[113,84],[110,92],
+        [105,94],[100,103],[87,101],[90,93],[84,83]],'#756b60');
+      brush([[94,76],[99,74],[101,80],[97,87],[98,92],[91,93],[87,83]],'#847c6f');
+      line([[100,61],[98,69],[102,74],[95,85],[94,96],[86,102]],'#4d5b54',2.6);
+      line([[100,61],[98,69],[102,74],[95,85],[94,96],[86,102]],'#6eae9f',.8);
+      line([[95,85],[104,88],[108,96]],'#83a596',.9);
+      line([[96,76],[88,78],[83,85]],'#566e62',.8);
+      line([[24,68],[31,72],[43,71]],'#a79982',1.15);
+      line([[29,81],[47,88],[43,94]],'#726457',1.1);
+      line([[66,100],[63,105],[58,110]],'#715950',1.2);
     });
     paint('hollowDermis',function(){
       g.fillStyle=D.v?'#a99a84':'#a9b3a6';g.fillRect(0,0,128,128);
       shade(69,36,59,24,'rgba(129,116,112,.70)');
       shade(37,76,26,31,'rgba(73,101,93,.77)');
-      shade(90,106,43,24,'rgba(94,75,77,.64)');
+      shade(90,106,43,24,'rgba(94,75,77,.68)');
+      shade(77,79,13,39,'rgba(200,182,150,.48)');
+      shade(7,86,31,31,'rgba(105,85,88,.59)');
       brush([[7,67],[18,60],[33,74],[38,94],[48,115],[38,120],[25,104],[19,89]],'#8f8176');
       line([[23,74],[30,84],[27,97],[39,113]],'#536f65',1.6);
       line([[26,96],[34,97],[44,105]],'#819e8b',1.7);
@@ -1942,7 +1949,7 @@ function paintHollowedAtlas(g,D){
     });
     paint('hollowCanvas',function(){
       var dye=g.createLinearGradient(0,0,40,128);
-      dye.addColorStop(0,D.v?'#695948':'#536571');dye.addColorStop(.54,'#3e4850');dye.addColorStop(1,'#554f46');
+      dye.addColorStop(0,D.v?'#625644':'#4f6570');dye.addColorStop(.56,'#34414b');dye.addColorStop(1,'#4c5049');
       g.fillStyle=dye;g.fillRect(0,0,128,128);
       for(var j=0;j<128;j+=3){
         g.fillStyle='#d7dad015';g.fillRect(j,0,.7,128);
@@ -1951,7 +1958,9 @@ function paintHollowedAtlas(g,D){
       brush([[11,4],[19,3],[38,53],[33,78],[46,128],[34,128],[24,83],[28,55]],'#6d7980');
       brush([[78,3],[82,0],[94,34],[93,75],[111,126],[99,128],[85,77],[88,42]],'#353e43');
       line([[89,0],[98,42],[96,72],[113,126]],'#283135',2);
-      for(var j=3;j<124;j+=4){g.fillStyle='#9a937d';g.fillRect(19+j*.16+j%3*.3,j,1.4,2);}
+      for(var j=3;j<124;j+=4){g.fillStyle='#b09e7e';g.fillRect(19+j*.16+j%3*.3,j,1.4,2);}
+      line([[10,100],[34,92],[67,111],[84,105],[123,118]],'#626c6b',1.4);
+      line([[6,114],[31,110],[40,117],[75,120]],'#b3a285',.8);
     });
     paint('hollowKeratin',function(){
       var core=g.createLinearGradient(0,0,10,128);
@@ -1964,8 +1973,10 @@ function paintHollowedAtlas(g,D){
       }
     });
     paint('hollowLeather',function(){
-      g.fillStyle='#786759';g.fillRect(0,0,128,128);
-      shade(71,28,60,34,'#a28d73');shade(58,108,72,24,'#514c46');
+      g.fillStyle='#7d6853';g.fillRect(0,0,128,128);
+      shade(71,24,58,31,'#aa9373');shade(58,105,72,26,'#514b44');
+      line([[4,34],[38,29],[86,28],[125,35]],'#524637',2);
+      line([[5,36],[39,31],[86,30],[125,38]],'#aa9779',1);
       line([[15,9],[28,34],[21,57],[17,81],[18,120]],'#4c443c',2.2);
       line([[108,5],[96,35],[104,63],[101,119]],'#50483e',1.5);
     });
@@ -2327,21 +2338,24 @@ function sculptSprinter(q){
     [1.512,.100,.079,.093],[1.554,.058,.061,.071]];
   function torso(i,a,pad){
     var r=ribs[i],v=Math.sin(a),f=Math.cos(a),y=r[0],side=Math.abs(v);
-    var pec=.025*bell((y-1.344)/.072)*bell((side-.42)/.34);
+    var pec=.031*bell((y-1.344)/.072)*bell((side-.42)/.32);
+    var costal=.014*bell((y-1.216+.045*side)/.047)*bell((side-.58)/.26);
     var scap=.027*bell((y-1.374)/.084)*bell((side-.61)/.28);
     var flank=.012*bell((y-1.11)/.125)*bell((side-.71)/.21);
     return [(r[1]+flank+pad)*v-.012*bell((y-1.43)/.21),
-      y+.018*v*bell((y-1.39)/.15),.013-f*(pad+(f>0?r[2]+pec:r[3]+scap))];
+      y+.018*v*bell((y-1.39)/.15),.013-f*(pad+(f>0?r[2]+pec+costal:r[3]+scap))];
   }
   var sides=low?14:18;
   mesh.surface(ribs.length,sides,function(i,j){return torso(i,TAU*j/sides-PI,0);},
     {wrap:true,col:pointColor,uv:skinUV,tag:'sprinter thorax'});
-  var opening=[.08,.16,.21,.10,.19,.36,.48,.58,.75];
+  var opening=[.12,.07,.11,.19,.28,.42,.36,.57,.70];
   [-1,1].forEach(function(side){
     function vest(i,j,lining){
-      var u=j/10,a=side*(opening[i]+(PI-opening[i])*u),k=i+1;
-      var p=torso(k,a,.010+.006*Math.cos(7*u+i*.58)-lining);
-      if(i===0)p[1]-=.020+.042*(.5+.5*Math.cos(j*2.26+side));
+      var u=j/10,cut=opening[i]+(side>0?.108:0)*Math.sin(PI*i/8);
+      var a=side*(cut+(PI-cut)*u),k=i+1;
+      var tension=.009*Math.sin(8*u+.9*i)*Math.pow(Math.sin(PI*i/8),2);
+      var p=torso(k,a,.012+.004*Math.cos(7*u+i*.58)+tension-lining);
+      if(i===0)p[1]-=.024+[.036,.013,.051,.008,.039,.021,.058,.032,.026,.052,.016][j];
       if(i>5)p[1]-=.052*Math.pow(u,.7)*(side<0?.53:1);
       return p;
     }
@@ -2356,27 +2370,27 @@ function sculptSprinter(q){
   mesh.loft([{y:.872,rx:.174,rz:.120,n:2.21},{y:.923,rx:.161,rz:.109,n:2.21}],
     {segs:12,capBot:0,capTop:0,uv:uvReg('hollowLeather',.92,.93),col:[.53,.50,.45],tag:'waistband'});
 
-  // Sideways planes are the nasal wall, eye socket, cheekbone and jaw
-  // hinge. Neck pitch counter-rotates within the established body lean.
+  // Nasal bridge, socket, malar arch and jaw hinge are independent
+  // profiles. Keep the eye line forward under the established body lean.
   var skullRows=[
-    [1.522,.023,.031,-.049,-.047,-.039,-.027,-.008],
-    [1.541,.044,.043,-.079,-.077,-.068,-.052,-.010],
-    [1.557,.065,.052,-.095,-.094,-.085,-.067,-.015],
-    [1.574,.075,.059,-.096,-.096,-.085,-.069,-.015],
-    [1.583,.078,.062,-.094,-.093,-.082,-.064,-.016],
-    [1.590,.079,.064,-.090,-.090,-.080,-.063,-.016],
-    [1.597,.081,.067,-.103,-.101,-.086,-.067,-.016],
-    [1.611,.082,.073,-.102,-.101,-.087,-.073,-.019],
-    [1.627,.084,.078,-.119,-.107,-.091,-.087,-.020],
-    [1.639,.086,.082,-.141,-.123,-.093,-.096,-.020],
-    [1.653,.087,.084,-.125,-.112,-.080,-.096,-.019],
-    [1.670,.089,.088,-.106,-.098,-.077,-.093,-.020],
-    [1.682,.091,.093,-.108,-.105,-.104,-.103,-.021],
-    [1.706,.090,.098,-.101,-.101,-.098,-.085,-.018],
-    [1.730,.086,.094,-.095,-.092,-.085,-.074,-.014],
-    [1.754,.071,.080,-.077,-.075,-.066,-.052,-.011],
-    [1.774,.044,.052,-.048,-.046,-.040,-.030,-.004],
-    [1.785,.003,.005,-.007,-.007,-.006,-.004,-.002]];
+    [1.519,.017,.031,-.051,-.045,-.037,-.024,-.008],
+    [1.537,.034,.043,-.082,-.079,-.068,-.048,-.010],
+    [1.551,.049,.052,-.099,-.096,-.085,-.057,-.014],
+    [1.567,.059,.057,-.102,-.101,-.088,-.061,-.014],
+    [1.577,.064,.061,-.100,-.098,-.085,-.059,-.015],
+    [1.588,.069,.063,-.093,-.094,-.082,-.057,-.017],
+    [1.599,.074,.068,-.101,-.099,-.085,-.068,-.018],
+    [1.612,.077,.074,-.106,-.104,-.091,-.083,-.020],
+    [1.627,.080,.079,-.119,-.115,-.098,-.095,-.023],
+    [1.640,.083,.083,-.131,-.119,-.101,-.104,-.025],
+    [1.653,.087,.086,-.123,-.111,-.078,-.104,-.024],
+    [1.668,.088,.090,-.110,-.100,-.079,-.101,-.022],
+    [1.680,.088,.093,-.107,-.106,-.108,-.100,-.022],
+    [1.700,.089,.099,-.102,-.101,-.100,-.085,-.019],
+    [1.725,.086,.097,-.090,-.089,-.084,-.070,-.015],
+    [1.749,.074,.086,-.075,-.074,-.063,-.048,-.010],
+    [1.771,.048,.058,-.047,-.045,-.039,-.025,-.004],
+    [1.783,.002,.005,-.006,-.006,-.005,-.004,-.002]];
   var landmarks=[0,.18,.41,.72,1];
   function sample(y,k){
     var i=0;while(i+2<skullRows.length&&skullRows[i+1][0]<y)i++;
@@ -2386,17 +2400,27 @@ function sculptSprinter(q){
   function depth(x,y){
     var u=clamp(Math.abs(x)/sample(y,1),0,1),i=0;
     while(i+2<landmarks.length&&landmarks[i+1]<u)i++;
-    var injured=.011*bell((x-.049)/.023)*bell((y-1.617)/.033);
-    return lerp(sample(y,i+3),sample(y,i+4),(u-landmarks[i])/(landmarks[i+1]-landmarks[i]))+injured;
+    var hollow=.016*bell((x-.051)/.026)*bell((y-1.607)/.029);
+    var rim=-.009*bell((x+.044)/.023)*bell((y-1.677)/.011);
+    var bridge=-.007*bell((x+.012)/.012)*bell((y-1.647)/.021);
+    return lerp(sample(y,i+3),sample(y,i+4),(u-landmarks[i])/(landmarks[i+1]-landmarks[i]))
+      +hollow+rim+bridge;
   }
-  var pitch=.32,sn=Math.sin(pitch),cs=Math.cos(pitch);
-  function head(x,y,z){return [x+.014,(y-1.522)*cs-z*sn+1.522,(y-1.522)*sn+z*cs-.079];}
+  var pitch=.34,sn=Math.sin(pitch),cs=Math.cos(pitch);
+  function head(x,y,z){
+    var temple=-.007*bell((x-.079)/.023)*bell((y-1.698)/.04);
+    return [x+.014+temple,(y-1.519)*cs-z*sn+1.519,(y-1.519)*sn+z*cs-.079];
+  }
   function portrait(p){
-    var y=(p[1]-1.522)*cs+(p[2]+.079)*sn+1.522;
-    return atl('hollowPortrait',.5+(p[0]-.014)/.189,(1.785-y)/.263);
+    var y=(p[1]-1.519)*cs+(p[2]+.079)*sn+1.519;
+    return atl('hollowPortrait',.5+(p[0]-.014)/.183,(1.783-y)/.264);
+  }
+  function mouthHeight(x,y){
+    return y+.013*bell((x-.031)/.018)-.006*bell((x+.027)/.019);
   }
   var across=[-1,-.89,-.74,-.62,-.50,-.39,-.28,-.16,0,.16,.28,.39,.50,.62,.74,.89,1];
   var headSides=across.length+7;
+  var lips=[[.88,.71,.62],[.56,.37,.30],[.19,.11,.10],[.64,.42,.34],[.90,.77,.63]];
   mesh.surface(skullRows.length,headSides,function(i,j){
     var r=skullRows[i],y=r[0],width=r[1];
     if(j>=across.length){
@@ -2404,33 +2428,36 @@ function sculptSprinter(q){
       return head(width*Math.cos(a),y,r[2]*Math.sin(a)-.008);
     }
     var x=width*across[j],z=depth(x,y);
-    if(i>=3&&i<=7)y+=.008*bell((x-.033)/.025)-.002*bell((x+.031)/.014);
+    // Pull one corner upward along the infected cheek. The sides keep the
+    // neutral jaw height, with the labial contour confined to the muzzle.
+    if(i>=3&&i<=7)y=mouthHeight(x,y);
+    if(i===5)z+=.008*bell((x-.015)/.038);
     return head(x,y,z);
-  },{wrap:true,uv:portrait,tag:'sprinter facial landmarks',col:function(p,n,i,j){
-    var lip=[[.83,.68,.60],[.47,.29,.25],[.20,.12,.11],[.58,.40,.33],[.89,.75,.66]][i-3];
-    if(lip&&j<across.length)return mixc([1,1,1],lip,1-smooth(.22,.44,Math.abs(across[j])));
-    return j>=across.length?[.82,.84,.79]:[1,1,1];
+  },{wrap:true,uv:portrait,tag:'contracted cheek and angular jaw',col:function(p,n,i,j){
+    var tone=j>=across.length?[.83,.85,.79]:[.97,.99,.94];
+    return lips[i-3]&&j<across.length?mixc(tone,lips[i-3],1-smooth(.19,.54,Math.abs(across[j]))):tone;
   }});
   [-1,1].forEach(function(side){
-    mesh.tube([head(side*.076,1.626,.000),head(side*.086,1.644,.004),head(side*.086,1.670,-.006)],
-      [[.005,.010],[.010,.012],[.004,.007]],{segs:6,capTop:0,capBot:0,uv:portrait,col:skin,tag:'ear cartilage'});
+    mesh.tube([head(side*.073,1.629,.004),head(side*.083,1.650,.006),head(side*.083,1.672,-.008)],
+      [[.005,.009],[.010,.011],[.004,.007]],{segs:6,capTop:0,capBot:0,uv:portrait,col:skin,tag:'ear cartilage'});
     mesh.surface(4,10,function(i,j){
-      var a=TAU*j/10,r=[1,.72,.31,.001][i],cx=side*.036;
-      var x=cx+(.021-(i>1?.009:0))*Math.cos(a)*r,y=1.665+(.005*Math.sin(a)+.003*side*Math.cos(a))*r;
-      return head(x,y,-.091+.27*(Math.abs(x)-.036)-[.002,.005,.007,.008][i]);
-    },{wrap:true,tag:'orbital rim and iris',col:function(p,n,i){
-      return [[.50,.51,.44],[.20,.24,.21],[.20,.66,.54],[.64,1,.88]][i];
+      var a=TAU*j/10,r=[1,.78,.33,.001][i],u=Math.cos(a),v=Math.sin(a),cx=side*.035;
+      var x=cx+(.021-(i>1?.009:0))*u*r;
+      var y=1.663+(side>0?.002:0)+((side>0?.004:.006)*v+.007*side*u)*r;
+      return head(x,y,-.091+.25*(Math.abs(x)-.035)-[.001,.004,.006,.007][i]);
+    },{wrap:true,tag:'recessed lower eyelid and optic',col:function(p,n,i){
+      return [[.44,.46,.39],[.16,.23,.21],[.18,.54,.46],[.70,1,.89]][i];
     }});
     mesh.surface(2,7,function(i,j){
-      var a=TAU*j/7,r=i?.001:1,x=side*.014+.005*r*Math.cos(a),y=1.629+.0025*r*Math.sin(a);
+      var a=TAU*j/7,r=i?.001:1,x=side*.015+.0045*r*Math.cos(a),y=1.631+.0021*r*Math.sin(a);
       return head(x,y,depth(x,y)-.004);
-    },{wrap:true,tag:'nostril',col:function(p,n,i){return i?[.27,.21,.18]:[.62,.53,.46];}});
+    },{wrap:true,tag:'nostril',col:function(p,n,i){return i?[.25,.19,.18]:[.56,.48,.40];}});
   });
-  for(var tooth=-2;tooth<2;tooth++){
+  for(var tooth=-1;tooth<=2;tooth++){
     mesh.surface(2,2,function(i,j){
-      var x=.008*tooth+(j-.5)*.006,y=1.596+.008*bell((x-.033)/.025)-.004*i;
-      return head(x,y,-.098+.26*Math.abs(x));
-    },{closed:false,flip:true,tag:'subdued enamel',col:[.68,.58,.45]});
+      var x=.009*tooth+(j-.5)*.005,y=1.596-i*(.0037+.0008*Math.abs(tooth));
+      return head(x,mouthHeight(x,y),-.097+.19*Math.abs(x));
+    },{closed:false,flip:true,tag:'chipped enamel',col:[.61,.54,.43]});
   }
   // The two arms already use a different phase in the base Sprinter mesh.
   // Keep that shape language while adding the deltoid, elbow and flexors.
@@ -2447,12 +2474,19 @@ function sculptSprinter(q){
       var row=arm[i],t=row[0],c=Math.cos(a),s=Math.sin(a);
       var center=t<=1?mix3(shoulder,elbow,t):mix3(elbow,wrist,t-1);
       var plane=norm3(cross3(axis,norm3(mix3(up,down,smooth(.8,1.2,t)))));
-      var relief=.008*bell((t-.46)/.26)*bell((s-.77)/.38)
-        +.006*bell((t-1.02)/.14)*bell((s+.95)/.42);
+      var relief=.011*bell((t-.42)/.22)*bell((s-.77)/.36)
+        +.007*bell((t-1.02)/.14)*bell((s+.95)/.42)
+        -.005*bell((t-.96)/.14)*bell((s-.85)/.33)
+        +.005*bell((t-1.37)/.27)*bell((c-.81)/.51);
       return add3(center,add3(mul3(axis,row[1]*c),mul3(plane,(row[2]+relief)*s)));
     }
     mesh.surface(arm.length,cols,function(i,j){return limb(i,TAU*j/cols);},
-      {wrap:true,col:pointColor,uv:skinUV,tag:'sprinter running arm'});
+      {wrap:true,uv:skinUV,tag:'sprinter running arm',col:function(p,n,i,j){
+        var t=arm[i][0],angle=TAU*j/cols;
+        var tendon=.17*bell((t-1.54)/.38)*Math.pow(Math.max(0,Math.sin(angle+.6)),4);
+        var bruiseWeight=.38*bell((t-.98)/.24)*Math.pow(Math.max(0,Math.cos(angle)),3);
+        return mixc(mixc(skin,bruise,bruiseWeight),[.97,.92,.79],tendon);
+      }});
     // Lengthwise infection on the forearm follows the flexors.
     if(back){
       var tendon=[
@@ -2475,18 +2509,25 @@ function sculptSprinter(q){
     mesh.tube([hand(-side*.019,.018,-.006),hand(-side*.040,.044,-.012),hand(-side*.042,.066,-.026)],
       [[.010,.011],[.009,.009],[.005,.006]],{segs:5,capTop:.5,capBot:0,uv:skinUV,col:skin,tag:'opposed thumb'});
   });
-  // A swept keel starts at the raised scapula and trails rearward. The
-  // short second root belongs to the same ridge and leaves the neck clear.
-  var keels=[
-    [[.114,1.434,.107],[.142,1.501,.148],[.178,1.561,.208],[.206,1.601,.286],[.215,1.604,.354]],
-    [[-.056,1.458,.115],[-.068,1.514,.159],[-.076,1.557,.227],[-.084,1.577,.297]]];
-  keels.forEach(function(path,i){
-    var radii=i?[[.031,.021],[.040,.024],[.025,.012],[.002,.002]]:
-      [[.038,.029],[.046,.038],[.039,.028],[.025,.018],[.002,.002]];
-    mesh.tube(path,radii,{segs:low?6:8,capTop:0,capBot:0,tag:'swept scapular keel',uv:mineralUV,
-      col:function(p,n,row,j,t){
-        return mixc(basalt,cyan,smooth(.13,.94,t)*(j%3===1?.65:1));
-      }});
+  // Broad roots conform to the scapula. Each vane tapers to a thin,
+  // swept edge that points back along the stride instead of up from the neck.
+  var vanes=[
+    [[.082,1.454,.084,.034,.021],[.117,1.524,.131,.045,.022],
+      [.146,1.546,.195,.049,.017],[.177,1.520,.284,.036,.011],
+      [.218,1.475,.396,.020,.008],[.230,1.433,.461,.002,.002]],
+    [[-.050,1.454,.086,.029,.018],[-.076,1.497,.129,.036,.018],
+      [-.116,1.498,.196,.034,.014],[-.163,1.471,.283,.019,.009],
+      [-.184,1.408,.353,.002,.002]]];
+  var vaneSides=low?6:8;
+  vanes.forEach(function(rows,index){
+    mesh.surface(rows.length,vaneSides,function(i,j){
+      var r=rows[i],t=i/(rows.length-1),a=TAU*j/vaneSides+.73*t;
+      var x=Math.cos(a)*r[3],crest=Math.sin(a);
+      return [r[0]+x,r[1]+r[4]*crest+.32*x*(index?-.8:1),r[2]+.38*x-.31*r[4]*crest];
+    },{wrap:true,tag:'swept organic scapular vane',uv:mineralUV,col:function(p,n,i,j,t){
+      var ridge=Math.pow(Math.max(0,Math.sin(TAU*j/vaneSides+.73*t)),2);
+      return mixc(basalt,cyan,smooth(.11,.85,t)*(.69+.31*ridge));
+    }});
   });
   return mesh;
 }
@@ -2656,9 +2697,10 @@ function sculptSprinterLeg(q,right){
     var r=stations[i],s=Math.sin(a),c=Math.cos(a);
     var crest=.009*Math.exp(-Math.pow((r[0]-.367)/.123,2))*Math.pow(Math.max(0,c),5);
     var kneecap=.009*Math.exp(-Math.pow((r[0]-.498)/.027,2))*Math.max(0,c);
-    var calf=.011*Math.exp(-Math.pow((r[0]-.350-s*.017)/.050,2))*Math.max(0,-c);
+    var calf=.014*Math.exp(-Math.pow((r[0]-.358-s*.024)/.053,2))*Math.max(0,-c);
+    var achilles=.007*Math.exp(-Math.pow((r[0]-.216)/.069,2))*Math.pow(Math.max(0,-c),7);
     return [(r[1]+pad+calf*.5)*s-.014*smooth(.56,.85,r[0]),r[0]-hip,
-      r[3]-(r[2]+pad+crest+kneecap+calf)*c];
+      r[3]-(r[2]+pad+crest+kneecap+calf+achilles)*c];
   }
   var start=right?7:4,count=stations.length-start;
   // Keep enough skin above the rip to hide the seam in the running pose.
@@ -2668,13 +2710,13 @@ function sculptSprinterLeg(q,right){
       return mixc([.90,.89,.81],[.56,.64,.62],.45*Math.exp(-Math.pow((t-.344)/.062,2))*Math.max(0,c));
     }});
   function cloth(i,j,lining){
-    var a=TAU*j/sides,crease=.008*Math.sin(a*3.2+i*.64),
-      p=shin(start+i,a,.010+crease-lining);
+    var a=TAU*j/sides,crease=.009*Math.sin(a*3.2+i*.83)+.004*Math.cos(a*4.1-i*.45),
+      p=shin(start+i,a,.012+crease-lining);
     // Bring the upper two cloth stations inside the waistband seam.
     var taper=smooth(.706,.851,stations[start+i][0]);
     p[0]-=.022*taper;
     p[2]*=1-.06*taper;
-    if(i===0)p[1]-=.022+.040*(.5+.5*Math.cos(j*2.5+(right?1:2)));
+    if(i===0)p[1]-=.018+.048*(.5+.5*Math.cos(j*2.49+(right?1:2)));
     return p;
   }
   leg.surface(count,sides,function(i,j){return cloth(i,j,0);},
@@ -2688,12 +2730,13 @@ function sculptSprinterLeg(q,right){
       col:function(p,n,i){return i===0||i===4?[.38,.59,.49]:[.29,.85,.69];}});
   }
   var shoe=[
-    [.008,-.170,.061,.047],[.022,-.187,.067,.055],[.041,-.182,.064,.056],[.063,-.161,.059,.052],
+    [.008,-.170,.059,.044],[.023,-.189,.069,.056],[.036,-.186,.066,.055],[.060,-.165,.059,.053],
     [.089,-.127,.056,.048],[.113,-.078,.053,.043],[.142,-.045,.050,.039],
     [.163,-.048,.049,.041],[.177,-.043,.047,.039]];
   leg.surface(shoe.length,sides,function(i,j){
     var a=TAU*j/sides,r=shoe[i],c=Math.cos(a),s=Math.sin(a),e=i<4?.73:1;
-    return [r[3]*sgnpow(s,e)+.005*(1-i/8),r[0]-hip,(c>=0?r[1]:-r[2])*sgnpow(c,e)];
+    var instep=i===4?.008*Math.abs(s):0;
+    return [r[3]*sgnpow(s,e)+.005*(1-i/8),r[0]-hip-instep,(c>=0?r[1]:-r[2])*sgnpow(c,e)];
   },{wrap:true,uv:uvReg('hollowLeather',.94,.92),tag:'low work shoe',col:function(p,n,i,j){
     return i<3?[.24,.25,.24]:i===7?[.70,.63,.52]:[.68,.59,.49];
   }});
