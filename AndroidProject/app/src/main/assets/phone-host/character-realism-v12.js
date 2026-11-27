@@ -789,6 +789,7 @@ function paintAtlas(D, doc) {
   g.setTransform(SC, 0, 0, SC, 0, 0); paintFace(g, D, rnd);
   if(D.refit){paintWalkerSkin(g,D.seed);paintWalkerCloth(g,D.seed); }
   if (D.zombie) { g.save(); g.beginPath(); g.rect(128, 0, 128, 128); g.clip(); g.setTransform(FX * SC, 0, 0, -FY * SC, 192 * SC, 64 * SC); paintZFaceOverlay(g, D, rnd); g.restore(); }
+  if(D.refit)paintWalkerSkull(g,SC,D.seed);
   return c;
 }
 
@@ -823,9 +824,6 @@ function makeHead(D) {
     z -= .045 * F.brow * front * gauss(y - .40, .11) * smooth(.15, .5, front);
     z += .045 * front * (gauss((x - exn) / .2, 1) * gauss((y - eyn) / .14, 1) + gauss((x + exn) / .2, 1) * gauss((y - eyn) / .14, 1));
     x *= 1 - .05 * gauss(y - .38, .22);
-    if(D.refit){var cheek=Math.abs(x);
-      z+=front*.22*gauss((cheek-.56)/.25,1)*gauss((y+.30)/.24,1);
-      z-=front*.11*gauss((cheek-.68)/.20,1)*gauss((y+.04)/.13,1);}
     if (z > 0) z *= 1.07;
     return [x, y, z];
   }
@@ -865,26 +863,8 @@ function buildHeadBase(mb, D, Hd, q) {
   });
   // lips (painted colour comes from the face texture)
   var lf = F.lip, lipY = -.0662, lz = Hd.face(0, lipY, 0)[2];
-  if(D.refit){
-    // Hd.face returns positions in body space. Keep the opening and its edge
-    // on the curved muzzle, including the asymmetric right corner.
-    mb.surface(3,9,function(i,j){
-      var u=j/4-1,open=1-u*u,x=.030*u,y=lipY+.009*u+(i-1)*(.002+.012*open);
-      return Hd.face(x,y,.003);
-    },{col:function(p,n,i,j){return i===1?[.065,.022,.025]:[.25,.087,.077];},tag:'mouth'});
-    for(var tooth=-2;tooth<=2;tooth++){
-      var x=tooth*.008,top=lipY+.007+.007*tooth/2;
-      mb.surface(2,2,function(i,j){return Hd.face(x+(j-.5)*(i?.003:.006),top-i*.005,.005);},
-        {col:[.64,.57,.45],tag:'tooth'});
-    }
-    [-1,1].forEach(function(side){
-      var iris=Hd.face(side*Hd.ex,Hd.ey,.002);
-      mb.ellipsoid(iris,[.006,.004,.003],{lat:4,lon:6,col:[.28,.93,.84],tag:'iris'});
-    });
-  }else{
   mb.ellipsoid([0, lipY + .0035 * lf, lz - .0018], [.0205, .0048 * lf, .0072], { lat: fq, lon: fl, col: [1, 1, 1], uv: uv, tag: 'head' });
   mb.ellipsoid([0, lipY - .0042 * lf, lz - .0012], [.0175, .0054 * lf, .0072], { lat: fq, lon: fl, col: [1, 1, 1], uv: uv, tag: 'head' });
-  }
   // ears
   var ec = mixc(skin, [.85, .42, .38], .12);
   [-1, 1].forEach(function (s) {
@@ -1488,14 +1468,36 @@ function bloomSpike(mb, D, base, dir, len, r, tagN) {
   mb.tube([base, mid, tip], [[r, r * .85], [r * .6, r * .5], [.0015, .0015]], { segs: 4, capBot: 0, capTop: 0, col: function (p, n, i, j, t) { return K(D.bloom, .72 + .5 * t); }, tag: 'bloom', ao: function () { return 1; } });
 }
 // Author the visible Walker against its original (unleaned) anatomical landmarks.
+function paintWalkerSkull(g,scale,seed){
+  var r=RNG(seed);
+  g.save();g.setTransform(scale,0,0,scale,128*scale,0);g.beginPath();g.rect(0,0,128,128);g.clip();
+  g.fillStyle='#c9c4ad';g.fillRect(0,0,128,128);
+  function stain(x,y,rx,ry,color){
+    g.save();g.translate(x,y);g.scale(rx,ry);
+    var v=g.createRadialGradient(0,0,.10,0,0,1);
+    v.addColorStop(0,color);v.addColorStop(1,'rgba(84,72,70,0)');
+    g.fillStyle=v;g.fillRect(-1,-1,2,2);g.restore();
+  }
+  for(var i=0;i<155;i++)stain(r()*128,r()*128,2+r()*7,1+r()*4,i%4?'rgba(92,82,77,.24)':'rgba(230,215,174,.43)');
+  [-1,1].forEach(function(s){stain(64+s*24,54,17,9,'#54555a');stain(64+s*29,82,14,14,'#76685d');});
+  stain(70,99,18,10,'#844a42');
+  function crack(points,col,width){g.strokeStyle=col;g.lineWidth=width;g.beginPath();points.forEach(function(p,i){if(i)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1]);});g.stroke();}
+  var fault=[[101,25],[94,38],[97,47],[88,56],[93,65],[85,75],[87,85],[81,95]];
+  crack(fault,'#5c4945',3.4);crack(fault,'#65a79a',1.35);
+  crack([[93,65],[102,69],[107,78]],'#51837b',1.5);
+  crack([[40,64],[33,74],[35,81],[28,89]],'#76574d',2.0);g.restore();
+}
 function paintWalkerSkin(g,seed){
   var rnd=RNG(seed);
   g.save();g.translate(193,128);g.beginPath();g.rect(0,0,63,32);g.clip();
-  g.fillStyle='#dbcfb8';g.fillRect(0,0,63,32);
+  g.fillStyle='#bebdad';g.fillRect(0,0,63,32);
   for(var i=0;i<120;i++){
     g.fillStyle=i%3?'rgba(89,74,65,.17)':'rgba(250,222,180,.38)';
     g.fillRect(rnd()*63,rnd()*32,1+rnd()*5,1+rnd()*2);
   }
+  g.strokeStyle='#718982';g.lineWidth=1.4;
+  g.beginPath();g.moveTo(11,0);g.lineTo(22,9);g.lineTo(21,14);g.lineTo(32,21);g.lineTo(35,32);g.stroke();
+  g.strokeStyle='#79a79b';g.lineWidth=.7;g.beginPath();g.moveTo(21,14);g.lineTo(29,11);g.lineTo(34,4);g.stroke();
   for(var j=0;j<8;j++){
     var x=rnd()*62,y=rnd()*26;
     g.beginPath();g.moveTo(x,y);g.lineTo(x-2,y+3);g.lineTo(x-1,y+6);
@@ -1527,53 +1529,214 @@ function finishWalkerSurface(mb){
 function paintWalkerCloth(g,seed){
   var r=RNG(seed),w=128;
   g.save();g.beginPath();g.rect(0,0,w,w);g.clip();
-  g.fillStyle='rgba(133,99,82,.53)';g.fillRect(0,0,w,w);
+  g.fillStyle='rgba(112,99,92,.62)';g.fillRect(0,0,w,w);
   for(var i=0;i<26;i++){
     var x=r()*w,y=r()*w,len=9+r()*36;
     g.fillStyle=i%3?'rgba(45,35,33,.44)':'rgba(184,154,122,.45)';
     g.beginPath();g.moveTo(x,y);g.lineTo(x+len,y-5);g.lineTo(x+len*.3,y+3);g.fill();
   }
   for(var k=0;k<320;k++){g.fillStyle=k%2?'rgba(220,198,167,.23)':'rgba(24,26,24,.34)';g.fillRect(r()*w,r()*w,1+r()*2,1);}
+  // Broad oxidised seams, warp/weft and shadow underneath the bias fold.
+  for(var y=0;y<128;y+=2){g.fillStyle=y%4?'rgba(27,26,25,.055)':'rgba(222,211,188,.045)';g.fillRect(0,y,128,1);}
+  for(var x=0;x<128;x+=3){g.fillStyle='rgba(211,203,179,.055)';g.fillRect(x,0,1,128);}
+  for(var x=9;x<128;x+=34){g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+9,42,x-14,78,x+4,128);g.strokeStyle='rgba(49,40,36,.65)';g.lineWidth=3;g.stroke();
+    g.strokeStyle='rgba(190,170,142,.6)';g.lineWidth=.85;g.stroke();}
   for(var j=0;j<128;j+=5){g.fillStyle='#977e67';g.fillRect(10,j,1,3);g.fillRect(13,j+1,1,3);}
   g.restore();
 }
-function walkerChest(mb,D,zf){
-  // A recessed maroon opening follows the ribs round the ribcage.
-  function chestZ(x,y){return zf(y)-.020+.067*Math.pow(Math.abs(x)/.136,2);}
-  mb.surface(7,9,function(i,j){var y=1.105+i*.044,u=j/4-1,x=.008+u*(.065+.062*Math.sin(Math.PI*(i+.7)/8));
-    return [x,y+.011*Math.sin(2*j+i),chestZ(x,y)];},
-    {tag:'chestOpening',col:function(p,n,i,j){return (i+j)%3?[.37,.094,.085]:[.20,.043,.046];}});
-  for(var r=0;r<4;r++){
-    var y=1.328-r*.047,w=.139-r*.009,path=[],radii=[];
-    for(var k=-3;k<=3;k++){var u=k/3,x=w*u,yy=y+.018*u*u+.009*u;
-      path.push([x,yy,chestZ(x,yy)-.009]);radii.push([.012-.004*Math.abs(u),.009]);}
-    mb.tube(path,radii,{segs:5,col:function(p,n,i){return i===0||i===6?[.51,.36,.26]:[.83,.74,.58];},tag:'rib'});
-  }
+// Body-space landmarks, metres, before the existing hip lean. Front faces -Z.
+// Author a panel in its own pattern coordinates. The hem is cut in pattern
+// space; darts and overlapping silhouettes therefore survive atlas filtering.
+function walkerPattern(mb,rows,cols,point,tint,tag,reverse){
+  mb.surface(rows,cols,function(i,j){return point(i/(rows-1),j/(cols-1));},
+    {closed:false,flip:!!reverse,tag:tag,col:tint,
+     uv:function(p,n,i,j,t,u){return atl('cloth',.04+.92*j/(cols-1),.04+.92*t);}});
 }
-function walkerShirt(mb){
-  function panel(rows, start, end, torn){
-    mb.surface(rows.length,9,function(i,j){
-      var r=rows[i], a=start+(end-start)*j/8;
-      var cut=i===0&&torn?[.008,-.061,.018,-.029,-.088,.017,-.04,-.012,.009][j]:0;
-      return [Math.sin(a)*r[1],r[0]+cut,-Math.cos(a)*r[2]];
-    },{col:function(p,n,i,j){return K(i===0?[1.12,1.02,.87]:[.99,.94,.87],.92+.12*Math.cos(j*2+i));},closed:false,uv:uvCloth(.92,.94,false,[0,0]),tag:'shirt'});
+function sculptWalker(D,q){
+  var mb=new MB(), hide=[.65,.62,.51], shadow=[.32,.34,.29], ash=[.45,.46,.40],
+      bone=[.78,.71,.55], gum=[.43,.14,.13], dark=[.13,.075,.07],
+      cloth=[.89,.85,.76], lining=[.53,.50,.45], teal=[.12,.84,.76];
+  function tube(points,radii,tint,segments,tag,uv){
+    mb.tube(points,radii,{segs:q<.5?Math.max(4,segments-2):segments,col:tint,tag:tag,uv:uv,capBot:0,capTop:0});
   }
-  panel([[.895,.217,.153],[1.02,.153,.125],[1.23,.205,.155],[1.402,.219,.146],[1.455,.191,.117]],-3.20,-.49,true);
-  panel([[.92,.216,.155],[1.03,.154,.126],[1.235,.211,.157],[1.402,.222,.147],[1.455,.192,.118]],.84,3.14,true);
+  // Four corners in perimeter order. Orient by anatomical exterior direction,
+  // rather than treating a shallow open patch as a closed volume.
+  function patch(a,b,c,d,tint,out,tag,uv){
+    var normal=cross3(sub3(d,a),sub3(b,a));
+    mb.surface(2,2,function(i,j){return i?(j?c:d):(j?b:a);},{
+      closed:false,flip:dot3(normal,out)<0,col:tint,tag:tag,uv:uv});
+  }
+  function ball(p,r,tint,tag){mb.ellipsoid(p,r,{lat:4,lon:7,col:tint,tag:tag});}
+  // Atlas-mapped flesh follows the tissue surface, including around the flanks.
+  function skinUV(p,n,i,j,t,u){return atl('walkerSkin',.04+.91*u,.04+.91*t);}
+  function bodyUV(p){return atl('cloth',.5+p[0]*1.45,.96-(p[1]-.77)*1.2);}
+  function skull(x,y,z){return [x-.013+(y-1.64)*.065,y+x*.085,z-.044];}
+  var skullFaces=[],junctions=new Map();
+  function faceUVLocal(p){return atl('face',.5+(p[0]+.013)/.22,(1.786-p[1])/.251);}
+  function skullFace(points,tint){
+    var corners=points.map(function(p){
+      var world=skull.apply(null,p),key=world.join('|'),node=junctions.get(key);
+      if(!node){node={point:world,sum:[0,0,0],count:0};junctions.set(key,node);}
+      return node;
+    });
+    var center=mul3(corners.reduce(function(sum,c){return add3(sum,c.point);},[0,0,0]),.25);
+    corners.forEach(function(c){c.sum=add3(c.sum,center);c.count++;});
+    skullFaces.push({corners:corners,center:center,tint:tint});
+  }
+  function finishSkull(){
+    skullFaces.forEach(function(f){
+      var nodes=f.corners;
+      function rounded(c){return add3(mul3(c.point,.83),mul3(c.sum,.17/c.count));}
+      for(var i=0;i<4;i++){
+        var v=rounded(nodes[i]),b=rounded(nodes[(i+1)%4]),d=rounded(nodes[(i+3)%4]);
+        patch(v,mul3(add3(v,b),.5),f.center,mul3(add3(v,d),.5),f.tint,[0,0,-1],'facial plane',faceUVLocal);
+      }
+    });
+    // Smooth coincident facial corners even across atlas and colour seams.
+    var normals=new Map(),keys=[];
+    mb.tag.forEach(function(tag,i){if(tag!=='facial plane')return;
+      var key=mb.P.slice(i*3,i*3+3).map(function(v){return Math.round(v*1e5);}).join(':');
+      keys[i]=key;normals.set(key,add3(normals.get(key)||[0,0,0],mb.N.slice(i*3,i*3+3)));
+    });
+    keys.forEach(function(key,i){var n=norm3(normals.get(key));for(var k=0;k<3;k++)mb.N[3*i+k]=n[k];});
+  }
+  // Named planes share landmarks from the jaw hinge up to the temple. The
+  // aperture between inner lids remains recessed under an overhanging brow.
   [-1,1].forEach(function(s){
-    // Frayed fabric draped over the deltoid; the fold leads into the spike root.
-    mb.surface(3,8,function(i,j){
-      var a=-1.4+j*.41,t=i/2,tip=[.01,.055,.015,.074,.03,.061,.018,.044][j];
-      return [s*(.147+t*.131+.015*Math.cos(a)),1.471-.048*t-tip*t*t+.021*Math.cos(a),-.012+(.081+.015*t)*Math.sin(a)-.051*t];
-    },{tag:'shoulderTear',col:function(p,n,i,j){return K([.80,.70,.60],.81+.20*Math.cos(j*2));},uv:uvCloth(.68,.46,false,[.09,.25])});
-    // Folded collar follows the neck down into the open chest.
-    var points=[[.037,1.533,-.052],[.118,1.484,-.100],[.148,1.405,-.112],[.081,1.367,-.154],[.049,1.452,-.133]];
-    mb.surface(2,5,function(i,j){var p=points[j];return i?[s*p[0],p[1],p[2]]:[s*.062,1.481,-.109];},
-      {col:[.78,.70,.61],uv:uvCloth(.55,.5,false,[.2,.2]),tag:'lapel'});
-
+    function P(x,y,z){return [s*x,y,z];}
+    var crown=P(.062,1.795,.004),temple=P(.103,1.72,-.015),ear=P(.105,1.647,.013),
+      hinge=P(.087,1.593,-.007),chin=P(.044,1.548,-.076),menton=P(0,1.542,-.091),
+      cheek=P(.083,1.661,-.083),hollow=P(.061,1.608,-.058),corner=P(.044,1.601,-.102),
+      nose=P(.017,1.644,-.119),root=P(.011,1.691,-.098),inner=P(.014,1.678,-.103),
+      outer=P(.075,1.692,-.086),lid=P(.041,1.690,-.106),under=P(.043,1.670,-.097),
+      ridge=P(.051,1.712,-.105),bridge=P(0,1.703,-.100),fore=P(0,1.774,-.077);
+    [[fore,crown,temple,ridge],[bridge,fore,ridge,root],[root,ridge,outer,lid],
+     [ridge,temple,cheek,outer],[outer,cheek,hollow,under],[under,hollow,nose,inner],
+     [temple,ear,hinge,cheek],[cheek,hinge,chin,hollow],[hollow,chin,corner,nose],
+     [chin,menton,P(0,1.571,-.100),corner]].forEach(function(f,i){
+        skullFace(f,[hide,ash,shadow,hide,hide,shadow,ash,shadow,hide,ash][i]);});
+    skullFace([inner,lid,outer,under],[.095,.13,.115]);
+    var eye=skull(s*.042,1.682,-.104);
+    ball(eye,[.011,.006,.005],teal,'iris');
+    skullFace([P(0,1.696,-.101),root,nose,P(0,1.642,-.135)],hide);
+    skullFace([P(0,1.642,-.135),nose,P(.024,1.631,-.100),P(0,1.634,-.114)],shadow);
+    skullFace([P(0,1.634,-.114),nose,corner,P(0,1.614,-.112)],ash);
+    skullFace([P(0,1.614,-.112),corner,P(.037,1.583,-.099),P(0,1.573,-.102)],dark);
+    skullFace([P(0,1.573,-.102),P(.037,1.583,-.099),corner,chin],gum);
+    for(var i=0;i<3;i++){var x=.006+i*.012,y=1.609-i*.002;
+      skullFace([P(x-.004,y,-.119+i*.002),P(x+.004,y,-.119+i*.002),P(x+.002,y-.009,-.118+i*.002),P(x-.003,y-.007,-.118+i*.002)],bone);}
+    // Eyelids wrap the globe and tuck under the brow. The nostril and lip
+    // follow the tilted skull so their edges do not float in side view.
+    function ridgeLine(coords,sizes,color,tag){
+      tube(coords.map(function(v){return skull(s*v[0],v[1],v[2]);}),sizes.map(function(v){return [v,v*.72];}),color,5,tag,faceUVLocal);
+    }
+    ridgeLine([[.013,1.678,-.103],[.030,1.686,-.111],[.049,1.688,-.110],[.065,1.686,-.098],[.075,1.691,-.087]],
+      [.002,.0035,.004,.003,.0015],shadow,'orbital rim');
+    ridgeLine([[.017,1.677,-.102],[.040,1.674,-.108],[.062,1.678,-.099],[.073,1.686,-.089]],
+      [.002,.003,.003,.0015],hide,'lower eyelid');
+    ridgeLine([[.002,1.636,-.124],[.010,1.634,-.127],[.018,1.635,-.116],[.022,1.641,-.110]],
+      [.002,.003,.0035,.002],[.22,.185,.15],'nostril');
+    ridgeLine([[0,1.611,-.112],[.015,1.606,-.115],[.030,1.603,-.109],[.045,1.601,-.101]],
+      [.003,.004,.004,.002],gum,'upper lip');
+    var pinna=skull(s*.100,1.65,.001);
+    ball(pinna,[.014,.029,.016],hide,'ear');
+    ball(add3(pinna,[s*.012,.001,-.002]),[.004,.017,.009],shadow,'ear bowl');
+    var back=P(.073,1.691,.063),nape=P(.048,1.594,.052);
+    [ [crown,P(0,1.78,.086),back,temple],[temple,back,nape,ear],[ear,nape,chin,hinge],
+      [back,P(0,1.78,.086),P(0,1.61,.080),nape] ].forEach(function(f){patch.apply(null,f.map(function(p){return skull.apply(null,p);}).concat([ash,[s,.1,.8],'scalp',skinUV]));});
   });
+  finishSkull();
+  // Low knit brim with a lateral sag; several facets span each fabric fold.
+  var hat=[{y:1.715,rx:.101,rz:.102},{y:1.721,rx:.111,rz:.108},{y:1.753,rx:.113,rz:.110},
+    {y:1.758,rx:.105,rz:.104},{y:1.791,rx:.098,rz:.098},{y:1.814,rx:.074,rz:.080},{y:1.826,rx:.036,rz:.045},{y:1.828,rx:.001,rz:.001}];
+  mb.surface(hat.length,20,function(i,j){var h=hat[i],a=j*TAU/20,fold=1+.025*Math.cos(6*a+.6*i);
+    return skull(h.rx*Math.sin(a)*fold-.004*i,h.y+.012*Math.sin(a)-.009*Math.cos(a),-.006-h.rz*Math.cos(a)*fold);
+  },{wrap:true,col:function(p,n,i,j){return K([.46,.385,.33],(i===3?.68:.96)+.11*Math.cos(j*1.85));},uv:uvReg('knit',.98,.98),tag:'beanie'});
+
+  tube([[.006,1.411,.014],[-.014,1.50,-.009],[-.012,1.602,-.065]],[[.087,.076],[.069,.060],[.050,.053]],hide,10,'neck',skinUV);
+  // Asymmetric lean and a narrow waist support two separately opening jacket skirts.
+  var rows=[[.777,.167,.105,.00],[.90,.185,.125,.00],[1.03,.154,.108,-.004],[1.16,.184,.133,-.014],
+    [1.31,.224,.148,-.018],[1.414,.252,.137,-.017],[1.473,.205,.120,-.018],[1.503,.085,.074,-.013]];
+  function flank(i,a,pad){var r=rows[i];return [r[3]+Math.sin(a)*(r[1]+pad),r[0]+.019*Math.sin(a)*i/7,-Math.cos(a)*(r[2]+pad)];}
+  mb.surface(8,18,function(i,j){return flank(i,j*TAU/18,0);},{wrap:true,col:function(p,n,i,j){return i<3?lining:(i<6&&Math.cos(j*TAU/18)>.45?gum:ash);},uv:skinUV,tag:'trunk'});
+  [-1,1].forEach(function(s){
+    mb.surface(8,13,function(i,j){var u=j/12,edges=s===1?[.68,.81,.62,.77,.97,.72,.59,.65]:[.16,.29,.43,.64,.82,.57,.33,.55],
+      a=s*(edges[i]+(Math.PI-edges[i])*u),p=flank(i,a,.011+.010*Math.sin(17*u+i*.8));
+      if(i===0)p[1]-=(s===1?.035:.085)+(.5+.5*Math.cos(j*2.7))*.065;
+      if(i===1)p[1]-=.035*Math.sin(5*u);return p;
+    },{closed:false,flip:s<0,col:function(p,n,i,j){return K(cloth,(i<2?.77:.94)+.22*Math.sin(j*2.2+i*.9));},uv:bodyUV,tag:'torn field coat'});
+    // A turned-back front facing terminates in two differing collar points.
+    var A=[s*.073,1.504,-.075],B=[s*.152,1.452,-.130],C=[s*.106,1.345,-.157],
+      E=[s*.062,1.291-(s<0?.047:0),-.157],F=[s*.084,1.412,-.157];
+    patch(A,B,C,F,[.62,.52,.44],[0,0,-1],'lapel',bodyUV);
+    patch(A,F,E,[s*.045,1.405,-.139],[.85,.75,.64],[0,0,-1],'lapel fold',bodyUV);
+    // Remains of a storm jacket: the intact right placket and a torn left
+    // chest leaf have different necklines, lengths and silhouettes.
+    walkerPattern(mb,5,9,function(v,u){
+      var outer=.207-.052*Math.pow(2*v-1,2),inside=s>0?.076+.047*v:.025+.10*v;
+      var x=inside+(outer-inside)*u,fold=.012*Math.sin(3*Math.PI*u+.7*v)*(1-.35*v);
+      var y=1.467-.426*v-.045*u+.026*Math.sin(Math.PI*u);
+      if(v===1)y-=.055*(.5+.5*Math.cos(19*u+s))+(s<0?.054:0);
+      return [s*x-.012,y,-.173+.065*u*u+fold+.009*Math.cos(8*v+u)];
+    },function(p,n,i,j){return K([.85,.78,.70],.87+.17*Math.cos(j*2.2+i*.6));},'storm jacket',s<0);
+    // Two biased sleeve layers sweep from the collar seam over the upper arm.
+    for(var layer=0;layer<2;layer++)walkerPattern(mb,3,10,function(v,u){
+      var a=-1.63+3.49*u,extent=(.080+.034*layer)*v;
+      var torn=v===1?.033*(.5+.5*Math.sin(u*30+s*2+layer*3)):0;
+      return [s*(.151+.103*v+.024*layer+.049*Math.cos(a)),
+        1.489+.022*s-.053*v-.039*layer-torn-.033*(1-Math.cos(a)),
+        -.023+(.067+extent)*Math.sin(a)-.037*v];
+    },function(p,n,i,j){return K([.84,.80,.73],(i===3?.82:.98)+.17*Math.sin(j*1.9+i));},'split shoulder seam',s>0);
+    // Spiral rib arcs reconnect to the flanks, with a short irregular break at the sternum.
+    for(var k=0;k<4;k++){var y=1.335-k*.047,w=.169-k*.006,pts=[],rr=[];
+      for(var j=0;j<6;j++){var u=j/5;pts.push([s*(.004+w*u)-.012,y+.030*u*u-.016*Math.sin(Math.PI*u)+s*(.003+.007*Math.sin(k)),
+        -.159+.095*u*u-.014*Math.sin(Math.PI*u)]);rr.push([.011-.003*u,.010-.002*u]);}
+      tube(pts,rr,function(p,n,i){return mixc(k%2?bone:[.72,.61,.48],gum,.44*Math.abs(i-2.5)/2.5);},5,'costal arch');}
+    var shoulder=[s*.224,1.433+s*.020,-.002],elbow=s>0?[.353,1.283,-.177]:[-.345,1.18,-.055],
+      wrist=s>0?[.268,1.345,-.425]:[-.36,.985,-.184],dir=norm3(sub3(wrist,elbow));
+    var arm=[shoulder,add3(shoulder,mul3(sub3(elbow,shoulder),.22)),add3(shoulder,mul3(sub3(elbow,shoulder),.67)),elbow,
+      add3(elbow,mul3(sub3(wrist,elbow),.24)),add3(elbow,mul3(sub3(wrist,elbow),.61)),wrist];
+    tube(arm,[[.068,.070],[.083,.084],[.064,.068],[.049,.051],[.060,.053],[.043,.040],[.030,.028]],hide,10,'anatomical arm',skinUV);
+    // Sleeve wedges lie on the deltoid and tear along the exposed biceps.
+    mb.surface(4,12,function(i,j){var a=TAU*j/12,t=[0,.18,.48,.68][i]+(i===3?.28*(.5+.5*Math.sin(j*2.6+s)):0),
+      c=add3(shoulder,mul3(sub3(elbow,shoulder),t)),r=[.065,.089,.081,.070][i];
+      return [c[0]+r*Math.sin(a),c[1]+.023*Math.cos(a),c[2]-r*Math.cos(a)];},
+      {wrap:true,col:function(p,n,i,j){return K(cloth,.80+.22*Math.cos(j*1.25+i));},uv:bodyUV,tag:'sleeve'});
+    for(var band=0;band<3;band++){
+      var center=add3(wrist,mul3(dir,-.022-.020*band)),r=.035+.003*band;
+      tube([add3(center,mul3(dir,-.016)),add3(center,mul3(dir,.013))],[[r,r*.88],[r+.002,r*.95]],
+        band===1?[.52,.46,.37]:[.67,.60,.47],8,'rag binding',uvReg('grain',.75,.78));
+    }
+    var palm=[wrist,add3(wrist,mul3(dir,.031)),add3(wrist,mul3(dir,.068))];
+    tube(palm,[[.032,.030],[.050,.030],[.049,.021]],hide,9,'hand',skinUV);
+    for(var f=0;f<5;f++){var thumb=f===4,l=thumb?.059:[.083,.094,.087,.067][f],
+      start=add3(thumb?palm[1]:palm[2],[(thumb?-s*2.25:(f-1.5))*.022,0,0]),
+      guide=norm3(add3(dir,[thumb?-s*.9:(f-1.5)*.14,-.12,0]));
+      var finger=[start,add3(start,add3(mul3(guide,l*.37),[0,.005,0])),add3(start,add3(mul3(guide,l*.77),[0,-.013,0])),add3(start,add3(mul3(guide,l*.90),[0,-.041,.005]))];
+      tube(finger,[[.014,.014],[.014,.012],[.011,.010],[.005,.006]],function(p,n,i){return i===3?bone:hide;},6,'digit',skinUV);}
+    // Paired extensor tendons follow the flexed forearm onto the knuckles.
+    for(var tendon=0;tendon<2;tendon++){
+      var line=[.22,.48,.78,.98].map(function(t,i){
+        return add3(add3(elbow,mul3(sub3(wrist,elbow),t)),[s*(tendon?.011:-.012),.012,-[.045,.045,.033,.028][i]]);
+      });
+      tube(line,[[.009,.004],[.010,.005],[.007,.004],[.004,.003]],tendon?ash:gum,4,'exposed tendon',skinUV);
+    }
+    var spikeRoot=[s*(s>0?.194:.226),1.421+.018*s,.060];
+    bloomSpike(mb,D,spikeRoot,[s*(s>0?.55:.78),1,.10],s>0?.243:.181,.032);
+    for(var k=0;k<3;k++){var p=add3(spikeRoot,[s*(k-1)*.035,-.009,-.038]);
+      tube([p,add3(p,[s*.016,.036,-.005]),add3(spikeRoot,[s*.023,.059,.006])],[[.024,.020],[.019,.017],[.009,.011]],k===1?gum:shadow,5,'scar ridge',skinUV);}
+    var hip=[s*.166,.926,-.082];
+    mb.box(hip,[.080,.115,.061],{rot:[.1,-s*.55,s*.12],taper:[.92,.85],col:[.37,.30,.24],uv:uvPlanar('grain'),tag:'tool pocket'});
+  });
+  tube([[-.009,1.379,-.143],[-.014,1.334,-.163],[-.017,1.260,-.165],[-.010,1.201,-.157]],
+    [[.023,.012],[.020,.009],[.013,.008],[.006,.005]],[.59,.43,.33],7,'sternum');
+  var belt=[{y:.90,rx:.190,rz:.127}];
+  belt.push({y:.952,rx:.182,rz:.124});mb.loft(belt,{segs:16,col:[.24,.204,.17],uv:uvPlanar('grain'),tag:'belt'});
+  mb.box([-.023,.93,-.128],[.069,.041,.012],{col:[.52,.47,.36],tag:'belt clasp'});
+  return mb;
 }
 function buildZombie(D, q) {
+  if(D.refit){var mb=sculptWalker(D,q),lean=ZLEAN.walker;}else{
   var t = D.ztype, lean = ZLEAN[t], mb = new MB(), Hd = makeHead(D), b = D.build, rnd = D.rnd, G = K_GRAIN;
   var big = t === 'brute', thin = t === 'sprinter', sp = t === 'spitter', ragC = [1, 1, 1], skinC = D.skin, fleshC = D.flesh, boneC = D.bone;
   var cl = function (shade) { return function (p) { var v = shade(p); return [v, v, v]; }; };
@@ -1581,82 +1744,35 @@ function buildZombie(D, q) {
   var segs = QS(8, 11, q);
   // torso: ragged cloth over a hollow chest
   var torsoSecs = [{ y: .775, rx: .19 * b.hp, rz: .118, n: 2.4 }, { y: .9, rx: .185 * b.hp, rz: .117 }, { y: 1.02, rx: .15 * b.wa, rz: .098 * Math.min(1.2, b.wa) }, { y: 1.16, rx: .168 * b.ch, rz: .106 * b.ch }, { y: 1.3, rx: .19 * b.ch * b.sh, rz: .115 * b.ch }, { y: 1.4, rx: .2 * b.sh, rz: .108 }, { y: 1.46, rx: .18 * b.sh, rz: .092 }, { y: 1.505, rx: .1, rz: .078 }, { y: 1.54, rx: .06, rz: .06 }];
-  if(D.refit){
-    var widths=[.173,.180,.148,.180,.216,.222,.194,.100,.060];
-    torsoSecs.forEach(function(row,i){row.rx=widths[i];});
-  }
   mb.loft(torsoSecs, { segs: segs, seam: PI, capBot: .3, capTop: .4, col: thin ? function (p) { return mulc(skinC, .95); } : function (p) { var y = p[1], v = (.72 + .16 * smooth(.78, 1.1, y)) * (1 - .12 * gauss((y - 1.02) / .06) * Math.max(0, Math.sin(p[0] * 70))) * (1 - .1 * gauss((y - 1.2) / .15) * Math.max(0, Math.sin(p[0] * 38 + y * 30))); var st = Math.max(0, Math.sin(p[0] * 17 + y * 9) * Math.sin(y * 23 - p[0] * 11)); var c = [v, v, v]; return mixc(c, [.3, .08, .06], .55 * st * st * smooth(.9, 1.4, y)); }, uv: thin ? undefined : cu(.86, .7, false), tag: 'torso',
     wob: function (tt, bb) { return 1 + .03 * Math.sin(bb * 5 + tt * 13) + .02 * Math.sin(bb * 11 - tt * 7); } });
   // torn shirt for the lean one; exposed ribs on the rest
   if (thin) { mb.loft([{ y: 1.12, rx: .16, rz: .105 }, { y: 1.3, rx: .185, rz: .118 }, { y: 1.41, rx: .196, rz: .11 }], { segs: segs, seam: PI, capBot: 0, capTop: 0, col: cl(function () { return .7; }), uv: cu(.8, .3, false), tag: 'rag', wob: function (tt, bb) { return 1.012 + .03 * Math.sin(bb * 6 + tt * 9) * (1 + Math.cos(bb)); } }); }
   var zf = function (y) { return -(lerpSecs(torsoSecs, y, 'rz')); };
-  if(D.refit)walkerChest(mb,D,zf);
-  else {mb.box([.03, 1.25, zf(1.25) - .003], [.12 * b.ch, .12, .006], { rot: [0, 0, .25], col: fleshC, tag: 'flesh', taper: [.9, 1] }); mb.box([.06, 1.2, zf(1.2) - .004], [.08 * b.ch, .1, .006], { rot: [0, 0, -.4], col: mulc(fleshC, .6), tag: 'flesh' }); mb.box([-.05, 1.29, zf(1.29) - .004], [.06, .05, .006], { rot: [0, 0, .7], col: mulc(fleshC, .75), tag: 'flesh' });}
+  mb.box([.03, 1.25, zf(1.25) - .003], [.12 * b.ch, .12, .006], { rot: [0, 0, .25], col: fleshC, tag: 'flesh', taper: [.9, 1] }); mb.box([.06, 1.2, zf(1.2) - .004], [.08 * b.ch, .1, .006], { rot: [0, 0, -.4], col: mulc(fleshC, .6), tag: 'flesh' }); mb.box([-.05, 1.29, zf(1.29) - .004], [.06, .05, .006], { rot: [0, 0, .7], col: mulc(fleshC, .75), tag: 'flesh' });
   for (var rg = 0; rg < 7; rg++) { var rx = (rg - 3) * .05 * b.hp, rl = .1 + rnd() * .12; mb.box([rx, .9 - rl / 2 + .02, zf(.9) - .006 + Math.abs(rx) * .12], [.034, rl, .004], { rot: [(rnd() - .5) * .3, 0, (rnd() - .5) * .3], col: cl(function () { return .6; }), uv: cu(.1, .1, false), tag: 'tatter' }); }
-  for (var rb = 0; !D.refit && rb < 4; rb++) { var ry = 1.33 - rb * .045, rw = (.1 - rb * .004) * b.ch; mb.tube([[-rw, ry, zf(ry) + .006], [-rw * .5, ry - .004, zf(ry) - .006], [0, ry - .006, zf(ry) - .007], [rw * .5, ry - .004, zf(ry) - .006], [rw, ry, zf(ry) + .006]], [[D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045], [D.refit ? .009:.0045, D.refit ? .008:.0045]], { segs: 4, capBot: 0, capTop: 0, col: boneC, tag: 'bone', ao: function () { return 1; } }); }
-  mb.loft([{ y: .93, rx: D.refit ? .178 : .19 * b.hp, rz: .124 }, { y: .99, rx: D.refit ? .173 : .187 * b.hp, rz: .122 }], { segs: segs, capBot: .1, capTop: .1, col: cl(function () { return .5; }), uv: cu(.5, .1, false), tag: 'belt', seam: PI });
+  for (var rb = 0; rb < 4; rb++) { var ry = 1.33 - rb * .045, rw = (.1 - rb * .004) * b.ch; mb.tube([[-rw, ry, zf(ry) + .006], [-rw * .5, ry - .004, zf(ry) - .006], [0, ry - .006, zf(ry) - .007], [rw * .5, ry - .004, zf(ry) - .006], [rw, ry, zf(ry) + .006]], [[.0045, .0045], [.0045, .0045], [.0045, .0045], [.0045, .0045], [.0045, .0045]], { segs: 4, capBot: 0, capTop: 0, col: boneC, tag: 'bone', ao: function () { return 1; } }); }
+  mb.loft([{ y: .93, rx: .19 * b.hp, rz: .124 }, { y: .99, rx: .187 * b.hp, rz: .122 }], { segs: segs, capBot: .1, capTop: .1, col: cl(function () { return .5; }), uv: cu(.5, .1, false), tag: 'belt', seam: PI });
   // arms: reaching, cloth sleeve to the elbow then wasted skin
   var J = { walker: [[.22, 1.43, 0, .3, 1.3, -.2, .22, 1.4, -.46], [-.22, 1.43, 0, -.31, 1.22, -.12, -.24, 1.05, -.34]], sprinter: [[.2, 1.42, 0, .23, 1.2, .1, .2, 1.0, -.12], [-.2, 1.42, 0, -.26, 1.28, -.2, -.2, 1.2, -.46]], brute: [[.3, 1.45, 0, .4, 1.2, -.12, .36, .98, -.28], [-.3, 1.45, 0, -.42, 1.28, -.1, -.38, 1.1, -.32]], spitter: [[.2, 1.42, 0, .26, 1.25, -.15, .2, 1.2, -.4], [-.2, 1.42, 0, -.26, 1.25, -.15, -.2, 1.18, -.38]] }[t];
-   var rk = b.arm * 1.22;
+   var rk = b.arm * (big ? 1 : 1) * 1.22;
   J.forEach(function (a, ai) {
-    var S = [a[0]*(D.refit ? 1.12:1), a[1], a[2]], E = [a[3], a[4], a[5]], W = [a[6], a[7], a[8]], side = ai ? -1 : 1;
-    if(D.refit){
-      // Retain the two native UV draws in their original deterministic sequence.
-      cu(.2,.2,false);
-      var clothUV=cu(.3,.4,true);
-      var sections=[[1.45,.188,-.060,.037,.052],[1.422,.214,-.064,.068,.072],
-        [1.361,.239,-.095,.061,.065],[1.302,.264,-.133,.049,.056],[1.257,.286,-.161,.042,.044]];
-      mb.loft(sections.map(function(r){
-        var t=(1.45-r[0])/.193;
-        return {y:S[1]+.025+(E[1]-S[1]-.025)*t,cx:side*(r[1]+.035*(1-t))+(E[0]-side*.286)*t,
-          cz:S[2]+(-.060-r[2])/.101*(E[2]-S[2]),rx:r[3]*1.22,rz:r[4]*1.16};
-      }).reverse(),{segs:9,capBot:0,capTop:.25,col:[.86,.85,.80],uv:clothUV,tag:'sleeve'});
-      var path=[E,add3(E,mul3(sub3(W,E),.21)),add3(E,mul3(sub3(W,E),.58)),W];
-      mb.tube(path,[[.041,.044],[.049,.051],[.039,.041],[.030,.029]],
-        {segs:8,capBot:0,capTop:0,col:D.skin,uv:uvReg('walkerSkin',.98,.98),tag:'skin'});
-    }else{
+    var S = [a[0], a[1], a[2]], E = [a[3], a[4], a[5]], W = [a[6], a[7], a[8]], side = ai ? -1 : 1;
     mb.ellipsoid(S, [.06 * rk, .058 * rk, .058 * rk], { lat: 5, lon: 7, col: thin ? skinC : [.75, .75, .75], uv: thin ? undefined : cu(.2, .2, false), tag: 'shoulder' });
     mb.tube([S, add3(S, mul3(sub3(E, S), .5)), E], [[.052 * rk, .05 * rk], [.047 * rk, .045 * rk], [.042 * rk, .04 * rk]], { segs: 7, seamDir: [-side, 0, .2], col: thin ? mulc(skinC, .95) : cl(function () { return .78; }), uv: thin ? undefined : cu(.3, .4, true), tag: 'sleeve', capBot: .1, capTop: .1, wob: function (tt, bb) { return 1 + .04 * Math.sin(tt * 15 + bb * 2); } });
-    mb.tube([E, add3(E, mul3(sub3(W, E), .5)), W], [[.04 * rk, .038 * rk], [.034 * rk, .032 * rk], [.03 * rk, .028 * rk]], { segs: 7, col: function (p, n, i, j, tt) { var vn = Math.max(0, Math.sin(j * 2.3 + tt * 9)); return mixc(mixc(skinC, fleshC, .25 * smooth(.3, 1, tt)), mulc(D.bloom, .45), .28 * vn * vn); }, uv:D.refit ? uvReg('walkerSkin',.98,.98):undefined, tag: 'skin', capBot: .1, capTop: .1 });
-    }
+    mb.tube([E, add3(E, mul3(sub3(W, E), .5)), W], [[.04 * rk, .038 * rk], [.034 * rk, .032 * rk], [.03 * rk, .028 * rk]], { segs: 7, col: function (p, n, i, j, tt) { var vn = Math.max(0, Math.sin(j * 2.3 + tt * 9)); return mixc(mixc(skinC, fleshC, .25 * smooth(.3, 1, tt)), mulc(D.bloom, .45), .28 * vn * vn); }, tag: 'skin', capBot: .1, capTop: .1 });
     var d = norm3(sub3(W, E)), cl2 = [];
-    if(D.refit){
-      var mid=add3(W,mul3(d,.030));
-      mb.tube([add3(W,mul3(d,-.023)),W,mid,add3(mid,mul3(d,.021))],[[.035,.027],[.039,.027],[.050,.029],[.045,.024]],{segs:8,capBot:0,capTop:0,col:skinC,tag:'palm',side:[1,0,0]});
-      mb.tube([add3(W,[-side*.035,-.004,0]),add3(mid,[-side*.057,-.014,.008]),add3(mid,[-side*.061,-.038,-.016])],[[.016,.014],[.012,.012],[.006,.007]],{segs:5,capBot:0,col:skinC,tag:'thumb'});
-      mb.tube([add3(W,mul3(d,-.071)),add3(W,mul3(d,-.042)),add3(W,mul3(d,-.012))],[[.041,.039],[.040,.036],[.037,.032]],{segs:7,capBot:0,capTop:0,tag:'wrap',col:function(p,n,i){return i===1?[.36,.29,.23]:[.57,.49,.37];}});
-    }
-    if(D.refit){
-      for(var digit=0;digit<4;digit++){
-        var lateral=(digit-1.5)*.023, length=[.079,.091,.083,.065][digit];
-        var root=add3(add3(W,mul3(d,.047)),[lateral,0,0]);
-        var knuckle=add3(root,add3(mul3(d,.024),[lateral*.09,.009,0]));
-        var bend=add3(root,add3(mul3(d,length*.70),[lateral*.16,-.008,0]));
-        var tip=add3(root,add3(mul3(d,length),[lateral*.19,-.032-digit*.002,.008]));
-        mb.tube([root,knuckle,bend,tip],[[.014,.013],[.015,.014],[.011,.010],[.006,.006]],
-          {segs:4,capBot:0,capTop:.3,col:function(p,n,i){return i===3?D.bone:i===1?mixc(skinC,boneC,.23):skinC;},tag:'digit'});
-      }
-    }else for (var f = -1.5; f <= 1.5; f += 1) { var fp = add3(add3(W, mul3(d, D.refit ? .045:.01)), [f * (D.refit ? .023:.013), -.004 * Math.abs(f), 0]); mb.tube([fp, add3(fp, add3(mul3(d, .05), [f * .004, -.012, 0])), add3(fp, add3(mul3(d, .095), [f * .007, -.03, 0]))], D.refit ? [[.013,.013],[.011,.010],[.005,.005]]:[[.0105, .009], [.0078, .0068], [.0022, .0022]], { segs: 4, capBot: .5, capTop: 0, col: function (p, n, i, j, tt) { return mixc(skinC, boneC, smooth(.5, 1, tt)); }, tag: 'claw', ao: function () { return 1; } }); }
+    for (var f = -1.5; f <= 1.5; f += 1) { var fp = add3(add3(W, mul3(d, .01)), [f * .013, -.004 * Math.abs(f), 0]); mb.tube([fp, add3(fp, add3(mul3(d, .05), [f * .004, -.012, 0])), add3(fp, add3(mul3(d, .095), [f * .007, -.03, 0]))], [[.0105, .009], [.0078, .0068], [.0022, .0022]], { segs: 4, capBot: .5, capTop: 0, col: function (p, n, i, j, tt) { return mixc(skinC, boneC, smooth(.5, 1, tt)); }, tag: 'claw', ao: function () { return 1; } }); }
   });
   // head (gaunt, jaw hung a little)
   buildHeadBase(mb, D, Hd, q);
-  if(D.refit){
-    var rim=yEndFn(.40,.04,-.31);
-    capShell(mb,Hd,{cols:16,rows:5,yEnd:rim,thick:function(a,y,t){return .013+.007*Math.sin(t*Math.PI);},col:[.39,.33,.29],uv:uvReg('knit',.98,.98),tag:'cap'});
-    capShell(mb,Hd,{cols:16,rows:3,yStart:function(a){return rim(a)+.24;},yEnd:rim,thick:.020,col:[.46,.38,.32],uv:uvReg('knit',.98,.65),tag:'capRim'});
-  }else if (D.hair.style !== 'bald') { var hs = D.hair.style; var yEnd = hs === 'long' ? yEndFn(.4, -.6, -.7) : yEndFn(.5, .15, -.4); capShell(mb, Hd, { cols: QS(12, 18, q), rows: 5, yEnd: yEnd, thick: hs === 'long' ? .014 : .008, col: hairColFn(D.hair.col, 1.0), uv: uvReg('hair', 1, 1), tag: 'hair', warp: function (p, al, y, tt, aa) { var k = Math.sin(al * 5 + y * 8); return [p[0] + k * .006, p[1], p[2]]; } }); }
+  if (D.hair.style !== 'bald') { var hs = D.hair.style; var yEnd = hs === 'long' ? yEndFn(.4, -.6, -.7) : yEndFn(.5, .15, -.4); capShell(mb, Hd, { cols: QS(12, 18, q), rows: 5, yEnd: yEnd, thick: hs === 'long' ? .014 : .008, col: hairColFn(D.hair.col, 1.0), uv: uvReg('hair', 1, 1), tag: 'hair', warp: function (p, al, y, tt, aa) { var k = Math.sin(al * 5 + y * 8); return [p[0] + k * .006, p[1], p[2]]; } }); }
   mb.box([0, Hd.C[1] - .098, Hd.C[2] - .018], [.07, .014, .06], { col: mulc(skinC, .8), tag: 'jaw' });
   // blooms
   var bl = { walker: 3, sprinter: 2, brute: 7, spitter: 3 }[t];
   for (var i = 0; i < bl; i++) { var ang = lerp(-.8, .8, bl > 1 ? i / (bl - 1) : .5) + (rnd() - .5) * .2, by = 1.4 - (i % 2) * .1; bloomSpike(mb, D, [Math.sin(ang) * .18 * b.sh, by, .1 + Math.cos(ang) * .03], [Math.sin(ang) * .5, .8 + rnd() * .3, .5], (big ? .26 : .17) + rnd() * .1, big ? .034 : .024); }
   if (big) { mb.ellipsoid([-.4, 1.46, -.02], [.14, .11, .13], { lat: 6, lon: 8, col: function (p) { return K(D.bloom, .55 + .25 * Math.sin(p[0] * 40 + p[1] * 30)); }, tag: 'bloom' }); for (var k2 = 0; k2 < 4; k2++) bloomSpike(mb, D, [-.4 + (rnd() - .5) * .14, 1.52 + (rnd() - .5) * .06, -.02 + (rnd() - .5) * .1], [-.8 + rnd() * .4, .8, rnd() - .5], .13 + rnd() * .1, .026); [-1, 1].forEach(function (s) { mb.box([s * .42, 1.47, -.05], [.26, .16, .24], { rot: [0, 0, s * .35], col: K([.11, .11, .1], G), tag: 'plate' }); }); }
   if (sp) { mb.ellipsoid([0, 1.53, -.03], [.085, .07, .08], { lat: 6, lon: 9, col: function (p) { return K(D.bloom, .62 + .22 * Math.sin(p[0] * 60 + p[1] * 50)); }, tag: 'sac' }); mb.ellipsoid([0, 1.1, zf(1.1) - .01], [.15, .12, .08], { lat: 5, lon: 8, col: mulc(fleshC, 1.1), tag: 'belly' }); }
-  if(D.refit){
-    walkerShirt(mb);
-    [-1,1].forEach(function(side){
-      mb.box([side*.172,.905,-.090],[.068,.12,.042],{rot:[.12,side*-.44,side*.12],col:[.38,.32,.26],uv:uvPlanar('grain'),tag:'pocket'});
-      mb.box([side*.172,.95,-.108],[.073,.042,.035],{rot:[.18,side*-.44,side*.12],col:[.46,.38,.30],uv:uvPlanar('grain'),tag:'pocketFlap'});
-    });
   }
   // lean the whole upper body about the hips
   var s0 = Math.sin(lean), c0 = Math.cos(lean), pv = .85;
@@ -1669,7 +1785,7 @@ function buildZombie(D, q) {
 }
 // Archived sculpt leg and boot stations, converted from sole height to hip-local metres.
 function recoveredWalkerLeg(D,q,right){
-  var mb=new MB(),segments=QS(8,14,q),hip=.85,hem=right?.51:.54;
+  var mb=new MB(),segments=QS(8,14,q),hip=.85,hem=right?.52:.44;
   function surface(rows,options){
     mb.loft(rows.map(function(r){return {y:r[0]-hip,cx:r[1],cz:r[2],rx:r[3],rz:r[4]};}),
       Object.assign({segs:segments,capTop:.05,capBot:.04},options));
@@ -1689,6 +1805,14 @@ function recoveredWalkerLeg(D,q,right){
     col:function(p,n,i,j,t){return t<.29?[.11,.105,.097]:t>.86?[.42,.34,.27]:[.32,.26,.21];},
     uv:uvPlanar('grain'),tag:'boot'});
   // Lacing follows the toe box up onto the tongue, all in the existing leg mesh.
+  // Stamped leather quarters, raised welt, ankle cuff; the sole follows
+  // the recovered foot rather than extending the collision envelope.
+  surface([[.012,0,-.050,.065,.131],[.034,0,-.050,.065,.131]],{segs:10,capBot:0,capTop:0,col:[.16,.16,.15],tag:'welt'});
+  surface([[.145,0,.002,.055,.066],[.163,0,.004,.058,.067],[.181,0,.005,.055,.064]],{segs:9,capBot:0,capTop:0,col:[.34,.284,.23],uv:uvReg('grain',.82,.66),tag:'cuff'});
+  walkerPattern(mb,4,9,function(v,u){var a=-1.59+3.05*u,r=.086-.019*v;
+    return [r*Math.sin(a),.79-.29*v-hip-(v===1?.070*(.5+.5*Math.cos(24*u)):0),
+      -.008-r*Math.cos(a)-.016*(1-u)+.007*Math.sin(u*14+v*3)];},
+    function(p,n,i,j){return K([.70,.67,.63],.87+.13*Math.cos(j*1.7+i));},'torn trouser facing',true);
   for(var lace=0;lace<3;lace++){
     var y=.082+lace*.026,z=[-.104,-.077,-.055][lace];
     mb.tube([[-.031,y-hip,z+.012],[0,y-hip+.002,z-.009],[.031,y-hip+.009,z+.012]],
@@ -1756,7 +1880,7 @@ function bake(op, T) {
   if (!(bg.attributes.position.count > 100) || !(bb.max.y > 1.5 && bb.max.y < 2.3 && bb.min.y > -0.1)) throw new Error('character bake sanity failed (' + op.id + ') n=' + bg.attributes.position.count + ' y=' + bb.min.y.toFixed(3) + '..' + bb.max.y.toFixed(3));
   if(D.refit)CURQ=Math.min(q,.58);
   var atlas = paintAtlas(D, doc);
-  if(D.refit){var packed=doc.createElement('canvas');packed.width=256;packed.height=128;packed.getContext('2d').drawImage(atlas,0,0,256,128);atlas=packed;}
+
   var tex = new T.CanvasTexture(atlas); tex.anisotropy = 4;
   var mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true }), hurt = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x992211 });
   if (op.zombie) mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x04140f });

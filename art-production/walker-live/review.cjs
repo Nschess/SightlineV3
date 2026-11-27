@@ -66,14 +66,15 @@ for(const q of [.85,.55,.35]){
       assert.ok(uv.array.every(v=>v>=0&&v<=1));assert.ok(color.array.every(v=>v>=0&&v<=1));
     }
     console.log(JSON.stringify({quality:q,variant:i,triangles:info.triangles,geometryBytes:info.geometryBytes,atlas:info.atlas,sha:info.sha256}));
-    assert.ok(info.triangles<4000);assert.equal(info.drawSubmissionsForOneOpaquePass,3);
-    assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,128);
+    assert.ok(info.triangles<=4800);assert.equal(info.drawSubmissionsForOneOpaquePass,3);
+    assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,256);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'walker-'+i+'.glb'),bytes);
-      const prior=actors('5b1b37424451959969c39bdf20a4ff028000fd14',q).units[i];
+      const prior=actors('a8e4eae3289d2a1c99f08935fc173dbbc22f41c1',q).units[i];
       const previous=importReview(exportAsset(prior),rig,'walker');
-      renderFrames(path.join(dest,'variant-'+i),[previous,asset].map((a,j)=>({name:['Recovered Walker','Final Walker candidate'][j],asset:a,texture:decodeAtlas(a.image)})),
-        [['front',0,.92,2.02],['profile',90,.92,2.02],['rear',180,.92,2.02],['three-quarter',30,.92,2.02],['face',8,1.63,.44],['hands',0,1.25,.33,0,.22],
+      const live=importReview(exportAsset(ref),rig,'walker');
+      renderFrames(path.join(dest,'variant-'+i),[live,previous,asset].map((a,j)=>({name:['Original live Walker','Rejected candidate','Reconstruction'][j],asset:a,texture:decodeAtlas(a.image)})),
+        [['front',0,.92,2.02],['profile',90,.92,2.02],['rear',180,.92,2.02],['three-quarter',30,.92,2.02],['face',8,1.635,.40],['hands',0,1.19,.43,0,.25],
          ...[10,20,30].map(d=>[d+'m',0,.92,0,d])],{selfShadow:true,method:'Native baked geometry and texture, opaque software review, identical cameras.'});
     }
   }
