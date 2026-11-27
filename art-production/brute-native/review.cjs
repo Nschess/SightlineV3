@@ -53,6 +53,7 @@ function compareDamage(a,b,three){
 const dest=process.argv[2];
 for(const q of [.85,.55,.35]){
   const old=actors(true,q), now=actors(false,q);
+  const prior=dest&&q===.85?actors('5db91d0c125e1a3bd9311abe3ba77c143e6b50b6',q):null;
   for(let i=0;i<2;i++){
     const unit=now.units[i],ref=old.units[i];
     compareDamage(ref,unit,now.three);
@@ -76,9 +77,9 @@ for(const q of [.85,.55,.35]){
     assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,256);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'brute-'+i+'.glb'),bytes);
-      const previous=importReview(exportAsset(ref),rig,'brute');
+      const previous=importReview(exportAsset(prior.units[i]),rig,'brute');
       renderFrames(path.join(dest,'variant-'+i),[previous,asset].map((a,j)=>({
-        name:['Original live Brute','Brute reconstruction'][j],asset:a,texture:decodeAtlas(a.image)
+        name:['Brute · 5db91d0','Refined Brute'][j],asset:a,texture:decodeAtlas(a.image)
       })),[['front',0,1.12,2.5],['profile',90,1.12,2.5],['rear',180,1.12,2.5],
          ['three-quarter',32,1.12,2.5],['face',9,2.10,.62,0,-.06],['upper-body',25,1.73,1.28],
          ...[10,20,30].map(d=>[d+'m',0,1.14,0,d])],{
