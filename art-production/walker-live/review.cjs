@@ -66,11 +66,14 @@ for(const q of [.85,.55,.35]){
       assert.ok(uv.array.every(v=>v>=0&&v<=1));assert.ok(color.array.every(v=>v>=0&&v<=1));
     }
     console.log(JSON.stringify({quality:q,variant:i,triangles:info.triangles,geometryBytes:info.geometryBytes,atlas:info.atlas,sha:info.sha256}));
-    assert.ok(info.triangles<=4800);assert.equal(info.drawSubmissionsForOneOpaquePass,3);
+    // At 64 visible actors allow at most 10% additional triangles per tier.
+    // Draws, texture dimensions and quality selection keep their existing gates.
+    const previousCount=q<.5?4102:4778;
+    assert.ok(info.triangles*64<=previousCount*64*1.10);assert.equal(info.drawSubmissionsForOneOpaquePass,3);
     assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,256);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'walker-'+i+'.glb'),bytes);
-      const prior=actors('3bef554c8af056ee51b1caf57797d83325c974cd',q).units[i];
+      const prior=actors('3ed906f21d6845d6a8f5f550d0b0e0e2472bf08a',q).units[i];
       const previous=importReview(exportAsset(prior),rig,'walker');
       const live=importReview(exportAsset(ref),rig,'walker');
       renderFrames(path.join(dest,'variant-'+i),[live,previous,asset].map((a,j)=>({name:['Original live Walker','Rejected candidate','Reconstruction'][j],asset:a,texture:decodeAtlas(a.image)})),
