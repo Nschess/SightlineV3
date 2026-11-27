@@ -129,7 +129,7 @@ function directionalDepth(model, light) {
   return {project, obscured};
 }
 
-function draw(model,atlas,[name,angle,focus,span,distance],selfShadow){
+function draw(model,atlas,[name,angle,focus,span,distance,centerX=0],selfShadow){
   const w=distance?1280:900,h=distance?720:1050, size=w*h;
   const data=Buffer.alloc(size*3), depth=new Float32Array(size);depth.fill(Infinity);
   const yaw=angle*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw), right=[c,0,s], forward=[-s,0,c];
@@ -152,7 +152,7 @@ function draw(model,atlas,[name,angle,focus,span,distance],selfShadow){
       const normal=norm([n[i*3]/mesh.scale.x,n[i*3+1]/mesh.scale.y,n[i*3+2]/mesh.scale.z]);
       const ndotl=Math.max(0,dot(light,normal)), direct=.54*ndotl;
       const shade=.53+direct+.10*Math.max(0,normal[1]);
-      const point=[w/2+dot(right,a)*scale*inv,h/2-(a[1]-focus)*scale*inv,z,inv,
+      const point=[w/2+(dot(right,a)-centerX)*scale*inv,h/2-(a[1]-focus)*scale*inv,z,inv,
         tex[i*2],tex[i*2+1],...([0,1,2].map(j=>(col?.[i*3+j]??1)*shade))];
       if(shadow) point.push(...shadow.project(a),ndotl,direct/shade);
       transformed.push(point);

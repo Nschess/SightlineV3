@@ -56,6 +56,10 @@ for(const q of [.85,.55,.35]){
     compareDamage(ref,unit,now.three);
     const bytes=exportAsset(unit), asset=importReview(bytes,rig,'walker');
     const info=asset.report;
+    // Body contains the pelvis through the face. Stray lip geometry used to sit below the feet.
+    assert.ok(asset.group.children[0].geometry.boundingBox.min.y>.55,'Detached upper-body geometry');
+    if(!dest && q===.85)assert.deepEqual(bytes,fs.readFileSync(path.join(__dirname,'walker-'+i+'.glb')));
+
     for(const mesh of asset.group.children){
       const {normal,uv,color}=mesh.geometry.attributes;
       for(let j=0;j<normal.count;j++)assert.ok(Math.abs(Math.hypot(normal.getX(j),normal.getY(j),normal.getZ(j))-1)<1e-5);
@@ -66,11 +70,10 @@ for(const q of [.85,.55,.35]){
     assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,128);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'walker-'+i+'.glb'),bytes);
-      const prior=actors('0925e6db44f7cf00cf71cfc08dcfab487ff69171',q).units[i];
+      const prior=actors('5b1b37424451959969c39bdf20a4ff028000fd14',q).units[i];
       const previous=importReview(exportAsset(prior),rig,'walker');
-      const rejected=importReview(execFileSync('git',['show','99813133ae5b54c297f24df2062e6c3fcf3bd7fe:art-production/walker/ebbmark.glb']),rig,'walker');
-      renderFrames(path.join(dest,'variant-'+i),[rejected,previous,asset].map((a,j)=>({name:['Rejected Ebbmark','Previous native Walker','Selective recovery'][j],asset:a,texture:decodeAtlas(a.image)})),
-        [['front',0,.92,2.02],['profile',90,.92,2.02],['rear',180,.92,2.02],['three-quarter',30,.92,2.02],['face',8,1.58,.52],
+      renderFrames(path.join(dest,'variant-'+i),[previous,asset].map((a,j)=>({name:['Recovered Walker','Final Walker candidate'][j],asset:a,texture:decodeAtlas(a.image)})),
+        [['front',0,.92,2.02],['profile',90,.92,2.02],['rear',180,.92,2.02],['three-quarter',30,.92,2.02],['face',8,1.63,.44],['hands',0,1.25,.33,0,.22],
          ...[10,20,30].map(d=>[d+'m',0,.92,0,d])],{selfShadow:true,method:'Native baked geometry and texture, opaque software review, identical cameras.'});
     }
   }
