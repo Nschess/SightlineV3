@@ -41,6 +41,34 @@ for(const tree of ['www','phone-host']){
       assert.equal(c.LOBBY_PREVIEW.riptideVisual.asset,asset);
       const actor=c.makeUnit(0,0,c.opById(id));
       assert.equal(actor.riptideVisual.asset,asset);
+      // Both scenes use the production actor materials. The legacy renderer
+      // writes its default linear values to a display canvas. The atlas must
+      // still enter lighting as linear and leave these materials in sRGB.
+      for(const presentation of [actor,c.LOBBY_PREVIEW]){
+        const materials = new Set(presentation.riptideVisual.meshes.map(mesh=>mesh.material));
+        assert.ok(materials.has(asset.mat) && materials.has(asset.skinMat));
+        for(const material of [...materials,asset.hurt,asset.skinHurt]){
+          assert.equal(material.map.encoding,T.sRGBEncoding);
+          assert.equal(material.vertexColors,false);
+          assert.ok(material.isMeshStandardMaterial);
+          const shaderSource=T.ShaderLib.standard.fragmentShader;
+          const compile=(outputEncoding,target=null)=>{
+            const shader={fragmentShader:shaderSource};
+            material.onBeforeCompile(shader,{outputEncoding,getRenderTarget:()=>target});
+            return shader.fragmentShader;
+          };
+          const corrected=compile(T.LinearEncoding);
+          assert.equal(corrected.split('LinearTosRGB( gl_FragColor )').length-1,1,id+' linear canvas needs one display transfer');
+          assert.ok(corrected.indexOf('#include <tonemapping_fragment>')<
+            corrected.indexOf('LinearTosRGB( gl_FragColor )'));
+          assert.ok(corrected.indexOf('LinearTosRGB( gl_FragColor )')<
+            corrected.indexOf('#include <fog_fragment>'));
+          assert.equal(compile(T.sRGBEncoding),shaderSource,'sRGB canvas already has an output transfer');
+          assert.equal(compile(T.sRGBEncoding,{texture:{encoding:T.LinearEncoding}}),corrected);
+          assert.equal(compile(T.LinearEncoding,{texture:{encoding:T.sRGBEncoding}}),shaderSource);
+        }
+      }
+
       const player={name:id,op:0,team,id:team+2,skin:'default',bot:true};
       const remote=c.mpEnsurePuppet(player), legacy=stock.context.mpEnsurePuppet(player);
       assert.equal(remote.op.id,id);
@@ -85,7 +113,7 @@ for(const tree of ['www','phone-host']){
   });
 }
 
-test('the START-HOST development server serves the exact candidate page and both GLBs',async ()=>{
+test('the START-HOST development server serves the exact candidate page, character runtime and both GLBs',async ()=>{
   const root=path.resolve(__dirname,'..');
   const host=path.join(root,'AndroidProject/app/src/main/assets/phone-host');
   const launcher=fs.readFileSync(path.join(root,'START-HOST.bat'),'utf8');
@@ -104,7 +132,8 @@ test('the START-HOST development server serves the exact candidate page and both
   });
   for(const [route,name,mime] of [['/','index.html','text/html; charset=utf-8'],
     ['/riptide-stylized.glb','riptide-stylized.glb','model/gltf-binary'],
-    ['/ashfall-stylized.glb','ashfall-stylized.glb','model/gltf-binary']]){
+    ['/ashfall-stylized.glb','ashfall-stylized.glb','model/gltf-binary'],
+    ['/riptide-stylized-runtime.js','riptide-stylized-runtime.js','application/javascript; charset=utf-8']]){
     const result=await request(route);
     assert.equal(result.status,200);
     assert.equal(result.headers['content-type'],mime);

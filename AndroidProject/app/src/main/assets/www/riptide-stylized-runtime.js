@@ -94,6 +94,18 @@
       return {parts, textureBytes};
     }
 
+    function encodeForLegacyOutput(THREE, shader, renderer) {
+      const target = renderer.getRenderTarget();
+      const encoding = target ? target.texture.encoding : renderer.outputEncoding;
+      if (encoding !== THREE.LinearEncoding) return;
+      // The game sends r128's linear output straight to the display, and its
+      // preview target is also copied straight into a display canvas. Decode
+      // the GLB atlas normally, light it in linear space, then encode only
+      // these materials at the stock output stage, before scene-colored fog.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <encodings_fragment>', 'gl_FragColor = LinearTosRGB( gl_FragColor );');
+    }
+
     function create(THREE, decoded, texture) {
       texture.flipY = false;
       texture.encoding = THREE.sRGBEncoding;
@@ -105,6 +117,8 @@
       hurt.emissive.setHex(0x992211);
       const skinMat = mat.clone(), skinHurt = hurt.clone();
       skinMat.skinning = skinHurt.skinning = true;
+      const encode = (shader, renderer) => encodeForLegacyOutput(THREE, shader, renderer);
+      for (const material of [mat, hurt, skinMat, skinHurt]) material.onBeforeCompile = encode;
       for (const index of [1, 2]) bindLegWeights(THREE, decoded.parts[index]);
       const armRigs = wrists.map((offset, side) => {
         const elbow = new THREE.Vector3().fromArray(elbows[side]);
