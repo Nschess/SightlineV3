@@ -70,7 +70,7 @@ for(const q of [.85,.55,.35]){
     assert.equal(info.atlas.width,256);assert.equal(info.atlas.height,256);
     if(dest&&q===.85){
       fs.writeFileSync(path.join(dest,'walker-'+i+'.glb'),bytes);
-      const prior=actors('a8e4eae3289d2a1c99f08935fc173dbbc22f41c1',q).units[i];
+      const prior=actors('c856541e90396ccf90beb993eeacdc03ae7a8c1c',q).units[i];
       const previous=importReview(exportAsset(prior),rig,'walker');
       const live=importReview(exportAsset(ref),rig,'walker');
       renderFrames(path.join(dest,'variant-'+i),[live,previous,asset].map((a,j)=>({name:['Original live Walker','Rejected candidate','Reconstruction'][j],asset:a,texture:decodeAtlas(a.image)})),
