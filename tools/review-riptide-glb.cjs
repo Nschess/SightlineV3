@@ -118,7 +118,7 @@ function atlas(doc,bin) {
   return {bytes,width,height,material};
 }
 function importReview(bytes, rig = currentRig(), family = 'riptide') {
-  const partNamesExpected = family === 'walker' ? ['Body','Left leg','Right leg'] : names;
+  const partNamesExpected = ['walker','brute'].includes(family) ? ['Body','Left leg','Right leg'] : names;
   const {doc,bin}=decodeGlb(bytes);
   const scene=at(doc.scenes,doc.scene??0,'scene');
   requireThat(scene.nodes?.length===partNamesExpected.length && doc.nodes?.length===partNamesExpected.length &&
@@ -133,7 +133,7 @@ function importReview(bytes, rig = currentRig(), family = 'riptide') {
       !node.children?.length && !node.matrix && node.skin===undefined &&
       (!node.rotation || (node.rotation.length===4 && node.rotation.every((x,i)=>x===(i===3?1:0)))) &&
       near(node.translation??[0,0,0],rig.parts[node.name]) && near(node.scale??[1,1,1],rig.scale),
-      'Part names, pivots and scale must match the Riptide rig: '+node.name);
+      'Part names, pivots and scale must match the review rig: '+node.name);
     const list=at(doc.meshes,node.mesh,'mesh').primitives;
     requireThat(list?.length===1, 'Each part must have exactly one primitive');
     const p=list[0];

@@ -46,6 +46,8 @@ function sgnpow(v, p) { return (v < 0 ? -1 : 1) * Math.pow(Math.abs(v), p); }
 /* ---------- atlas layout (256 x 256) ---------- */
 var ATL = 256;
 var REG = {
+  brutePortrait: [128,0,128,128], bruteDermis: [0,0,128,128], bruteCanvas: [0,128,128,128],
+  bruteKeratin: [144,128,112,64], bruteLeather: [128,192,128,64],
   walkerSkin: [193,128,63,32], cloth: [0, 0, 128, 128], face: [128, 0, 128, 128], grain: [0, 128, 128, 64], hair: [0, 192, 128, 64],
   white: [128, 128, 16, 16], knit: [128, 160, 128, 48], metal: [144, 128, 48, 16], molle: [128, 208, 128, 48]
 };
@@ -782,6 +784,7 @@ var SC = 1, CURQ = 1;
 function paintAtlas(D, doc) {
   var c = doc.createElement('canvas'); SC = CURQ >= .75 ? 2 : 1; c.width = c.height = ATL * SC; var g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, ATL * SC, ATL * SC); g.setTransform(SC, 0, 0, SC, 0, 0);
+  if(D.bruteVisual){paintBruteAtlas(g,D);return c;}
   var rnd = RNG(D.seed ^ 0x9E3779B9);
   paintCloth(g, D.camo, D.uni, rnd);
   g.setTransform(SC, 0, 0, SC, 0, 0); paintGrain(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintHair(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintKnit(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintMetal(g, rnd); g.setTransform(SC, 0, 0, SC, 0, 0); paintMolle(g, rnd);
@@ -1885,8 +1888,291 @@ function sculptWalker(D,q){
   mb.box([-.023,.93,-.128],[.069,.041,.012],{col:[.52,.47,.36],tag:'belt clasp'});
   return mb;
 }
+// Brute visual atlases reuse the engine's opaque Lambert material. Major
+// surface boundaries get their own islands instead of tiled camouflage.
+function paintBruteAtlas(g,D){
+  function paint(name,draw){
+    var r=REG[name];g.save();g.translate(r[0],r[1]);g.scale(r[2]/128,r[3]/128);
+    g.beginPath();g.rect(0,0,128,128);g.clip();draw();g.restore();
+  }
+  function brush(points,color){
+    g.beginPath();
+    points.forEach(function(p,i){if(i)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1]);});
+    g.closePath();g.fillStyle=color;g.fill();
+  }
+  function shade(x,y,mx,my,color){
+    g.save();g.translate(x,y);g.scale(mx,my);
+    var gradient=g.createRadialGradient(0,0,0,0,0,1);
+    gradient.addColorStop(0,color);gradient.addColorStop(1,'rgba(60,47,44,0)');
+    g.fillStyle=gradient;g.fillRect(-1,-1,2,2);g.restore();
+  }
+  function line(points,color,width){
+    g.beginPath();points.forEach(function(p,i){if(i)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1]);});
+    g.strokeStyle=color;g.lineWidth=width;g.stroke();
+  }
+  paint('brutePortrait',function(){
+    g.fillStyle=D.v?'#9f9283':'#9ba6a0';g.fillRect(0,0,128,128);
+    shade(62,28,35,28,'#beb8a5');shade(62,100,30,25,'#777368');
+    var brow=[34,92];
+    brow.forEach(function(x){
+      shade(x,55,23,12,'rgba(44,49,47,.90)');shade(x,82,22,17,'rgba(65,46,48,.65)');
+      shade(x,68,15,5,'rgba(193,184,163,.65)');
+      line([[x-11,64],[x-1,68],[x+12,63]],'#807e72',1.25);
+    });
+    shade(66,65,11,16,'rgba(192,158,137,.68)');
+    shade(67,91,31,13,'rgba(91,48,48,.87)');
+    line([[95,25],[90,37],[99,48],[88,61],[98,80],[91,94]],'#564448',4);
+    line([[95,25],[90,37],[99,48],[88,61],[98,80],[91,94]],'#83b7aa',1.1);
+    line([[88,61],[79,68],[81,77]],'#80a99b',.9);
+    line([[101,79],[110,87],[109,98]],'#635155',2);
+  });
+  paint('bruteDermis',function(){
+    g.fillStyle=D.v?'#b3a490':'#a5b1a7';g.fillRect(0,0,128,128);
+    shade(23,39,29,32,'rgba(92,66,63,.78)');shade(80,67,31,25,'rgba(84,100,95,.78)');
+    shade(43,43,14,23,'rgba(210,191,167,.58)');shade(62,53,24,30,'rgba(178,157,144,.48)');
+    shade(66,110,56,25,'rgba(92,70,68,.52)');
+    line([[10,10],[33,35],[29,63],[41,81],[37,112]],'#786668',2.4);
+    line([[29,63],[52,75],[56,89]],'#8b7775',1.5);
+    line([[95,10],[89,40],[96,63],[85,89]],'#6e9184',1.4);
+    for(var i=0;i<7;i++)line([[55+i*3,57-i],[60+i*3,63-i]],'#a08d7e',.75);
+    for(var j=0;j<16;j++){
+      var x=16+j*6.7,y=82+Math.sin(j*3.2)*14;
+      line([[x,y],[x+1,y+5],[x+3,y+9]],j%2?'#86736f':'#9a8e7b',.8);
+    }
+  });
+  paint('bruteCanvas',function(){
+    var base=g.createLinearGradient(0,0,128,128);
+    base.addColorStop(0,D.v?'#66554a':'#55625e');base.addColorStop(.55,'#3b4240');base.addColorStop(1,'#4d5048');
+    g.fillStyle=base;g.fillRect(0,0,128,128);
+    for(var x=0;x<128;x+=3){g.fillStyle='#ffffff12';g.fillRect(x,0,1,128);}
+    for(var y=0;y<128;y+=4){g.fillStyle='#120d1227';g.fillRect(0,y,128,1);}
+    brush([[12,22],[59,29],[110,21],[112,28],[56,37],[13,30]],'#88765c');
+    line([[12,38],[56,45],[114,35]],'#262c2a',2);
+    for(var x=14;x<114;x+=5){g.fillStyle='#9d9180';g.fillRect(x,39+(48-Math.abs(56-x))*.1,2.5,1);}
+    line([[24,51],[26,76],[16,113]],'#778076',1.5);
+    line([[106,48],[89,75],[97,112]],'#262b28',2.2);
+  });
+  paint('bruteKeratin',function(){
+    g.fillStyle='#89968b';g.fillRect(0,0,128,128);
+    for(var x=0;x<138;x+=19){
+      bruise(x);
+    }
+    function bruise(x){
+      brush([[x-7,0],[x+9,0],[x+5,37],[x+15,80],[x+12,128],[x+4,128],[x+6,79],[x-4,41]],'#516761');
+      line([[x+7,0],[x+4,40],[x+12,82],[x+9,127]],'#c1bc9f',1.2);
+    }
+  });
+  paint('bruteLeather',function(){
+    g.fillStyle='#8e7d69';g.fillRect(0,0,128,128);
+    shade(60,25,61,29,'#a5957d');shade(44,106,78,31,'#4d4a40');
+    line([[11,0],[20,33],[11,60],[5,115]],'#635344',2);
+    line([[17,0],[25,33],[15,61],[9,115]],'#ad9a80',1);
+    line([[107,0],[97,36],[107,72],[116,128]],'#635344',2);
+  });
+}
+
+function sculptBrute(q){
+  var body=new MB();
+  var skin=[.96,.95,.89],sinew=[.73,.55,.50],scar=[.30,.19,.19];
+  var shell=[.36,.44,.43],cyan=[.16,.81,.69],canvas=[.86,.83,.78];
+  var skinUV=uvReg('bruteDermis',.96,.96), clothUV=uvReg('bruteCanvas',.95,.95);
+  var shellUV=uvReg('bruteKeratin',.95,.93);
+  function bump(value,center,width){return Math.exp(-Math.pow((value-center)/width,2));}
+  function section(rows,height,column){
+    var i=0;
+    while(i+2<rows.length&&rows[i+1][0]<height)i++;
+    var u=clamp((height-rows[i][0])/(rows[i+1][0]-rows[i][0]),0,1);
+    return lerp(rows[i][column],rows[i+1][column],u);
+  }
+  // Sternum, lats, rib margin and waist determine the cut of the body.
+  // Pectorals, obliques and scapulae share the same indexed surface.
+  var trunk=[
+    [.785,.181,.107,.102],[.875,.217,.119,.122],[.98,.213,.132,.136],
+    [1.075,.225,.142,.155],[1.170,.261,.153,.172],[1.260,.291,.163,.188],
+    [1.346,.323,.170,.195],[1.420,.301,.148,.177],[1.489,.252,.113,.142],
+    [1.539,.143,.096,.111],[1.592,.073,.072,.090]];
+  function torso(i,a,offset){
+    var r=trunk[i],s=Math.sin(a),c=Math.cos(a),y=r[0],x=r[1]*s;
+    var pec=bump(y,1.347,.083)*bump(Math.abs(s),.48,.31);
+    var scap=bump(y,1.382,.108)*bump(Math.abs(s),.68,.28);
+    var oblique=bump(y,1.10,.12)*bump(Math.abs(s),.73,.24);
+    var front=r[2]+.059*pec+.016*oblique-.007*bump(s,0,.24);
+    var back=r[3]+.031*scap+.012*bump(s,0,.15);
+    return [x+offset*s+.013*(y-1.15),y+.019*s*bump(y,1.46,.13),
+      .019-(c>=0?front+offset:back+offset)*c];
+  }
+  var span=q<.5?14:20;
+  body.surface(trunk.length,span,function(i,j){return torso(i,TAU*j/span,0);},
+    {wrap:true,tag:'anatomical thorax',uv:skinUV,col:function(p,n,i,j){
+      var a=TAU*j/span,s=Math.sin(a),c=Math.cos(a);
+      var wound=.79*bump(i,5,2.2)*bump(s,-.61,.38)*Math.max(0,c);
+      var separation=.20*bump(i,5,1.1)*Math.max(0,c)+.13*bump(s,0,.18)*bump(i,7,2.2);
+      return K(mixc(skin,sinew,wound),.93-separation);
+    }});
+  // Torn apron remains at the hips. Its cut and folded thickness are
+  // geometric, with a heavy straight seam following the former waistband.
+  var hem=[.79,.74,.83,.76,.80,.72,.77,.82,.76,.79,.77,.81];
+  function apron(i,j){
+    var a=TAU*j/12,p=torso(i===0?0:i===1?1:2,a,.014);
+    p[1]=i===0?hem[j]:p[1];
+    return p;
+  }
+  body.surface(3,12,apron,{wrap:true,col:canvas,uv:clothUV,tag:'torn workwear'});
+  body.surface(2,12,function(i,j){
+    var p=apron(0,j);
+    return i?[p[0]*.947,p[1]+.009,.019+(p[2]-.019)*.94]:p;
+  },{wrap:true,col:[.44,.40,.35],uv:clothUV,tag:'workwear hem'});
+  body.loft([{y:.931,rx:.231,rz:.150,n:2.35},{y:.976,rx:.223,rz:.146,n:2.35}],
+    {segs:12,capBot:0,capTop:0,col:[.65,.58,.49],uv:uvReg('bruteLeather',.95,.95),tag:'belt'});
+  body.box([-.025,.951,-.152],[.079,.052,.024],{bevel:.009,col:[.48,.49,.43],tag:'belt clasp'});
+  // A torn chest strap is shaped against the rib cage, with a folded edge
+  // and width defined in the garment pattern. It preserves the old workwear.
+  var sling=[[.13,1.484,-.109],[.157,1.413,-.170],[.133,1.335,-.220],
+    [.065,1.261,-.190],[.010,1.183,-.159],[-.045,1.104,-.151],[-.107,1.017,-.132]];
+  body.surface(sling.length,4,function(i,j){
+    var p=sling[i],off=[-.037,-.026,.026,.037][j];
+    return [p[0]+off,p[1]+.38*off,p[2]+(j===0||j===3?.007:0)];
+  },{closed:false,flip:true,col:function(p,n,i,j){return j===0||j===3?[.53,.51,.42]:canvas;},
+     uv:clothUV,tag:'torn workwear strap'});
+
+  var head=[
+    // y, breadth, occiput, midline, nasal wall, orbit, cheek and temple.
+    [1.493,.032,.026,-.057,-.053,-.042,-.027,-.004],
+    [1.522,.069,.039,-.100,-.098,-.089,-.066,-.011],
+    [1.546,.089,.056,-.108,-.106,-.099,-.084,-.014],
+    [1.566,.096,.065,-.099,-.098,-.093,-.081,-.018],
+    [1.586,.093,.073,-.105,-.103,-.091,-.078,-.016],
+    [1.605,.094,.080,-.106,-.104,-.094,-.094,-.018],
+    [1.622,.099,.089,-.142,-.126,-.095,-.105,-.020],
+    [1.636,.103,.093,-.151,-.134,-.100,-.111,-.023],
+    [1.652,.104,.096,-.133,-.119,-.087,-.105,-.021],
+    [1.669,.106,.099,-.113,-.113,-.088,-.102,-.022],
+    [1.689,.111,.103,-.117,-.115,-.114,-.109,-.020],
+    [1.714,.109,.107,-.115,-.114,-.109,-.095,-.014],
+    [1.744,.103,.103,-.106,-.105,-.097,-.081,-.010],
+    [1.772,.081,.083,-.085,-.084,-.075,-.052,-.005],
+    [1.794,.042,.054,-.050,-.049,-.042,-.028,-.003],
+    [1.810,.003,.003,-.005,-.005,-.005,-.005,-.001]];
+  var landmarks=[0,.18,.40,.71,1];
+  function faceDepth(x,y){
+    var u=clamp(Math.abs(x)/section(head,y,1),0,1),i=0;
+    while(i+2<landmarks.length&&landmarks[i+1]<u)i++;
+    return lerp(section(head,y,i+3),section(head,y,i+4),(u-landmarks[i])/(landmarks[i+1]-landmarks[i]))
+      +.010*bump(x,.066,.026)*bump(y,1.592,.047);
+  }
+  function skull(x,y,z){return [x-.027+(y-1.60)*.12,y-.038*x,z-.082];}
+  function faceUV(p){return atl('brutePortrait',.5+(p[0]+.027)/.226,(1.810-p[1])/.317);}
+  var faceColumns=[-1,-.90,-.78,-.71,-.57,-.40,-.28,-.18,0,.18,.28,.40,.57,.71,.78,.90,1];
+  var count=faceColumns.length+7;
+  body.surface(head.length,count,function(i,j){
+    var y=head[i][0],width=head[i][1];
+    if(j<faceColumns.length){
+      var x=width*faceColumns[j];return skull(x,y,faceDepth(x,y));
+    }
+    var a=(j-faceColumns.length+1)*PI/8;
+    return skull(Math.cos(a)*width,y,Math.sin(a)*head[i][2]-.012);
+  },{wrap:true,col:[1,1,1],uv:faceUV,tag:'brow cheek and jaw'});
+  [-1,1].forEach(function(side){
+    body.tube([skull(side*.094,1.638,.005),skull(side*.103,1.657,.001),
+      skull(side*.104,1.682,-.008),skull(side*.096,1.691,-.010)],
+      [[.005,.010],[.013,.015],[.013,.014],[.005,.008]],{segs:6,capBot:0,capTop:0,
+      tag:'ear and cartilage',uv:faceUV,col:[.90,.84,.77]});
+    // Real eyelid contour. The small cyan center sits behind the brow.
+    var cx=.044*side,cy=1.667+(side<0?.002:0);
+    body.surface(4,10,function(i,j){
+      var a=TAU*j/10,r=[1,.74,.30,.001][i];
+      var x=cx+.025*r*Math.cos(a),y=cy+.003*side*Math.cos(a)*r+.008*r*Math.sin(a);
+      return skull(x,y,faceDepth(x,y)-[.002,.005,.007,.009][i]);
+    },{wrap:true,tag:'eye aperture',col:function(p,n,i){
+      return [[.39,.43,.39],[.16,.24,.22],[.19,.68,.58],[.74,.99,.89]][i];}});
+    body.surface(3,7,function(i,j){
+      var a=TAU*j/7,r=[1,.46,.001][i],x=side*.014+.007*r*Math.cos(a),y=1.621+.004*r*Math.sin(a);
+      return skull(x,y,faceDepth(x,y)-(.001+i*.001));
+    },{wrap:true,tag:'nostril',col:function(p,n,i){return i?[.27,.20,.18]:[.66,.62,.52];}});
+  });
+  function mouth(x,y,offset){return skull(x,y,faceDepth(x,y)-offset);}
+  body.surface(5,11,function(i,j){
+    var u=j/5-1,x=.044*u,y=1.566-.015*u*u+.005*u+(i/4-.5)*.022*(1-u*u);
+    return mouth(x,y,.003+.006*Math.sin(i*PI/4));
+  },{closed:false,tag:'torn mouth',col:function(p,n,i){return i===0||i===4?[.45,.24,.21]:[.115,.052,.050];}});
+  for(var tooth=-2;tooth<=2;tooth++){
+    body.surface(2,2,function(i,j){return mouth(.011*tooth+(j-.5)*.009,1.574+.001*tooth-i*(.005+(tooth%2)*.002),.011);},
+      {closed:false,flip:true,tag:'exposed teeth',col:[.76,.68,.54]});
+  }
+
+  [-1,1].forEach(function(side){
+    var shoulder=[side*.237,1.473,.008],elbow=[side*(side>0?.410:.426),side>0?1.198:1.251,-.105];
+    var wrist=[side*.365,side>0?.986:1.087,-.295];
+    var upper=norm3(sub3(elbow,shoulder)),lower=norm3(sub3(wrist,elbow));
+    var across=norm3(cross3(upper,lower));
+    var arm=[
+      [0,.106,.091],[.14,.139,.123],[.31,.145,.132],[.56,.124,.123],
+      [.82,.100,.103],[1,.081,.087],[1.18,.099,.108],[1.37,.107,.110],
+      [1.57,.086,.093],[1.80,.068,.070],[2,.054,.057]];
+    var infected=side<0;
+    function infection(t,a){return bump(t,.27,.30)*bump(side*Math.cos(a),.91,.43);}
+    function muscle(t,a){
+      var center=t<=1?mix3(shoulder,elbow,t):mix3(elbow,wrist,t-1);
+      var dir=norm3(mix3(upper,lower,smooth(.80,1.19,t))),front=norm3(cross3(across,dir));
+      var u=Math.cos(a),v=Math.sin(a),width=section(arm,t,1),depth=section(arm,t,2);
+      var biceps=.019*bump(t,.54,.25)*bump(v,.83,.49);
+      var olecranon=.019*bump(t,.98,.12)*bump(v,-.92,.40);
+      var forearm=.012*bump(t,1.43,.24)*bump(u,.67,.35);
+      var infectionMass=infection(t,a)*(infected?.071:.028);
+      var lamella=(.40+.60*Math.pow(Math.cos(7*t+2*a),2))*infectionMass;
+      return add3(center,add3(mul3(across,(width+forearm+lamella)*u),mul3(front,(depth+biceps+olecranon+lamella)*v)));
+    }
+    var cols=q<.5?12:16;
+    body.surface(arm.length,cols,function(i,j){return muscle(arm[i][0],TAU*j/cols);},
+      {wrap:true,tag:'deltoid triceps elbow forearm',uv:skinUV,col:function(p,n,i,j){
+        var t=arm[i][0],a=TAU*j/cols,weight=.48*bump(t,1.06,.35)*bump(Math.cos(a),side*.77,.47);
+        var diseased=infection(t,a)*(infected?1:.46),crease=Math.pow(.5+.5*Math.cos(14*t+4*a),8);
+        var mineral=mixc(shell,cyan,crease*.89);
+        return mixc(mixc(skin,sinew,weight),mineral,smooth(.10,.54,diseased));
+      }});
+    // Run the leading ridges along the same anatomical surface so they
+    // converge into the underlying flesh at both ends.
+    if(infected){
+      for(var ridge=-1;ridge<=1;ridge++){
+        var axisAngle=PI+ridge*.36;
+        body.surface(6,5,function(i,j){
+          var v=i/5,u=j/4,a=axisAngle+(u-.5)*(.36+.19*Math.sin(PI*v))+.20*v;
+          var p=muscle(.03+.64*v,a),front=norm3(sub3(p,muscle(.03+.64*v,a+PI)));
+          var depth=.001+(.011+.009*Math.sin(PI*v))*Math.sin(PI*u)*Math.sin(PI*v);
+          return add3(p,mul3(front,depth));
+        },{closed:false,tag:'keratin ridge',uv:shellUV,col:function(p,n,i,j){
+          return i===0||i===5?shell:j===1?cyan:[.77,.88,.78];
+        }});
+      }
+    }
+
+    var handAxis=norm3(sub3([1,0,0],mul3(lower,lower[0])));
+    var handUp=norm3(cross3(handAxis,lower));
+    function hand(x,t,h){return add3(wrist,add3(mul3(lower,t),add3(mul3(handAxis,x),mul3(handUp,h))));}
+    var palm=[[-.021,.051,.054],[.037,.068,.048],[.080,.076,.042],[.103,.062,.028]];
+    body.surface(palm.length,10,function(i,j){
+      var r=palm[i],a=j*TAU/10;
+      return hand(Math.sin(a)*r[1],r[0]+.009*Math.cos(a),(Math.cos(a)*r[2]));
+    },{wrap:true,tag:'hand metacarpals',uv:skinUV,col:skin});
+    for(var f=0;f<4;f++){
+      var x=(f-1.5)*.037,length=[.090,.110,.104,.081][f],curl=side<0?.83:1.11;
+      body.tube([hand(x,.073,.006),hand(x*1.05,.102,.014),hand(x*1.11,.099+length*.38,.004),
+        hand(x*1.14,.102+length*.72,-.032*curl),hand(x*1.13,.100+length,-.050*curl)],
+        [[.025,.023],[.024,.023],[.020,.019],[.016,.016],[.008,.007]],
+        {segs:q<.5?5:7,capBot:0,capTop:.5,tag:'finger phalanges',uv:skinUV,col:function(p,n,i){
+          return i<4?skin:[.64,.61,.49];
+        }});
+    }
+    body.tube([hand(-side*.039,.026,-.011),hand(-side*.076,.050,-.021),
+      hand(-side*.096,.089,-.039),hand(-side*.084,.120,-.054)],
+      [[.030,.024],[.028,.024],[.021,.018],[.009,.008]],
+      {segs:7,capBot:0,capTop:.6,tag:'opposed thumb',col:skin,uv:skinUV});
+  });
+  return body;
+}
+
 function buildZombie(D, q) {
-  if(D.refit){var mb=sculptWalker(D,q),lean=ZLEAN.walker;}else{
+  if(D.bruteVisual){var mb=sculptBrute(q),lean=ZLEAN.brute;}else if(D.refit){mb=sculptWalker(D,q);lean=ZLEAN.walker;}else{
   var t = D.ztype, lean = ZLEAN[t], mb = new MB(), Hd = makeHead(D), b = D.build, rnd = D.rnd, G = K_GRAIN;
   var big = t === 'brute', thin = t === 'sprinter', sp = t === 'spitter', ragC = [1, 1, 1], skinC = D.skin, fleshC = D.flesh, boneC = D.bone;
   var cl = function (shade) { return function (p) { var v = shade(p); return [v, v, v]; }; };
@@ -1982,7 +2268,59 @@ function recoveredWalkerLeg(D,q,right){
   }
   return mb;
 }
+function sculptBruteLeg(q,right){
+  var leg=new MB(),segments=q<.5?10:14,hip=.85;
+  var clothUV=uvReg('bruteCanvas',.94,.91),skinUV=uvReg('bruteDermis',.94,.94);
+  // Quadriceps, knee cap, upper calf and ankle belong to a single leg shell.
+  var stations=[
+    [.146,.047,.054,.006],[.201,.050,.061,.014],[.27,.061,.075,.025],
+    [.34,.083,.100,.032],[.410,.095,.096,.022],[.456,.094,.081,.002],
+    [.505,.108,.086,-.012],[.570,.116,.104,-.001],[.642,.124,.120,.013],
+    [.731,.128,.124,.019],[.855,.119,.116,.009]];
+  function legPoint(i,a,pad){
+    var v=stations[i],s=Math.sin(a),c=Math.cos(a),thigh=Math.max(0,(v[0]-.54)/.33);
+    var quad=(i===8||i===9?.012:.005)*Math.max(0,c)*(.6+.4*s);
+    return [(v[1]+pad)*s-.021*thigh,v[0]-hip,(v[2]+pad+quad)*-c+v[3]];
+  }
+  leg.surface(stations.length,segments,function(i,j){return legPoint(i,j*TAU/segments,0);},
+    {wrap:true,col:[.83,.87,.82],uv:skinUV,tag:'calf knee and thigh'});
+  var fold=[0,.8,.3,1,.4,.92,.13,.6,.94,.45];
+  function trouser(i,j){
+    var a=j*TAU/segments,first=right?6:5,k=Math.min(first+i,10),p=legPoint(k,a,.010+.006*Math.cos(4*a-.85*i));
+    if(i===0)p[1]-=.023+.064*fold[j%fold.length];
+    return p;
+  }
+  var rows=right?5:6;
+  leg.surface(rows,segments,trouser,{wrap:true,col:[.92,.88,.83],uv:clothUV,tag:'torn canvas trousers'});
+  leg.surface(2,segments,function(i,j){
+    var p=trouser(0,j);return i?[p[0]*.94,p[1]+.008,stations[right?6:5][3]+(p[2]-stations[right?6:5][3])*.96]:p;
+  },{wrap:true,col:[.55,.50,.41],uv:clothUV,tag:'trouser hem'});
+  var boot=[
+    // Height, toe, heel, ball width, lateral last offset.
+    [.008,-.196,.075,.068,.010],[.025,-.205,.082,.076,.011],
+    [.044,-.202,.081,.077,.010],[.071,-.181,.076,.067,.006],
+    [.099,-.137,.071,.062,.002],[.126,-.086,.070,.059,0],
+    [.156,-.064,.068,.054,0],[.201,-.056,.063,.054,0],
+    [.222,-.062,.066,.060,-.002],[.235,-.055,.062,.056,-.002]];
+  leg.surface(boot.length,segments,function(i,j){
+    var a=TAU*j/segments,b=boot[i],c=Math.cos(a),s=Math.sin(a);
+    var roundBoot=i<5?.72:1;
+    return [b[4]+b[3]*sgnpow(s,roundBoot),b[0]-hip,
+      (c>0?b[1]:-b[2])*sgnpow(c,roundBoot)];
+  },{wrap:true,tag:'work boot last',uv:uvReg('bruteLeather',.95,.92),col:function(p,n,i,j){
+    return i<3?[.23,.24,.22]:i===8?[.79,.69,.57]:[.69,.63,.55];
+  }});
+  for(var lace=0;lace<3;lace++){
+    var y=.096+lace*.022,z=[-.140,-.101,-.077][lace];
+    leg.tube([[-.036,y-hip,z+.018],[0,y-hip,z-.003],[.036,y-hip+.005,z+.018]],
+      [[.004,.004],[.0045,.0045],[.004,.004]],
+      {segs:3,capBot:0,capTop:0,col:[.70,.62,.48],tag:'boot lacing'});
+  }
+  return leg;
+}
+
 function buildZLeg(D, q, right) {
+  if(D.bruteVisual)return sculptBruteLeg(q,right);
   if(D.refit)return recoveredWalkerLeg(D,q,right);
   var mb = new MB(), t = D.ztype, b = D.build, pk = (t === 'brute' ? 1.25 : t === 'sprinter' ? .8 : 1), rnd = RNG(D.seed ^ (right ? 77 : 99)), skinC = D.skin, G = K_GRAIN;
   var barefoot = D.v === 1 || t === 'sprinter', mud = [.22, .18, .13], bone = D.bone, fl = D.flesh;
@@ -2031,6 +2369,11 @@ function bake(op, T) {
     D.face.jaw=1.03;D.face.cheek=1.24;D.face.brow=1.57;D.face.noseW=.99;
     var visual=buildZombie(D,Math.min(q,.58));body=visual.body;legL=visual.legL;legR=visual.legR;
     [body,legL,legR].forEach(finishWalkerSurface);
+  }else if(op.zombie && op.ztype==='brute'){
+    hitGeometry=[body.toGeometry(T),legL.toGeometry(T),legR.toGeometry(T)];
+    D.bruteVisual=true;
+    var brute=buildZombie(D,q);body=brute.body;legL=brute.legL;legR=brute.legR;
+    [body,legL,legR].forEach(finishWalkerSurface);
   }
   if (global.__CR_DEBUG) global.__crLast = { body: body, legR: legR };
   var bg = body.toGeometry(T), gR = legR.toGeometry(T), gL = legL.toGeometry(T), bb = bg.boundingBox;
@@ -2040,7 +2383,7 @@ function bake(op, T) {
   if (armL && D._armAnchors && D._armAnchors[-1]) armL.translate(-D._armAnchors[-1][0], -D._armAnchors[-1][1], -D._armAnchors[-1][2]);
   function handPose(side) { var h = D._handSpecs && D._handSpecs[side], a = D._armAnchors && D._armAnchors[side]; if (!h || !a) return null; return { offset: [h.wrist[0] - a[0], h.wrist[1] - a[1], h.wrist[2] - a[2]], direction: h.direction, lateral: h.lateral, normal: h.normal, gloveColor: h.gloveColor, skinColor: h.skinColor, style: h.style, side: side }; }
   if (!(bg.attributes.position.count > 100) || !(bb.max.y > 1.5 && bb.max.y < 2.3 && bb.min.y > -0.1)) throw new Error('character bake sanity failed (' + op.id + ') n=' + bg.attributes.position.count + ' y=' + bb.min.y.toFixed(3) + '..' + bb.max.y.toFixed(3));
-  if(D.refit)CURQ=Math.min(q,.58);
+  if(D.refit||D.bruteVisual)CURQ=Math.min(q,.58);
   var atlas = paintAtlas(D, doc);
 
   var tex = new T.CanvasTexture(atlas); tex.anisotropy = 4;
