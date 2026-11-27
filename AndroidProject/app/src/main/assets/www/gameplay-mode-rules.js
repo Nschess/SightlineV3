@@ -56,7 +56,7 @@
     for (const key of Object.keys(BOMB_DEFAULTS)) out[key] = input && input[key] !== undefined ? clampSetting(key, input[key]) : BOMB_DEFAULTS[key];
     return out;
   }
-  function resolveBombSites(nav, area) {
+  function resolveBombSites(nav, area, zones) {
     if (!nav || !Array.isArray(nav.nodes) || !area || ![area.x0, area.x1, area.z0, area.z1].every(Number.isFinite)) return null;
     const width = area.x1 - area.x0, depth = area.z1 - area.z0;
     if (width < 24 || depth < 24) return null;
@@ -64,22 +64,31 @@
       { id: 'A', x: area.x0 + width * 0.28, z: area.z0 + depth * 0.48 },
       { id: 'B', x: area.x0 + width * 0.72, z: area.z0 + depth * 0.52 }
     ];
+    let authored;
+    if (zones !== undefined) {
+      if (!Array.isArray(zones)) return null;
+      authored = anchors.map(anchor => zones.find(zone => zone && zone.l === anchor.id));
+      if (authored.some(zone => !zone || ![zone.x, zone.z, zone.w, zone.d].every(Number.isFinite) || zone.w <= 0 || zone.d <= 0)) return null;
+    }
     const candidates = [[], []], reachable = nav.reachable;
     for (let i = 0; i < nav.nodes.length; i++) {
       const p = nav.nodes[i];
       if (!p || !Number.isFinite(p.x + p.y + p.z) || Math.abs(p.y) > 0.15 || reachable && !reachable[i]) continue;
       if (p.x < area.x0 + 1 || p.x > area.x1 - 1 || p.z < area.z0 + 1 || p.z > area.z1 - 1) continue;
       for (let a = 0; a < 2; a++) {
-        const d = Math.hypot(p.x - anchors[a].x, p.z - anchors[a].z);
+        const anchor = authored ? authored[a] : anchors[a];
+        if (authored && (Math.abs(p.x - anchor.x) > anchor.w / 2 || Math.abs(p.z - anchor.z) > anchor.d / 2)) continue;
+        const d = Math.hypot(p.x - anchor.x, p.z - anchor.z);
         candidates[a].push({ id: i, x: p.x, y: p.y || 0, z: p.z, d });
       }
     }
     for (const list of candidates) list.sort((a, b) => a.d - b.d || a.id - b.id);
     if (!candidates[0].length || !candidates[1].length) return null;
     const minimumSeparation = Math.max(12, Math.min(30, width * 0.22));
-    const limit = Math.min(320, candidates[0].length, candidates[1].length);
+    const limitA = authored ? Math.min(320, candidates[0].length) : Math.min(320, candidates[0].length, candidates[1].length);
+    const limitB = authored ? Math.min(320, candidates[1].length) : limitA;
     let best = null;
-    for (let i = 0; i < limit; i++) for (let j = 0; j < limit; j++) {
+    for (let i = 0; i < limitA; i++) for (let j = 0; j < limitB; j++) {
       const a = candidates[0][i], b = candidates[1][j], separation = Math.hypot(a.x - b.x, a.z - b.z);
       if (separation < minimumSeparation) continue;
       const score = a.d + b.d + Math.max(0, minimumSeparation * 1.3 - separation) * 0.2;

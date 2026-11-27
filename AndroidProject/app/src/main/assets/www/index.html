@@ -4,7 +4,7 @@
 <title>Sightline Range — Tactical FPS</title>
 <meta name="theme-color" content="#0b151c">
 <meta name="sightline-route" content="offline">
-<meta name="description" content="Sightline Range: an original tactical FPS with 19 arenas, offline Tactical, Free-for-All, Bomb Defusal, Infection and Outbreak, plus LAN multiplayer.">
+<meta name="description" content="Sightline Range: an original tactical FPS with 20 arenas, offline Tactical, Free-for-All, Bomb Defusal, Infection and Outbreak, plus LAN multiplayer.">
 <style>
 /* Layout: khaki field-manual page, a dark HUD stage as the centerpiece, data tables below. Single committed dark-on-sand look. */
 :root {
@@ -2113,7 +2113,7 @@ body.sl-lobby-screen[data-sl-route=play] #ov-start .mn-subtab:hover,body.sl-lobb
       <div class="eyebrow"><span class="signal-dot" aria-hidden="true"></span> TACTICAL FIRST-PERSON SHOOTER <span class="eyebrow-line" aria-hidden="true"></span> SOLO + LAN</div>
     <h1>Every angle<br><em>matters.</em></h1>
     <p>Choose a mission, select an arena, and deploy solo or with a LAN squad. Free-for-All and Bomb Defusal are available offline as well as in supported LAN matches.</p>
-    <div class="hero-tags" aria-label="Features"><span>19 arenas</span><span>5 solo modes</span><span>Offline + LAN</span><span>Bomb A/B routes</span></div>
+    <div class="hero-tags" aria-label="Features"><span>20 arenas</span><span>5 solo modes</span><span>Offline + LAN</span><span>Bomb A/B routes</span></div>
     </div>
     <dl class="spec" aria-label="Match format">
       <div><dt>Round clock</dt><dd id="s-clock">100 s</dd></div>
@@ -4141,6 +4141,167 @@ function makeAshenKingdom() {
   return ret;
 }
 MAPS.push(makeAshenKingdom());
+/* Sightline V3 map: CDO UPTOWN DISTRICT (cdo_uptown_district)
+   Original modern Philippine uptown district inspired by Cagayan de Oro. All names and signage are invented.
+   Append AFTER the existing MAPS definitions (needs globals O, mkRng, paintKit, MAPS). Additive: touches no existing map.
+   Same premium-map fields as the other CDO maps: details, pointLights, native jeeps/cars/trees, qaRoutes. */
+function makeUptownDistrict() {
+  var ob = [], det = [], signs = [], lamps = [], trees = [], jeeps = [], cars = [], rr = mkRng(8801);
+  function B(x, z, w, d, h, k, b) { ob.push(O(x, z, w, d, h, k || 'cream', b)); }
+  function R(x0, z0, x1, z1, h, k, b) { B((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, k, b); }
+  function D(w, h, d, c, x, y, z) { det.push([w, h, d, c, x, y, z]); }
+  function sign(t, x, y, z, w, h, rot, bg, fg) { signs.push([t, x, y, z, w, h, rot, bg, fg]); }
+  function segs(a, b, gaps) {
+    var g = (gaps || []).map(function (q) { return [q[0] - q[1] / 2, q[0] + q[1] / 2]; }).sort(function (m, n) { return m[0] - n[0]; }), out = [], c = a;
+    g.forEach(function (q) { if (q[0] > c) out.push([c, q[0]]); c = q[1]; }); if (c < b) out.push([c, b]); return { s: out, g: g };
+  }
+  function WX(z, xa, xb, t, h, k, gaps, hdr) { var q = segs(xa, xb, gaps); q.s.forEach(function (s) { R(s[0], z - t / 2, s[1], z + t / 2, h, k); }); q.g.forEach(function (g) { R(g[0], z - t / 2, g[1], z + t / 2, h, k, hdr || 3.0); }); }
+  function WZ(x, za, zb, t, h, k, gaps, hdr) { var q = segs(za, zb, gaps); q.s.forEach(function (s) { R(x - t / 2, s[0], x + t / 2, s[1], h, k); }); q.g.forEach(function (g) { R(x - t / 2, g[0], x + t / 2, g[1], h, k, hdr || 3.0); }); }
+  function post(x, z, h, k) { B(x, z, 0.5, 0.5, h, k || 'conc'); }
+  var WIN = '#79b8cc', WARM = ['#f3d9a0', '#e9b97a', '#cfe3ea'];
+
+  /* ================= BOUNDARY FACADES ================= */
+  R(-44, -56, 44, -55, 9, 'cream'); R(-44, 55, 44, 56, 7, 'sage'); R(-44, -55, -43, 55, 9, 'terra'); R(43, -55, 44, 55, 9, 'cream');
+
+  /* ================= SITE A: UPTOWN COMMONS (ground-floor hall, 4 entrances, arcade, loading bay) ================= */
+  WZ(-38, -52, -18, 0.6, 4.0, 'cream', [[-28.5, 3]]); WZ(-14, -52, -18, 0.6, 4.0, 'cream', [[-33, 6]]); WX(-52, -38, -14, 0.6, 4.0, 'cream', [[-31, 6]]); WX(-18, -38, -14, 0.6, 4.0, 'cream', [[-22, 4]]);
+  R(-38.3, -52.3, -13.7, -17.7, 8.2, 'white', 4.0);
+  [-32, -26, -20].forEach(function (x) { [-44, -35, -26].forEach(function (z) { post(x, z, 4.0); }); });
+  B(-22, -50.6, 10, 1.2, 1.2, 'counter'); B(-34, -37, 4, 2, 1.3, 'kiosk'); B(-23.5, -30, 4, 2, 2.4, 'kiosk'); B(-17.5, -45, 2, 4, 1.3, 'kiosk'); B(-36.5, -24, 2, 4, 1.3, 'kiosk'); B(-29, -40, 5, 0.6, 1.1, 'counter');
+  R(-13.7, -46, -8, -24, 3.7, 'roof', 3.4); [-45, -39, -33, -27].forEach(function (z) { post(-8.3, z, 3.4); });
+
+  /* ================= SITE B: CONSTRUCTION YARD (frame, scaffolds, material stacks, barriers, tower crane) ================= */
+  WX(-52, 12, 38, 0.4, 2.4, 'hoard', []); WZ(12, -52, -14, 0.4, 2.4, 'hoard', [[-31, 6]], 2.2); WZ(38, -52, -14, 0.4, 2.4, 'hoard', [[-40, 4]], 2.2); WX(-14, 12, 38, 0.4, 2.4, 'hoard', [[23, 6]], 2.2);
+  [19, 26, 33].forEach(function (x) { [-44, -33, -22].forEach(function (z) { B(x, z, 0.9, 0.9, 6.4, 'conc'); }); }); R(17, -47, 28, -30, 4.0, 'slab', 3.6);
+  [[13, -49], [16, -49], [13, -42], [16, -42]].forEach(function (p) { B(p[0], p[1], 0.3, 0.3, 2.0, 'scaffold'); }); R(13, -49, 16, -42, 2.2, 'scaffold', 2.0);
+  [[32, -20], [37, -20], [32, -16], [37, -16]].forEach(function (p) { B(p[0], p[1], 0.3, 0.3, 2.0, 'scaffold'); }); R(32, -20, 37, -16, 2.2, 'scaffold', 2.0);
+  B(14.3, -24, 4, 2, 1.6, 'block'); B(36, -31, 2, 5, 1.4, 'block'); B(24, -18, 3, 2, 2.4, 'rebar'); B(20, -49, 4, 3, 1.6, 'sand'); B(31, -48, 3, 3, 1.8, 'bags'); B(36.5, -47, 2.6, 5.4, 2.6, 'cont'); B(13, -18, 1.2, 1.2, 2.4, 'toilet'); B(30, -26, 1.6, 1.4, 1.4, 'metal');
+  B(34, -47.5, 1.6, 1.6, 24, 'crane'); B(10, -36, 0.6, 3, 0.9, 'barrier'); B(10, -26, 0.6, 3, 0.9, 'barrier'); B(17, -12.5, 3, 0.6, 0.9, 'barrier'); B(29, -12.5, 3, 0.6, 0.9, 'barrier');
+
+  /* ================= CENTRAL PLAZA (intersection): fountain, pinwheel low walls, hedges, trees, coffee cart ================= */
+  B(0, 0, 4.6, 4.6, 0.9, 'stone'); B(0, 0, 1.2, 1.2, 3.6, 'stone', 0.9);
+  B(-8, -5.5, 6, 0.8, 0.9, 'stone'); B(8, 5.5, 6, 0.8, 0.9, 'stone'); B(-5.5, 8, 0.8, 6, 0.9, 'stone'); B(5.5, -8, 0.8, 6, 0.9, 'stone');
+  B(-12, 0, 1.6, 6, 1.2, 'hedge'); B(12, 0, 1.6, 6, 1.2, 'hedge'); B(0, -11, 6, 1.6, 1.2, 'hedge'); B(0, 11, 6, 1.6, 1.2, 'hedge'); B(9, -8, 2.2, 2, 2.4, 'shopC');
+  [[-11, -9], [11, 9], [-11, 9], [11, -9]].forEach(function (p) { trees.push(p); });
+
+  /* ================= WEST: convenience store, townhouses, west service alley ================= */
+  WZ(-10, 14, 26, 0.5, 3.6, 'sage', [[20, 3.2]], 2.8); WZ(-20, 14, 26, 0.5, 3.6, 'sage', [[20, 2.4]], 2.8); WX(14, -20, -10, 0.5, 3.6, 'sage', []); WX(26, -20, -10, 0.5, 3.6, 'sage', []);
+  R(-20.25, 13.75, -9.75, 26.25, 4.0, 'roof', 3.6); B(-15, 17.5, 5, 0.8, 1.8, 'shelf'); B(-15, 22, 5, 0.8, 1.8, 'shelf'); B(-12.2, 24.4, 3, 1, 1.1, 'counter');
+  [[8, 15, 7.2, 'townA'], [17, 24, 8.4, 'townB'], [26, 33, 7.6, 'townC'], [35, 42, 8.0, 'townA']].forEach(function (t) { R(-36, t[0], -24, t[1], t[2], t[3]); });
+  B(-41, 12, 1.6, 1.6, 2.2, 'ac'); B(-38.5, 24, 1.8, 1.8, 2.2, 'crate'); B(-41, 34, 1.6, 1.6, 2.2, 'ac'); B(-38.5, 44, 1.8, 1.8, 2.2, 'crate'); B(-40.5, -4, 1.8, 1.8, 2.2, 'crate');
+  B(-18, 32, 6, 1.4, 1.2, 'hedge'); B(-14, 40, 1.4, 6, 1.2, 'hedge');
+
+  /* ================= EAST: cafe, restaurant with patio, parking, east service alley ================= */
+  WZ(10, 10, 22, 0.5, 3.6, 'terra', [[16, 3.2]], 2.8); WZ(20, 10, 22, 0.5, 3.6, 'terra', []); WX(10, 10, 20, 0.5, 3.6, 'terra', []); WX(22, 10, 20, 0.5, 3.6, 'terra', [[15, 2.4]], 2.8);
+  R(9.75, 9.75, 20.25, 22.25, 4.0, 'roof', 3.6); B(17.5, 13.2, 4, 1, 1.1, 'counter'); B(13, 19, 1.2, 1.2, 0.9, 'wood'); B(17, 19, 1.2, 1.2, 0.9, 'wood');
+  R(10, 28, 22, 44, 6.5, 'terra'); B(8.5, 32, 1.2, 1.2, 0.9, 'wood'); B(8.5, 36, 1.2, 1.2, 0.9, 'wood'); B(8.5, 40, 1.2, 1.2, 0.9, 'wood');
+  B(28, 27, 12, 1.6, 1.2, 'hedge'); B(33, 35, 1.6, 8, 1.2, 'hedge'); B(26, 44, 8, 1.6, 1.2, 'hedge');
+  B(41, 20, 1.6, 1.6, 2.2, 'ac'); B(40.5, 36, 1.8, 1.8, 2.2, 'crate'); B(41, 8, 1.8, 1.8, 2.2, 'crate'); B(40.5, 48, 1.6, 1.6, 2.2, 'ac');
+
+  /* avenue breakers: landscaped hedge islands and curbside delivery trucks keep the avenue to medium-range fights */
+  B(0, -28, 9, 9, 2.2, 'hedge'); B(0, 28, 9, 9, 2.2, 'hedge'); B(-6, -38, 2.6, 7, 2.8, 'truck'); B(6, -16, 2.6, 7, 2.8, 'truck'); B(6, 40, 2.6, 7, 2.8, 'truck');
+  /* plaza and cross-street breakers: topiary planters, traffic islands, a newsstand and a utility cabinet */
+  B(0, 6, 2.6, 2.6, 2.4, 'hedge'); B(0, -6, 2.6, 2.6, 2.4, 'hedge'); B(16, 4, 2.6, 2.6, 2.4, 'hedge'); B(16, -4, 2.6, 2.6, 2.4, 'hedge'); B(-6, -10, 2.6, 2.6, 2.4, 'kiosk'); B(-22, -8, 2.6, 2.6, 2.4, 'ac'); B(32, 16, 2.6, 2.6, 2.4, 'hedge'); B(-10, -20, 2.6, 2.6, 2.4, 'hedge'); B(-8, -2, 2.6, 2.6, 2.4, 'shopC'); B(8, -2, 2.6, 2.6, 2.4, 'hedge'); B(-11.5, 48, 2.6, 2.6, 2.4, 'hedge'); B(11.5, 50, 2.6, 2.6, 2.4, 'hedge');
+  /* ================= STREETS: parked cars, jeepneys, utility poles, trees ================= */
+  cars.push([5.6, -44, 1, '#2d3b4f'], [-5.6, -18, 1, '#a58b2a'], [-5.6, 22, 1, '#355d8a'], [5.6, 26, 1, '#d7d7d0'], [5.6, 34, 1, '#a58b2a']);
+  cars.push([-28, 4.2, 0, '#d7d7d0'], [28, -4.2, 0, '#355d8a'], [-22, -4.2, 0, '#8a2f2f'], [22, 4.2, 0, '#2d3b4f']);
+  cars.push([-16, 46, 0, '#d7d7d0'], [16, 46, 0, '#355d8a'], [-26, 52, 0, '#a58b2a'], [26, 52, 0, '#6b6f73'], [-20, 40, 0, '#8a2f2f'], [26, 16, 1, '#d7d7d0'], [34, 22, 1, '#2d3b4f'], [30, 40, 1, '#8a2f2f']);
+  jeeps.push([-5.9, 34, 1, '#c9a21f'], [-26, -1.5, 0, '#3a8f58'], [26, 1.5, 0, '#b8402c']);
+  [[8.4, -30], [-8.4, -6], [8.4, 18], [-8.4, 44]].forEach(function (p) { B(p[0], p[1], 0.4, 0.4, 8, 'pole'); });
+  [[-16, 8], [16, -8], [-30, -8], [30, 8], [-9, -45], [11, 44], [-20, 46], [24, 32], [42, -8], [-42, 8], [-18, -54], [40, -54], [18, 52]].forEach(function (p) { trees.push(p); });
+  [[-8, -44], [8, -44], [-8, -26], [8, -22], [-8, 22], [8, 22], [-8, 44], [8, 44], [-30, -8], [30, 8], [-30, 8], [30, -8], [-40, 0], [40, 0]].forEach(function (l) { lamps.push([l[0], l[1], 1]); });
+
+  /* ================= DETAILS (visual only; everything you can stand behind is a collision box) ================= */
+  /* sky, sun on the sun-light vector, distant towers and highlands, all beyond the boundary */
+  D(34, 34, 0.5, '#fbe3b4', -86, 77, 60); D(14, 14, 0.5, '#fff1cf', -86, 77, 59.5);
+  [[-58, -30, 40, '#9aa7b5'], [-60, 6, 56, '#a9b4bf'], [-58, 40, 34, '#97a6b2'], [60, -34, 48, '#a2adb8'], [62, 4, 36, '#98a7b3'], [60, 42, 52, '#a9b3be'], [-24, 74, 30, '#a0abb6'], [22, 76, 44, '#97a6b3'], [-20, -74, 38, '#a2adb8'], [26, -76, 28, '#98a7b3']].forEach(function (b, i) {
+    var side = Math.abs(b[0]) > 40; D(side ? 14 : 18, b[2], side ? 18 : 14, b[3], b[0], b[2] / 2, b[1]); for (var y = 6; y < b[2] - 3; y += 8) D(side ? 0.1 : 14, 1.2, side ? 12 : 0.1, WARM[(i + y / 8 | 0) % 3], b[0] + (b[0] > 40 ? -7.06 : b[0] < -40 ? 7.06 : 0), y, b[1] + (Math.abs(b[0]) > 40 ? 0 : (b[1] > 0 ? -7.06 : 7.06))); });
+  D(180, 16, 24, '#8fa88f', 0, 8, -110); D(150, 12, 24, '#9bb09a', 30, 6, 110); D(24, 24, 24, '#8d9eb0', -90, 12, 0);
+  /* site A: glass bands, entrance canopies, loading bay frames and bumpers, rooftop pylon */
+  D(24.4, 1.6, 0.1, WIN, -26, 6.2, -17.6); D(0.1, 1.6, 34.4, WIN, -13.65, 6.2, -35); D(24.4, 1.6, 0.1, WIN, -26, 6.2, -52.35); D(0.1, 1.6, 34.4, WIN, -38.35, 6.2, -35);
+  D(0.1, 0.5, 6.8, '#e6b020', -13.65, 3.45, -33); D(7.0, 0.5, 0.1, '#e6b020', -31, 3.45, -52.35); D(4.8, 0.5, 0.1, '#e6b020', -22, 3.45, -17.65); D(0.1, 0.5, 3.8, '#e6b020', -38.35, 3.45, -28.5);
+  D(6.4, 0.4, 0.3, '#222222', -31, 0.4, -52.5); D(2.4, 1.0, 0.4, '#e6b020', -31, 7.9, -35); D(6, 0.6, 0.4, '#c0392b', -26, 8.5, -52.3);
+  [[-34, -37, 4, 2, '#e6c27a'], [-17.5, -45, 2, 4, '#8fb8a0'], [-36.5, -24, 2, 4, '#e6c27a']].forEach(function (k) { D(k[2] + 0.1, 0.1, k[3] + 0.1, k[4], k[0], 1.35, k[1]); });
+  /* arcade: roof edge band and column caps */
+  D(5.7, 0.35, 22.2, '#e9d3a4', -10.85, 3.55, -35);
+  /* site B: hoarding paint bands, rebar spikes, banners, crane jib and counterweight, safety netting, hazard stripes on barriers */
+  D(0.1, 0.6, 38, '#e8742a', 11.78, 1.9, -33); D(26, 0.6, 0.1, '#e8742a', 25, 1.9, -51.78); D(0.1, 0.6, 38, '#e8742a', 38.22, 1.9, -33);
+  [19, 26, 33].forEach(function (x) { D(0.1, 0.9, 0.1, '#7a4a3a', x, 6.85, -44); D(0.1, 0.9, 0.1, '#7a4a3a', x, 6.85, -22); });
+  D(30, 1.0, 1.0, '#e6b020', 24, 24.5, -47.5); D(6, 1.4, 1.2, '#7a7a7a', 40, 24.4, -47.5); D(1.0, 3, 1.0, '#e6b020', 34, 26.5, -47.5); D(0.06, 8, 0.06, '#222222', 20, 20, -47.5); D(1.2, 0.8, 0.8, '#444444', 20, 16, -47.5);
+  D(3.2, 1.8, 0.1, '#3f8f4a', 14.5, 3.0, -42); D(0.1, 1.8, 7, '#3f8f4a', 16.15, 3.0, -45.5); D(5, 0.8, 0.12, '#e6b020', 22, 3.2, -30.1);
+  [[10, -36, 3], [10, -26, 3]].forEach(function (b) { D(0.62, 0.3, b[2], '#ffffff', b[0], 0.65, b[1]); }); D(3, 0.3, 0.62, '#ffffff', 17, 0.65, -12.5); D(3, 0.3, 0.62, '#ffffff', 29, 0.65, -12.5);
+  /* plaza: fountain water, sculpture cap, hedge flowers, coffee cart canopy */
+  D(4.0, 0.06, 4.0, '#6fc3d6', 0, 0.93, 0); D(1.4, 0.3, 1.4, '#e6b020', 0, 3.75, 0); [[-12, 0, 6], [12, 0, 6], [0, -11, 6], [0, 11, 6]].forEach(function (p, i) { D(i < 2 ? 1.2 : p[2] - 0.6, 0.3, i < 2 ? p[2] - 0.6 : 1.2, '#c2398a', p[0], 1.3, p[1]); });
+  D(2.8, 0.12, 2.6, '#c0392b', 9, 2.5, -8);
+  /* townhouses, store, cafe, restaurant: window bands, balconies, awnings, roof caps */
+  [[8, 15, 7.2, '#f4e4c1'], [17, 24, 8.4, '#e4efd4'], [26, 33, 7.6, '#f4dcc8'], [35, 42, 8.0, '#f4e4c1']].forEach(function (t, i) { var zc = (t[0] + t[1]) / 2; D(0.1, 1.2, 4.6, WARM[i % 3], -23.94, 2.6, zc); D(0.1, 1.2, 4.6, WARM[(i + 1) % 3], -23.94, 5.4, zc); D(1.0, 0.15, 4.8, '#9a5a3a', -23.5, 3.6, zc); D(12.4, 0.3, 7.4, '#a8542c', -30, t[2] + 0.15, zc); });
+  D(0.1, 2.0, 3.0, '#9ccfe0', -9.74, 1.6, 20); D(0.1, 0.5, 5.4, '#c0392b', -9.7, 3.35, 20); D(10.6, 0.3, 0.1, '#c0392b', -15, 3.7, 13.7); D(10.6, 0.3, 0.1, '#c0392b', -15, 3.7, 26.3);
+  D(0.1, 1.6, 2.6, '#9ccfe0', 9.74, 1.6, 12.2); D(0.1, 0.5, 3.4, '#2e86c1', 9.7, 3.35, 16); D(2.8, 0.14, 1.4, '#2e86c1', 8.9, 3.0, 16); D(10.6, 0.3, 12.6, '#b86a44', 15, 3.95, 16);
+  D(0.1, 1.4, 12, WARM[0], 9.94, 2.4, 36); D(0.1, 1.4, 12, WARM[1], 9.94, 5.0, 36); D(1.6, 0.14, 12.4, '#c0392b', 9.2, 3.5, 36); D(12.6, 0.3, 16.6, '#a8542c', 16, 6.65, 36);
+  [[8.5, 32, '#c0392b'], [8.5, 36, '#2e86c1'], [8.5, 40, '#e6b020']].forEach(function (u) { D(0.1, 1.5, 0.1, '#444444', u[0], 1.65, u[1]); D(2.4, 0.1, 2.4, u[2], u[0], 2.45, u[1]); });
+  /* road-sign posts (the signs above are mounted on them) */
+  D(0.12, 3.0, 0.12, '#555555', 8.8, 1.5, -12.5); D(0.12, 3.0, 0.12, '#555555', 9.0, 1.5, -40); D(0.12, 3.0, 0.12, '#555555', -8.8, 1.5, 4.0); D(0.12, 3.0, 0.12, '#555555', 8.8, 1.5, 24.0);
+  /* bougainvillea on the landscaped hedge blocks, rooftop plant on the townhouses and shops */
+  [[0, -28, 9, 9, 2.2], [0, 28, 9, 9, 2.2], [0, 6, 2.6, 2.6, 2.4], [0, -6, 2.6, 2.6, 2.4], [16, 4, 2.6, 2.6, 2.4], [16, -4, 2.6, 2.6, 2.4], [32, 16, 2.6, 2.6, 2.4], [-10, -20, 2.6, 2.6, 2.4], [8, -2, 2.6, 2.6, 2.4], [-11.5, 48, 2.6, 2.6, 2.4], [11.5, 50, 2.6, 2.6, 2.4]].forEach(function (h) { D(h[2] + 0.1, 0.22, h[3] + 0.1, '#c2398a', h[0], h[4] + 0.11, h[1]); });
+  [[-30, 11.5, 7.2], [-30, 20.5, 8.4], [-30, 29.5, 7.6], [-30, 38.5, 8.0]].forEach(function (t) { D(1.6, 1.0, 1.6, '#c9cfd2', t[0] - 3, t[2] + 0.8, t[1]); D(1.2, 1.4, 1.2, '#7a8a96', t[0] + 2, t[2] + 1.0, t[1]); });
+  /* utility wires between poles (anchored at the pole tops) and small street dressing */
+  D(0.04, 0.04, 24, '#222222', 8.4, 7.7, -18); D(0.04, 0.04, 24, '#222222', 8.4, 7.4, 6); D(16.8, 0.04, 0.04, '#222222', 0, 7.8, -6); D(0.04, 0.04, 62, '#222222', -8.4, 7.7, 19);
+  /* parking and lane markers are painted; wheel stops and planters above stay collision-backed */
+
+  /* ================= SIGNS (all names invented) ================= */
+  sign('UPTOWN COMMONS', -13.55, 6.9, -35, 14, 1.3, Math.PI / 2, '#0f4a7a', '#ffffff'); sign('LOADING BAY', -31, 5.4, -52.45, 5.5, 0.7, Math.PI, '#555555', '#ffffff');
+  sign('SITE ENTRANCE - HARD HAT AREA', 11.75, 1.9, -31, 5.6, 0.5, -Math.PI / 2, '#e8742a', '#222222'); sign('FUTURE UPTOWN RESIDENCES', 25, 1.3, -51.7, 8, 0.7, 0, '#3f8f9a', '#ffffff');
+  sign('KAPE ALON', 9.6, 3.35, 16, 3.4, 0.45, -Math.PI / 2, '#2e86c1', '#ffffff'); sign('LUTONG BAHAY', 9.7, 6.0, 36, 9, 0.8, -Math.PI / 2, '#8a2f2f', '#ffe9c4'); sign('TINDAHAN 24', -9.6, 3.35, 20, 5.2, 0.45, Math.PI / 2, '#c0392b', '#ffffff');
+  sign('BAHAY NI MARIA', -23.85, 6.6, 12, 3.6, 0.5, Math.PI / 2, '#b86a44', '#ffffff');
+  sign('UPTOWN PLAZA', 0, 0.75, 11.9, 5.2, 0.5, 0, '#2f6a3a', '#ffffff');
+  sign('PEDESTRIAN CROSSING', 8.8, 2.7, -12.4, 1.4, 1.4, 0, '#1f5aa6', '#ffffff'); sign('BUS STOP', 9.0, 2.7, -40.12, 1.4, 1.0, Math.PI, '#1f5aa6', '#ffffff'); sign('NO PARKING', -8.8, 2.6, 4.1, 1.2, 1.0, 0, '#c0392b', '#ffffff'); sign('SLOW', 8.8, 2.7, 24.1, 1.4, 1.2, 0, '#e6b020', '#222222');
+
+  return {
+    id: 'cdo_uptown_district', cdoPremium: true, name: 'Uptown District', tag: 'CDO · uptown plaza, commercial complex and construction yard',
+    desc: 'An original modern Philippine uptown district inspired by Cagayan de Oro, in warm late-afternoon light. A landscaped plaza sits at the central intersection. Site A is the ground-floor hall of the Uptown Commons complex, with an arcade and a loading bay. Site B is a construction yard with a concrete frame, scaffolds and a tower crane. Commercial Avenue, the plaza and two narrow service alleys give three ways in. You spawn at the south parking. The bots start at the north end of the avenue. Every name is invented.',
+    area: { x0: -44, x1: 44, z0: -56, z1: 56 }, spawn: { x: 0, z: 50 }, botSpawn: { x0: -12, x1: 10, z0: -54, z1: -48 }, view: { r: 68, h: 34 },
+    sky: ['#5f9fd4', '#a6cde4', '#f1d9ae', '#f6e6c4'], fog: '#ecd9b8', fogN: 80, fogF: 215, hemi: [0xfff0d6, 0x8a7860, 0.95], sun: [0xffd9a0, 1.0, -50, 45, 35],
+    pointLights: [[-26, 3.4, -35, 0xffe2b0, 0.9, 16]],
+    tex: {
+      wall: { t: 'plaster', c: '#eadfc4' },
+      floor: { t: 'asphalt', c: '#6a6d72' }, cream: { t: 'plaster', c: '#eadfc4' }, white: { t: 'plaster', c: '#f2efe6' }, sage: { t: 'plaster', c: '#b9c9a6' }, terra: { t: 'plaster', c: '#c98a63' },
+      townA: { t: 'plaster', c: '#e8c9a0' }, townB: { t: 'plaster', c: '#c7d3b0' }, townC: { t: 'plaster', c: '#d9b5a0' }, hoard: { t: 'plaster', c: '#3f8f9a' },
+      conc: { t: 'plain', c: '#b4b2aa' }, slab: { t: 'plain', c: '#a6a49c' }, roof: { t: 'plain', c: '#9a9690' }, stone: { t: 'stone', c: '#d3ccb8' }, hedge: { t: 'hedge', c: '#3f7a3a' },
+      counter: { t: 'wood', c: '#8a6a47' }, wood: { t: 'wood', c: '#9a7448' }, pole: { t: 'wood', c: '#6b5a48' }, kiosk: { t: 'shop', c: '#f1e4c0', c2: '#c0392b' }, shopC: { t: 'shop', c: '#bfe0d6', c2: '#c0392b' }, shelf: { t: 'shop', c: '#efe6c8', c2: '#2e86c1' },
+      scaffold: { t: 'metal', c: '#e08a2c' }, block: { t: 'brick', c: '#a9a59a' }, rebar: { t: 'metal', c: '#7a4a3a' }, sand: { t: 'sand', c: '#d9c28a' }, bags: { t: 'crate', c: '#c9b99a' }, crate: { t: 'crate', c: '#9a7448' },
+      cont: { t: 'cont', c: '#2f6f8f' }, toilet: { t: 'plaster', c: '#3f7fc4' }, barrier: { t: 'metal', c: '#e8742a' }, metal: { t: 'metal', c: '#6f7f86' }, crane: { t: 'metal', c: '#e6b020' }, truck: { t: 'metal', c: '#e9e6dc' }, ac: { t: 'metal', c: '#c9cfd2' }
+    },
+    obst: ob, details: det, vis: [], signs: signs, lamps: lamps, trees: trees, jeeps: jeeps, cars: cars,
+    authoredBombZones: true, batchStreetProps: true,
+    zones: [{ x: -26, z: -35, w: 12, d: 12, l: 'A', c: '#d9791f' }, { x: 25, z: -33, w: 12, d: 12, l: 'B', c: '#d9791f' }, { x: 0, z: 50, w: 18, d: 7, l: 'CT', c: '#2d6ea6' }],
+    callouts: [{ t: 'A UPTOWN COMMONS', x: -26, z: -35 }, { t: 'B CONSTRUCTION YARD', x: 25, z: -33 }, { t: 'UPTOWN PLAZA', x: 0, z: 0 }, { t: 'COMMERCIAL AVE', x: 0, z: -28 }, { t: 'ARCADE', x: -11, z: -35 }, { t: 'LOADING BAY', x: -31, z: -50 },
+      { t: 'WEST ALLEY', x: -40, z: 20 }, { t: 'EAST ALLEY', x: 40, z: 20 }, { t: 'CROSS STREET W', x: -28, z: 0 }, { t: 'CROSS STREET E', x: 28, z: 0 }, { t: 'CAFE ROW', x: 14, z: 16 }, { t: 'STORE', x: -15, z: 20 }, { t: 'TOWNHOUSES', x: -30, z: 26 }, { t: 'SOUTH PARKING', x: 0, z: 48 }],
+    notes: [['A Site', 'Uptown Commons hall: four entrances (loading bay north, arcade east, cross street south, service door west), kiosks and columns.'], ['B Site', 'Construction yard: concrete frame under a partial slab, scaffolds, material stacks and three gates.'],
+      ['Commercial Ave', 'Wide street with parked cars and jeepneys between the arcade and the hoarding. Medium-range fights.'], ['Plaza', 'Central plaza with a fountain, pinwheel low walls and hedges. Connects the avenue, both cross streets and the alleys.'],
+      ['Service alleys', 'Narrow west and east alleys with chicanes lead to the west door of A and the east gate of B.'], ['Spawn', 'South parking. Parked cars and hedge islands give early cover.']],
+    qaRoutes: [
+      { name: 'SOUTH PARKING ground', x: 0, z: 50, y: 0 }, { name: 'COMMERCIAL AVE south ground', x: 6.5, z: 31, y: 0 }, { name: 'UPTOWN PLAZA ground', x: -7, z: 3, y: 0 }, { name: 'COMMERCIAL AVE north ground', x: 6.5, z: -30, y: 0 }, { name: 'NORTH END ground', x: 0, z: -50, y: 0 },
+      { name: 'A UPTOWN COMMONS ground', x: -26, z: -32, y: 0 }, { name: 'B CONSTRUCTION YARD ground', x: 25, z: -36, y: 0 }, { name: 'WEST ALLEY ground', x: -40, z: 20, y: 0 }, { name: 'EAST ALLEY ground', x: 40, z: 20, y: 0 },
+      { name: 'CROSS STREET W ground', x: -28, z: 0, y: 0 }, { name: 'CROSS STREET E ground', x: 28, z: 0, y: 0 }, { name: 'ARCADE ground', x: -11, z: -35, y: 0 }, { name: 'STORE ground', x: -17, z: 20, y: 0 }, { name: 'CAFE ground', x: 15, z: 16, y: 0 }],
+    paint: function (g) {
+      var K = paintKit(g), x, z;
+      K.R('#8c8f93', -44, -56, 44, 56); K.SP(-44, -56, 44, 56, 9000, 0.1);
+      K.R('#686b70', -7, -52, 7, 52); K.R('#686b70', -44, -7, 44, 7); K.R('#c9c3b2', -10, -52, -7, 56); K.R('#c9c3b2', 7, -52, 10, 56); K.R('#c9c3b2', -44, 7, -10, 10); K.R('#c9c3b2', 10, 7, 44, 10);
+      K.R('#d8cfb8', -14, -12, 14, 12); K.grid(-14, -12, 14, 12, 2, 'rgba(120,100,70,0.22)', 0.05); K.C('#bfae88', 0, 0, 5.2, false, 0.2); K.C('#e6dcc0', 0, 0, 3.4, true);
+      K.R('#a9b0a0', -43, -55, -38, 56); K.R('#a9b0a0', 38, -55, 43, 56); K.R('#b3b2a8', 12, -52, 38, -14); K.R('#9a998f', 17, -47, 28, -30); K.R('#cfc6ad', -38, -52, -14, -18); K.grid(-38, -52, -14, -18, 2, 'rgba(100,90,70,0.25)', 0.05);
+      K.R('#c9a97a', -14, -46, -8, -24); K.R('#8c8f93', -12, -54, 10, -48);
+      for (z = -50; z < 56; z += 8) { if (z > -14 && z < 14) continue; K.L('#ece6d0', 0.14, -3.5, z, -3.5, z + 4, []); K.L('#ece6d0', 0.14, 3.5, z, 3.5, z + 4, []); }
+      K.L('#e6b020', 0.16, -0.2, -52, -0.2, -14, []); K.L('#e6b020', 0.16, 0.2, -52, 0.2, -14, []); K.L('#e6b020', 0.16, -0.2, 14, -0.2, 52, []); K.L('#e6b020', 0.16, 0.2, 14, 0.2, 52, []);
+      for (x = -44; x < -14; x += 8) K.L('#ece6d0', 0.14, x, 0, x + 4, 0, []); for (x = 16; x < 44; x += 8) K.L('#ece6d0', 0.14, x, 0, x + 4, 0, []);
+      for (z = -6; z <= 6; z += 1.2) { K.R('#ece6d0', -14.9, z, -14.2, z + 0.6); K.R('#ece6d0', 14.2, z, 14.9, z + 0.6); } for (x = -6; x <= 6; x += 1.2) { K.R('#ece6d0', x, -12.9, x + 0.6, -12.2); K.R('#ece6d0', x, 12.2, x + 0.6, 12.9); }
+      for (z = 12; z < 46; z += 5.5) { K.R('#ece6d0', -7, z, -4.6, z + 0.1); K.R('#ece6d0', 4.6, z, 7, z + 0.1); } for (x = -20; x < -10; x += 2.4) K.L('#ece6d0', 0.1, x, 28, x, 38, []); for (x = 24; x < 38; x += 2.8) K.L('#ece6d0', 0.1, x, 10, x, 20, []);
+      for (x = -18; x < 18; x += 3.2) K.L('#ece6d0', 0.1, x, 48, x, 55, []); K.T('UPTOWN AVE', 0, 40, 90, 1.6, 'rgba(255,255,255,0.4)'); K.T('SLOW', 0, -40, 90, 1.5, 'rgba(255,255,255,0.45)'); K.T('A', -26, -35, 0, 3, 'rgba(217,121,31,0.35)'); K.T('B', 25, -33, 0, 3, 'rgba(217,121,31,0.35)');
+      K.R('#6f8a62', -24, -52, -14, -46); K.R('#5f7a52', -42, 28, -36, 36);
+    }
+  };
+}
+MAPS.push(makeUptownDistrict());
+
 
 var DEFTEX = { bark: { t: 'bark', c: '#6b4a2e' }, jeep: { t: 'plain', c: '#c9a21f' }, car: { t: 'plain', c: '#7a7f86' }, bamboo: { t: 'plain', c: '#8fae4a' } };
 function texFor(m, k) { return m.tex[k] || DEFTEX[k] || m.tex.wall; }
@@ -4592,11 +4753,31 @@ function textTex(txt, bg, fg) {
   var t = colorTexture(new THREE.CanvasTexture(c)); t.anisotropy = 4; return t;
 }
 function buildDeco(m) {
-  var M = {};
+  var M = {}, batches = m.batchStreetProps ? new Map() : null;
   function lam(c) { return M[c] || (M[c] = new THREE.MeshLambertMaterial({ color: c })); }
   function add(o, sh) { o.castShadow = sh !== false; scene.add(o); worldObjs.push(o); return o; }
-  function box(w, h, d, c, x, y, z, sh) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); o.position.set(x, y, z); return add(o, sh); }
-  function cyl(r0, r1, h, c, x, y, z, rx, rz) { var o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 8), lam(c)); o.position.set(x, y, z); o.rotation.x = rx || 0; o.rotation.z = rz || 0; return add(o); }
+  // Large street scenes repeat props heavily. Keep the authored geometry and
+  // transforms, grouped by geometry, material and shadow state.
+  function prop(type, dims, color, x, y, z, rx, rz, shadow) {
+    function geometry() {
+      if (type === 'box') return new THREE.BoxGeometry(dims[0], dims[1], dims[2]);
+      if (type === 'cylinder') return new THREE.CylinderGeometry(dims[0], dims[1], dims[2], 8);
+      return new THREE.IcosahedronGeometry(dims[0], 0);
+    }
+    if (!batches) {
+      var mesh = new THREE.Mesh(geometry(), lam(color));
+      mesh.position.set(x, y, z); mesh.rotation.set(rx, 0, rz);
+      return add(mesh, shadow);
+    }
+    var key = [type, dims, color, shadow !== false].join('|'), batch = batches.get(key);
+    if (!batch) {
+      batch = { geometry: geometry(), color: color, shadow: shadow, placements: [] };
+      batches.set(key, batch);
+    }
+    batch.placements.push([x, y, z, rx, rz]);
+  }
+  function box(w, h, d, c, x, y, z, sh) { return prop('box', [w, h, d], c, x, y, z, 0, 0, sh); }
+  function cyl(r0, r1, h, c, x, y, z, rx, rz) { return prop('cylinder', [r0, r1, h], c, x, y, z, rx || 0, rz || 0, true); }
   /* roof caps and water tanks on tall buildings */
   var n = 0;
   OBST.slice(4).forEach(function (o) {
@@ -4621,15 +4802,24 @@ function buildDeco(m) {
       var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
       var palm=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:green,side:THREE.DoubleSide}));add(palm);return;
     }
-    var a = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 0), lam(i % 3 ? '#3f7d34' : '#4c9040')); a.position.set(t[0], 4.5, t[1]); add(a);
-    var b = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 0), lam('#5aa046')); b.position.set(t[0] + 0.8, 5.4, t[1] + 0.3); add(b);
+    prop('foliage', [1.9], i % 3 ? '#3f7d34' : '#4c9040', t[0], 4.5, t[1], 0, 0, true);
+    prop('foliage', [1.35], '#5aa046', t[0] + 0.8, 5.4, t[1] + 0.3, 0, 0, true);
   });
   (m.pointLights || []).forEach(function(l){var light=new THREE.PointLight(l[3],l[4],l[5],2);light.position.set(l[0],l[1],l[2]);scene.add(light);worldObjs.push(light);});
   (m.lamps || []).forEach(function (l) {
     cyl(0.07, 0.1, 5.2, '#4d5256', l[0], 2.6, l[1]);
     var ax = l[2] ? 0 : 0.6, az = l[2] ? 0.6 : 0;
     box(l[2] ? 0.08 : 1.2, 0.08, l[2] ? 1.2 : 0.08, '#4d5256', l[0] + ax, 5.2, l[1] + az, false);
-    var hd = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.28), new THREE.MeshBasicMaterial({ color: '#fff0b8' })); hd.position.set(l[0] + ax * 2, 5.12, l[1] + az * 2); add(hd, false);
+    if (batches) {
+      var key = 'lamp-head', batch = batches.get(key);
+      if (!batch) {
+        batch = { geometry: new THREE.BoxGeometry(0.5, 0.1, 0.28), material: new THREE.MeshBasicMaterial({ color: '#fff0b8' }), shadow: false, placements: [] };
+        batches.set(key, batch);
+      }
+      batch.placements.push([l[0] + ax * 2, 5.12, l[1] + az * 2, 0, 0]);
+    } else {
+      var hd = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.28), new THREE.MeshBasicMaterial({ color: '#fff0b8' })); hd.position.set(l[0] + ax * 2, 5.12, l[1] + az * 2); add(hd, false);
+    }
   });
   function vehicle(v, kind) {
     var x = v[0], z = v[1], r = v[2], col = v[3];
@@ -4675,6 +4865,19 @@ function buildDeco(m) {
     var o = new THREE.Mesh(new THREE.PlaneGeometry(sg[4], sg[5]), new THREE.MeshBasicMaterial({ map: textTex(sg[0], sg[7], sg[8]) }));
     o.position.set(sg[1], sg[2], sg[3]); o.rotation.y = sg[6]; scene.add(o); worldObjs.push(o);
   });
+  if (batches) {
+    var transform = new THREE.Object3D();
+    batches.forEach(function (batch) {
+      var material = batch.material || lam(batch.color);
+      var mesh = new THREE.InstancedMesh(batch.geometry, material, batch.placements.length);
+      batch.placements.forEach(function (p, i) {
+        transform.position.set(p[0], p[1], p[2]); transform.rotation.set(p[3], 0, p[4]);
+        transform.updateMatrix(); mesh.setMatrixAt(i, transform.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      add(mesh, batch.shadow);
+    });
+  }
 }
 function buildWorld(m) {
   clearWorld();
@@ -4686,12 +4889,12 @@ function buildWorld(m) {
      to reduce world draw calls while leaving authoritative BOXES/nav unchanged.
      The merged world-space meshes remain individually raycastable surfaces. */
   if(m.cdoPremium){
-    var solidGroups=new Map();
+    var solidGroups=new Map(), tiledUVs=m.id==='horror_city'||m.id==='blackwater_old_quarter', mergedRepeats=!!m.batchStreetProps;
     OBST.forEach(function(o){
       if(o.vis===false)return;
       var spec=texFor(m,o.k),bottom=o.bottom||0;
       var rx=Math.max(1,Math.round(Math.max(o.w,o.d)/3)),ry=Math.max(1,Math.round(o.h/3));
-      var key=spec.t+'|'+spec.c+((m.id==='horror_city'||m.id==='blackwater_old_quarter')?'':'|'+rx+'|'+ry);
+      var key=spec.t+'|'+spec.c+((tiledUVs||mergedRepeats)?'':'|'+rx+'|'+ry);
       var grp=solidGroups.get(key);
       if(!grp){grp={spec:spec,rx:rx,ry:ry,items:[]};solidGroups.set(key,grp);}
       grp.items.push(o);
@@ -4704,7 +4907,9 @@ function buildWorld(m) {
         var p=part.getAttribute('position').array,n=part.getAttribute('normal').array,u=part.getAttribute('uv').array,idx=part.index.array;
         for(var i=0;i<p.length;i++)positions.push(p[i]);
         for(var i=0;i<n.length;i++)normals.push(n[i]);
-        for(var i=0;i<u.length;i++)uvs.push(u[i]*((m.id==='horror_city'||m.id==='blackwater_old_quarter')?(i%2?Math.max(1,(o.h-lo)/3):Math.max(1,Math.max(o.w,o.d)/3)):1));
+        var tileX=tiledUVs?Math.max(1,Math.max(o.w,o.d)/3):mergedRepeats?Math.max(1,Math.round(Math.max(o.w,o.d)/3)):1;
+        var tileY=tiledUVs?Math.max(1,(o.h-lo)/3):mergedRepeats?Math.max(1,Math.round(o.h/3)):1;
+        for(var i=0;i<u.length;i++)uvs.push(u[i]*(i%2?tileY:tileX));
         for(var i=0;i<idx.length;i++)indices.push(idx[i]+base);
         base+=p.length/3;part.dispose();
       });
@@ -4713,7 +4918,7 @@ function buildWorld(m) {
       geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
       geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
       geometry.setIndex(indices);geometry.computeBoundingSphere();
-      var mat=new THREE.MeshLambertMaterial({map:ctexTint(mkTex(grp.spec),(m.id==='horror_city'||m.id==='blackwater_old_quarter')?1:grp.rx,(m.id==='horror_city'||m.id==='blackwater_old_quarter')?1:grp.ry)});
+      var mat=new THREE.MeshLambertMaterial({map:ctexTint(mkTex(grp.spec),(tiledUVs||mergedRepeats)?1:grp.rx,(tiledUVs||mergedRepeats)?1:grp.ry)});
       var mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.receiveShadow=true;
       scene.add(mesh);obstacleMeshes.push(mesh);worldObjs.push(mesh);
     });
@@ -9120,7 +9325,7 @@ function soloBombPrepareSites() {
   if (SOLO_BOMB.supportMap === CURMAP.id) return SOLO_BOMB.sites;
   SOLO_BOMB.supportMap = CURMAP.id;
   SOLO_BOMB.sites = null;
-  try { SOLO_BOMB.sites = SightlineModeRules.resolveBombSites(NAV, MAPD.area); } catch (e) { SOLO_BOMB.sites = null; }
+  try { SOLO_BOMB.sites = SightlineModeRules.resolveBombSites(NAV, MAPD.area, MAPD.authoredBombZones ? MAPD.zones : undefined); } catch (e) { SOLO_BOMB.sites = null; }
   return SOLO_BOMB.sites;
 }
 function bombAttackTeamForSoloRound(round) { return round>Math.floor(R.bombBestOf/2)?1:0; }

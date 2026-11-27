@@ -50,10 +50,11 @@ test('all legal live-budget partial map routes continue to objectives through bo
   } finally {
     G.map = previousMap;
   }
-  assert.equal(DATA.maps.length, 19, 'the audited registry contains 19 configured maps');
-  assert.equal(sampled, 114, 'six deterministic spawn samples are checked per map');
-  assert.equal(partial, 54, 'the previously reported 54 partial paths are reproduced');
-  assert.equal(completed, 54, 'every reproduced partial route reaches its objective');
+  assert.equal(DATA.maps.length, 20, 'the original 19 maps and Uptown all enter the audit');
+  assert.equal(sampled, 120, 'six deterministic spawn samples are checked per map');
+  const uptownPartial = mapSummary.find(row => row.id === 'cdo_uptown_district')?.partialRoutes ?? 0;
+  assert.equal(partial - uptownPartial, 54, 'the original arenas retain their 54 partial paths');
+  assert.equal(completed, partial, 'every reproduced partial route reaches its objective');
   assert.ok(maxReplans <= 4, `all objectives complete within four replans (max=${maxReplans})`);
   console.log(JSON.stringify({ maps: DATA.maps.length, sampled, partial, completed, maxReplans, mapSummary }));
 });

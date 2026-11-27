@@ -51,10 +51,10 @@ test('Offline menu exposes all five modes and routes FFA/Bomb through the real s
     'The current round HUD gives the player an attacker or defender objective prompt.');
   assert.match(html, /var MPKEY = '[^']+', TEAMKEY = \['blue', 'red'\]/, 'network team 0 is Blue and team 1 is Red');
   assert.match(html, /function bombAttackTeamForSoloRound\(round\) \{ return round>Math\.floor\(R\.bombBestOf\/2\)\?1:0; \}/);
-  assert.match(html, /19 arenas[\s\S]*5 solo modes/);
+  assert.match(html, /20 arenas[\s\S]*5 solo modes/);
 });
 
-test('all 19 selectable maps validate Offline and LAN geometry, safe spawns, A/B sites, and routes', () => {
+test('all selectable maps validate Offline and LAN geometry, safe spawns, A/B sites, and routes', () => {
   const mapStart = html.indexOf('var MAPS = [');
   const mapEnd = html.indexOf('var CURMAP =', mapStart);
   assert.ok(mapStart >= 0 && mapEnd > mapStart);
@@ -68,11 +68,11 @@ test('all 19 selectable maps validate Offline and LAN geometry, safe spawns, A/B
   vm.runInContext(html.slice(mapDefsStart, mapDefsEnd), offline);
   vm.runInContext(html.slice(autoStart, autoEnd), offline);
   // Adventure has a separate selectable world and nested region metadata. Only
-  // top-level maps without adventureOnly participate in the 19-map standard
+  // top-level maps without adventureOnly participate in the standard
   // picker; nested expansion region IDs are not standalone playable maps.
   const selectableMaps = offline.MAPS.filter(map => !map.adventureOnly);
   const adventureMaps = offline.MAPS.filter(map => map.adventureOnly);
-  assert.equal(selectableMaps.length, 19, 'actual Offline constructors must produce 19 standard selectable maps');
+  assert.equal(selectableMaps.length, 20, 'Offline exposes the original arenas plus Uptown');
   assert.deepEqual(Array.from(selectableMaps, map => map.id).sort(), Object.keys(MAPS).sort(),
     'Offline standard map picker and phone-host registry must offer the same set');
   assert.deepEqual(Array.from(adventureMaps, map => map.id), ['ashen_kingdom'],
@@ -99,7 +99,7 @@ test('all 19 selectable maps validate Offline and LAN geometry, safe spawns, A/B
         if (!nav.reachable[next]) { nav.reachable[next] = 1; queue.push(next); }
       }
     }
-    const sites = Rules.resolveBombSites(nav, area);
+    const sites = Rules.resolveBombSites(nav, area, map.authoredBombZones ? map.zones : undefined);
     assert.ok(sites, id + ': Offline geometry has no valid A/B site pair');
     for (const site of [sites.A, sites.B]) {
       assert.ok(nav.reachable[site.node], id + ': Offline site ' + site.id + ' is disconnected from player spawn');
@@ -129,7 +129,7 @@ test('all 19 selectable maps validate Offline and LAN geometry, safe spawns, A/B
   try {
     for (const id of Object.keys(MAPS)) {
       G.map = id;
-      const map = _t.mapData(), nav = _t.buildNav(map), sites = Rules.resolveBombSites(nav, map.area);
+      const map = _t.mapData(), nav = _t.buildNav(map), sites = Rules.resolveBombSites(nav, map.area, map.bombZones);
       assert.ok(sites, id + ': missing A/B sites');
       for (const site of [sites.A, sites.B]) {
         assert.ok(nav.reachable[site.node], id + ': objective node is not reachable');
