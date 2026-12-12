@@ -14,3 +14,4 @@ These are portable copies of the development scenes. The source commit identifie
 | Private source | Scene | Approval scope | Original SHA-256 |
 | --- | --- | --- | --- |
 | fa55f25 | [finish](stage10a/chalk-finish.blend) | Finish and character study only | 89ec2d1071612f264140856eee80dc96d17641bcfd9dabba4dcc2498dfa44693 |
+| 223ea48 | [accent](stage10a/chalk-accent.blend) | Unfinished, owner review pending | 487b49513cdb6d193b9e3446b2afa7ca67015df24838bccc03e10454b2b31df0 |
