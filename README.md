@@ -1,6 +1,8 @@
-# Sightline V3 — development source
+# Sightline V3 — consolidated playable source
 
-This is the consolidated main-game development candidate, including the PC/LAN host, Android Offline and LAN client, Lobby v10, the existing movement optimizations, and the opt-in Android frame diagnostic. Adventure Mode is developed separately and is not included. This is not a production release: Android gameplay, current performance and live multiplayer require acceptance on the target runtime.
+**Start here.** [GitHub main](https://github.com/Nschess/SightlineV3/tree/main) is the accepted source. [Production roadmap](docs/PRODUCTION-ROADMAP.md) records scope, recovery refs, tests and pending gates. The consolidation milestone is `sightline/production-stage10`. Older package and resume notes are historical.
+
+This build combines Adventure and the existing modes, Uptown, managed LAN lobbies, HUD51, the active ten-operator roster, Hollowed animations, Falcon’s articulated first-person presentation, Contour Relay, Tileworks Courtyard, Meridian and the Stage 10 lighting work. Chalk remains an offline art study. Device and release approval are separate.
 
 ## Project layout
 
@@ -12,7 +14,17 @@ This is the consolidated main-game development candidate, including the PC/LAN h
 
 ## Run on Windows
 
-Install Node.js, then from this directory run `SIGHTLINE.bat offline` for the Offline server, or `SIGHTLINE.bat host` for the LAN host. The commands print their local addresses and run until stopped. LAN hosting requires appropriate network permissions and a trusted network. Runtime and visual acceptance are separate from source checks.
+Use Node.js 24 (tested with 24.20.0). From a clean checkout on `main`, run `PLAY-SIGHTLINE.bat`. It opens the game and manages local LAN rooms. Keep its window open during play. See [lobby instructions](docs/ONE-TAP-LAN-DISCOVERY.md).
+
+For Offline only, run `SIGHTLINE.bat offline`, then `SIGHTLINE.bat open-offline` in another CMD window. Both launch paths use loopback port 8090, so choose one. For the standalone development host use `SIGHTLINE.bat host`, then `SIGHTLINE.bat open` on port 8080. Use trusted private networks only. Stop the server with Ctrl+C.
+
+If starting fresh, run these commands in Windows CMD in a directory without an existing SightlineV3 folder.
+
+```bat
+git clone --branch main https://github.com/Nschess/SightlineV3.git
+cd SightlineV3
+PLAY-SIGHTLINE.bat
+```
 
 ## Build Android debug
 
@@ -22,4 +34,4 @@ The optional Android phone-host native runtime requires separately provisioned, 
 
 ## Integrity and development
 
-Run `powershell -NoProfile -File tools/package-candidate.ps1 -VerifyOnly` on Windows to verify this snapshot's full inventory. After intentional source changes, refresh the inventory with `tools/update-package-content-manifest.ps1` before private debug packaging. Production release remains blocked until the separate mandatory acceptance gate passes. Use feature branches and pull requests; keep `main` stable. Historical reports in this tree are context, not evidence that this snapshot passed device or release acceptance. Historical owner-specific paths have been redacted; older machine-specific browser tests may need explicit environment configuration.
+Run `powershell -NoProfile -File tools/package-candidate.ps1 -VerifyOnly` on Windows to verify this snapshot's full inventory. After intentional source changes, refresh the inventory with `tools/update-package-content-manifest.ps1` before private debug packaging. Production release remains blocked until the separate mandatory acceptance gate passes. Follow the integration rules in [AGENTS.md](AGENTS.md). Historical reports in this tree are context, not evidence that this snapshot passed device or release acceptance. Historical owner-specific paths have been redacted; older machine-specific browser tests may need explicit environment configuration.

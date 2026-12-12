@@ -2,11 +2,24 @@
 
 These project requirements supplement the global Codex Engineering Standards. If a project instruction conflicts with the global standards or the user's current request, follow the higher-priority instruction.
 
+## Mandatory session and GitHub workflow
+
+1. Before development, read this file and [the production roadmap](docs/PRODUCTION-ROADMAP.md). Inspect `git status -sb`, `git worktree list`, `git branch -vv` and `git remote -v`. Identify the verified GitHub remote, fetch its main branch without tags, and compare `git rev-list --left-right --count main...<remote>/main` and the active HEAD. If offline, report freshness unverified. Never infer freshness from a folder, chat or local branch name.
+2. [Nschess/SightlineV3 on GitHub](https://github.com/Nschess/SightlineV3/tree/main), branch `main` (lowercase), is the authoritative accepted production source. The consolidation checkout calls it `github`. A fresh clone usually calls it `origin`. A local bundle is recovery media only. Avoid working on a detached or stale checkout.
+3. Develop in a dedicated `codex/` branch or worktree. Keep unapproved experiments and rejected assets out of main, including intermediate history. Check existing production ancestry before integrating.
+4. For every owner-approved improvement, run focused validation, commit, integrate and push to verified GitHub main. Inspect all outgoing commits for credentials, local settings, unapproved work and artifacts. Respect branch protection and use a PR if required. Verify the live remote SHA against local main after the push. Source integration never authorizes signing or publishing a game release.
+5. Never leave accepted work solely in a private checkpoint without recording its source, integration status, blocker and next action in the roadmap. Record unavailable checks honestly.
+6. Preserve unfinished work on named recovery refs with its purpose and approval state. Share only explicitly safe refs. Never push all branches or tags indiscriminately.
+7. Preserve owner edits. Never overwrite them or perform destructive Git operations, force pushes, history rewrites or branch deletion without explicit authorization. Keep a rollback ref before consolidation.
+8. Keep the roadmap synchronized with actual implementation, validation and owner decisions. Use stable tags or exact SHAs. Historical resume notes do not override it.
+9. End each completed task with the current branch, commit, verified push status and next development objective.
+10. Within approved scope, perform routine technical operations without repeated approval gates. Stop for genuine scope, permission or safety conflicts and meaningful owner decisions.
+
 ## Protected baselines and scope
 - Treat the Phase 8 master, the original historical ZIP archives, and the verified Claude v12.8 DEV package as protected recovery sources. Do not overwrite or delete them.
 - Make changes in a clearly isolated candidate or working copy. Do not silently turn the independent package extraction into a replacement release.
-- Preserve the active Claude v12.8 character baseline and its rollback snapshot. The rejected procedural character merge and rejected Legendary skins are not approved replacements.
-- Preserve the clean Phase 19.5 mobile HUD, 28 active firearms, 18 maps, Infection and Outbreak, multiplayer authority, and Android offline/phone-host parity unless the user explicitly scopes a change to them.
+- Preserve the Claude v12.8 recovery snapshot and the accepted ten-operator gameplay roster. The rejected procedural character merge and rejected Legendary skins are not approved replacements.
+- Preserve the approved HUD51 mobile interface, 28 active firearms, the complete map registry including Uptown, Infection and Outbreak, multiplayer authority, and Android offline/phone-host parity unless the user explicitly scopes a change to them.
 
 ## Sightline architecture
 - The Android WebView source is under `AndroidProject/app/src/main/assets/`; keep `www` and `phone-host` copies in parity when changing shared gameplay assets.
@@ -20,6 +33,12 @@ These project requirements supplement the global Codex Engineering Standards. If
 - For 3D or UI changes, inspect screenshots from the actual game renderer at relevant gameplay states. Source checks and standalone previews do not establish in-game visual acceptance.
 - Report unsupported states as UNVERIFIED or BLOCKED and explain the specific missing check. Production release and promotion remain blocked until their stated acceptance gates pass.
 - For Android work, verify asset parity between offline and phone-host trees and report clean-build/device limits separately.
+
+## Mobile-first acceptance
+- Treat Android as the primary platform and Samsung Galaxy A17 as the reference device. Target consistent 60 FPS where achievable and a stable 30 FPS fallback. Preserve adaptive quality, animation LOD and responsive touch controls.
+- Preserve one body draw submission per human operator. Judge geometry, texture and material changes at mobile gameplay distances, with distinct Cobalt and Ember cues and readable HUD and scope views.
+- Compare candidates against the last accepted baseline under identical workloads. Record animation CPU p50 and p95, triangle and draw counts, geometry and texture memory, readability at mobile viewport sizes, and pose stability at 15, 20, 30 and 60 simulated FPS plus irregular intervals.
+- Include sustained human and Hollowed combat workloads. Verify combat regressions, Android assets, source parity and runtime model resolution. Report simulated timings separately from manual mobile measurements. Require manual mobile acceptance before MAIN promotion.
 
 ## Lineage ownership and artifact classes
 - Establish the feature-owning lineage from project notes, source inventory, and checkpoint ancestry before game-code edits. Keep recovery, gameplay-expansion, Android, and feature branches separate; do not assume a recovery candidate owns Adventure Mode. If ownership is unresolved, do not guess or merge; continue independent safe work and report the missing lineage.
@@ -42,3 +61,33 @@ These project requirements supplement the global Codex Engineering Standards. If
 - Use the workspace helper `tools/preserve_sightline_dev_instructions.py` to prepare missing instruction files and verify project roots and new DEV ZIP packages.
 - If an extracted project already has an `AGENTS.md` that differs from this one, preserve it and review both before reconciling. Never replace newer or project-specific rules with an older copy.
 - Every newly created DEV ZIP must contain the applicable `AGENTS.md` at the project root, byte-identical to the staged project's file. Verify the archive before delivery.
+
+## Artistic production and visual acceptance
+
+- For every asset, Blender operation, material, animation and game integration, record the intended appearance, approved reference, viewing conditions and recoverable source. Inspect the initial render at delivery resolution. Identify visible defects independently and trace them to the mesh, pose, bind, weights, materials, camera, lighting, export or runtime before editing.
+- For anatomy work, isolate the body part first. Compare neutral, open and relaxed load-bearing poses from multiple angles against anatomical references and photographs. Inspect joint axes, silhouettes, soft-tissue volume, wrist continuity and contact. Reintroduce equipment only once the isolated foundation passes.
+- Apply a targeted correction, render it, and inspect the full-size image against a matched before image and the approved direction. For animation, review normal-speed transitions. For game-facing work, inspect the exported asset in the actual player view and relevant exposed poses. Check Blender-to-game deformation when the two appearances differ.
+- Reject an intermediate result for broken anatomy, distorted digits, unnatural joint motion, disconnected or floating geometry, obvious clipping, incorrect proportions, toy-like forms, unintended shading or significant drift from the approved direction. Correct visible failures within scope before presenting work for acceptance. Metrics, export success and a favorable camera angle cannot override a visible failure.
+- After two unsuccessful targeted corrections, stop using that method. Preserve successful work, reassess the foundation and evaluate a materially different approach or a license-verified alternative. Report a specific blocker when further progress requires user input. Keep final artistic approval with the owner.
+- Attach full-resolution before-and-after evidence, candidate identity, diagnosis, correction, measured results and remaining defects. State which angles, poses, platforms or artistic judgments remain unverified, including any limitation on inspecting the images.
+
+## Production management
+
+- Use [the master production roadmap](docs/PRODUCTION-ROADMAP.md) as the authoritative record of the active task, approved assets, decisions, issues and checkpoints. Update the existing record when a decision changes. Retain earlier evidence with its original scope and fingerprint.
+- Keep one primary objective active. Before implementation, record its dependencies, authorized scope, protected components, deliverable, visual gate, technical checks, completion criteria and next task. Reopen a closed stage only for a recorded regression or blocking dependency. Obtain approval before changing an asset's intended role.
+- Track authoring, export, showcase playback, normal-game integration, device verification and owner approval separately. For character motion, review the complete player sequence at normal speed and in slow playback. Trace actual draw submissions when investigating overlap, disappearing geometry or unexpected hand substitutions. Reject broken finger or thumb anatomy, sleeve/cuff separation and abrupt transitions.
+- Use the least expensive check that answers the current question. Reuse valid evidence, run visual jobs sequentially and reserve comprehensive testing and packaging for integration milestones. Preserve original zero-cost assets. Consolidate feedback at meaningful visual approval gates and record unresolved limitations before promotion.
+
+## Concept-first art direction
+
+- For original first-person assets, agree on the artistic brief, the fixed character and gameplay interfaces, the player view, and independent examples of the intended quality. Preserve previous studies for comparison. Retired exteriors impose no design constraints.
+- Start with distinct original 2D concepts at comparable first-person scale. Change the large shapes, visual rhythm and material hierarchy. Label AI-assisted artwork, credit references and record limitations. If the required concept tools are unavailable, report the gap. Do not substitute generated mesh variations.
+- Require owner selection before resolving the design across views and explicit concept approval before Blender production. Author the large forms deliberately. Use automation for repeatable work and checks. Compare the neutral study to the approved art in the player view and in profile under more than one light direction. Defer surface production until form approval. Require separate in-game review and owner approval before rollout.
+- Reject generic assembled shapes, cosmetic variants of a rejected design, forms that need decoration to disguise weak volumes, and improvements apparent only in flattering light, enlarged views or side profiles. Assess against the independent visual target every time. A cleaner mesh or an improvement over the last attempt cannot override a failed artistic gate.
+- After two failed attempts with the same method, retire that approach, document why and return to concept review. If blocked, preserve the best study and report the limitation. Do not solicit external artists or reopen concept selection without new direction. Preserve the original zero-cost strategy and all working systems.
+
+## Environmental art direction
+
+- Start an environmental art milestone by defining the whole playable area's purpose, dominant building masses, human scale and route hierarchy. Use a lightweight player-camera massing preview for direction approval before selecting individual props or commissioning detailed assets.
+- Develop large volumes first, then modular structural bays and openings, then materials and small details. Use the accepted player view to judge the whole scene and check silhouettes against gameplay-critical corners, cover heights and sightlines from the affected approaches.
+- Before environmental integration approval, inventory every player-visible perimeter side, corner, interior wall face and transition against the playable layout. Record completed runs, intentionally retained surfaces and unfinished work. Review representative player-eye views in both travel directions, including returns beyond the original pilot camera. An unresolved greybox run blocks integration approval. Keep Blender coverage evidence distinct from runtime acceptance.

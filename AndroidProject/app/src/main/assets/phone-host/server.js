@@ -16,7 +16,9 @@ const BIND_ARG = argv.indexOf('--bind');
 const BIND = BIND_ARG >= 0 ? String(argv[BIND_ARG + 1] || '') : '0.0.0.0';
 const VALID_BIND = /^(?:10\.(?:\d{1,3}\.){2}\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
 if (BIND !== '0.0.0.0' && BIND !== '127.0.0.1' && (!VALID_BIND.test(BIND) || require('net').isIP(BIND) !== 4)) throw new Error('Untrusted host bind address');
-const PORT = opt('port', 8080, 1, 65535), MAX_PLAYERS = Math.round(opt('max', 32, 2, 32));
+const MANAGED_LAN = argv.includes('--managed-lan');
+const PORT = opt('port', 8080, MANAGED_LAN ? 0 : 1, 65535), PLAYER_CAP = Math.round(opt('max', 32, 2, 32));
+let MAX_PLAYERS = MANAGED_LAN ? Math.min(10, PLAYER_CAP) : PLAYER_CAP;
 const TRANSPORT_MODE = HostTransport.resolveTransportMode(argv, {
   defaultMode: require.main === module ? null : HostTransport.DEVELOPMENT_TRANSPORT
 });
@@ -30,6 +32,45 @@ const MAX_BOTS = 64;
 const MAX_TOTAL = Math.round(opt('total', 96, 2, 96));            /* up to 32 humans plus 64 AI bots */
 function optStr(name, def, allowed) { const i = argv.indexOf('--' + name); return i >= 0 && allowed.includes(argv[i + 1]) ? argv[i + 1] : def; }
 const LOBBY_DEFAULTS = { map: 'courtyard', rounds: Math.round(opt('rounds', 5, 1, 15)), time: Math.round(opt('time', 100, 30, 300)) };
+if (MANAGED_LAN && RELEASE_TLS) throw new Error('Managed lobbies are development-only.');
+const discoveryInstance = crypto.randomBytes(12).toString('hex');
+let ownerShutdown, stopManagedLobby = () => {};
+let managedLobbyName = '', lobbyRulesRevision = 0;
+const lobbyReconnects = new Map();
+const LOBBY_MODES = ['versus', 'deathmatch', 'ffa', 'bomb', 'outbreak', 'infection'];
+
+function validLobbyName(value) {
+  if (typeof value !== 'string') return '';
+  const name = value.trim().normalize('NFC');
+  return name.length > 0 && name.length <= 40 && !/[\p{Cc}\p{Cf}]/u.test(name) ? name : '';
+}
+
+function lobbyRulesKey() {
+  return JSON.stringify([G.mode,G.map,G.rounds,G.time,G.kills,G.auto,CFG.startMoney,MAX_PLAYERS,BOTCFG,BOMB.settings]);
+}
+
+function resetLobbyReady() {
+  lobbyRulesRevision++;
+  for (const player of realPlayers()) player.ready = false;
+}
+
+function validateLobbySettings(settings) {
+  if (!settings || !validLobbyName(settings.name)) return 'Enter a lobby name between 1 and 40 characters.';
+  if (!LOBBY_MODES.includes(settings.mode) || !Object.hasOwn(MAPS,settings.map) || !Object.hasOwn(SKILL,settings.skill)) {
+    return 'Choose a supported mode, arena and difficulty.';
+  }
+  if (!Number.isInteger(settings.maxPlayers) || settings.maxPlayers < Math.max(2,humanCount()) || settings.maxPlayers > PLAYER_CAP) {
+    return 'The player limit must fit the current roster and this host’s capacity.';
+  }
+  if (settings.mode === 'bomb') {
+    try {
+      const map = MAPS[settings.map];
+      if (!ModeRules.resolveBombSites(buildNav(map),map.area,map.bombZones)) return 'Choose an arena with two reachable bomb sites.';
+    } catch (_) { return 'This arena cannot be validated for Bomb Defusal.'; }
+  }
+  return '';
+}
+
 const HOST_BUNDLE_SHA256 = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'index.html'))).digest('hex');
 // Fingerprint the complete packaged phone-host runtime (all entries in
 // SHA256SUMS), not just server.js; stale helper modules previously escaped the
@@ -40,7 +81,7 @@ const MAPS = {}; DATA.maps.forEach(m => { MAPS[m.id] = m; });
 const W = DATA.weapons, CFG = DATA.cfg;
 const MULTIPLAYER_PROTOCOL = 2;
 const MULTIPLAYER_FEATURES = ['session-generation', 'life-epoch', 'action-seq'];
-const SEQUENCED_CLIENT_MESSAGES = new Set(['in', 'shot', 'rl', 'buy', 'ammo', 'obj', 'team', 'map', 'cfg', 'start', 'endmatch', 'cosmetic', 'finish', 'finishes']);
+const SEQUENCED_CLIENT_MESSAGES = new Set(['in', 'shot', 'rl', 'buy', 'ammo', 'obj', 'team', 'map', 'cfg', 'start', 'ready', 'close-lobby', 'endmatch', 'cosmetic', 'finish', 'finishes']);
 const LIFE_SCOPED_CLIENT_MESSAGES = new Set(['in', 'shot', 'rl', 'buy', 'ammo', 'obj']);
 function negotiateMultiplayerProtocol(m) {
   if (!m || m.t !== 'hello') return { ok: false, code: 'invalid_hello', message: 'Invalid multiplayer hello message.' };
@@ -209,7 +250,7 @@ function validWsClosePayload(payload) {
 /* ---------------- game state ---------------- */
 const players = new Map(); let nextId = 1;
 const BOTCFG = { mode: 'add', balance: false, t0: Math.round(opt('bots', 0, 0, 32)), t1: Math.round(opt('bots', 0, 0, 32)), coop: Math.round(opt('bots', 0, 0, MAX_BOTS)), skill: optStr('skill', 'regular', ['recruit', 'regular', 'veteran', 'elite']) };
-const G = { phase: 'lobby', mode: 'versus', auto: true, map: LOBBY_DEFAULTS.map, rounds: LOBBY_DEFAULTS.rounds, time: LOBBY_DEFAULTS.time, kills: Deathmatch.SCORE_LIMIT, round: 0, score: [0, 0], phaseEnd: 0, liveStart: 0, lastWin: -1 };
+const G = { phase: 'lobby', mode: 'versus', auto: !MANAGED_LAN, map: LOBBY_DEFAULTS.map, rounds: LOBBY_DEFAULTS.rounds, time: LOBBY_DEFAULTS.time, kills: Deathmatch.SCORE_LIMIT, round: 0, score: [0, 0], phaseEnd: 0, liveStart: 0, lastWin: -1 };
 const DM = { respawns: new Map() };
 const FFA = { match: null, respawns: new Map() };
 const BOMB = { settings: ModeRules.settings(), sites: null, state: null, supportMap: '', unsupportedReason: '' };
@@ -378,12 +419,19 @@ function refillAmmo(p) { WKEYS.forEach(k => { p.ammo[k] = { mag: W[k].mag, res: 
 function botUnlimitedAmmo(p) { return !!(p && p.bot && p.alive && groupMode() && (!isInfection() || !p.infected)); }
 function botHasReload(p, key) { return botUnlimitedAmmo(p) || !!(p.ammo[key] && p.ammo[key].res > 0); }
 
+function lobbyOwner() { return realPlayers().find(p => p.host); }
+function lobbyStatus() {
+  const owner = lobbyOwner(), hostName = owner?.name || '';
+  return { discoveryId: discoveryInstance, managedLobby: MANAGED_LAN, hostName,
+    lobbyName: managedLobbyName || (hostName ? hostName + '\u2019s lobby' : 'Sightline lobby'),
+    mapName: DATA.maps.find(map => map.id === G.map)?.name || G.map };
+}
 function lobbyMsg() {
   if (isBomb() && BOMB.supportMap !== G.map) prepareBombSites();
-  return { t: 'lobby', phase: G.phase, mode: G.mode, auto: G.auto, map: G.map, rounds: G.rounds, time: G.time, kills: G.kills, cash: CFG.startMoney, max: MAX_PLAYERS, total: MAX_TOTAL, maps: DATA.maps.map(m => [m.id, m.name, m.tag]), teams: DATA.teams,
+  return { t: 'lobby', managed: MANAGED_LAN, playerCap: PLAYER_CAP, rulesRevision: lobbyRulesRevision, ...lobbyStatus(), phase: G.phase, mode: G.mode, auto: G.auto, map: G.map, rounds: G.rounds, time: G.time, kills: G.kills, cash: CFG.startMoney, max: MAX_PLAYERS, total: MAX_TOTAL, maps: DATA.maps.map(m => [m.id, m.name, m.tag]), teams: DATA.teams,
     bomb: { settings: BOMB.settings, supported: BOMB.supportMap === G.map && !!BOMB.sites, unsupportedReason: BOMB.supportMap === G.map ? BOMB.unsupportedReason : 'Checking this map\'s validated bomb sites' },
     bots: { mode: BOTCFG.mode, balance: BOTCFG.balance, t0: BOTCFG.t0, t1: BOTCFG.t1, coop: BOTCFG.coop, skill: BOTCFG.skill },
-    players: [...players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, infected: isInfection() && p.infected ? 1 : 0, host: p.host, ping: p.bot ? 0 : Math.round(p.rtt), op: p.op, skin: p.skin || 'default', finishes: p.finishes || {}, bot: p.bot ? 1 : 0, skill: p.bot ? p.skill : undefined })) };
+    players: [...players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, infected: isInfection() && p.infected ? 1 : 0, host: p.host, ready: !!p.ready, ping: p.bot ? 0 : Math.round(p.rtt), op: p.op, skin: 'default', finishes: p.finishes || {}, bot: p.bot ? 1 : 0, skill: p.bot ? p.skill : undefined })) };
 }
 function pushLobby() { bcast(lobbyMsg()); }
 function scoreMsg() {
@@ -391,7 +439,12 @@ function scoreMsg() {
     objective: isBomb() ? bombStateMessage() : undefined,
     players: [...players.values()].map(p => ({ id: p.id, k: p.k, d: p.d, hs: p.hs, alive: p.alive, ping: p.bot ? 0 : Math.round(p.rtt), team: p.team, infected: isInfection() && p.infected ? 1 : 0, name: p.name, op: p.op, money: p.money, bot: p.bot ? 1 : 0 })) };
 }
-function pickOp(team) { const used = new Set(teamList(team).map(p => p.op)); for (let i = 0; i < 17; i++) if (!used.has(i)) return i; return 0; }
+function operatorSlot(index) { return Characters.operatorSlots[index % Characters.operatorSlots.length]; }
+function pickOp(team) {
+  const counts=new Uint16Array(Characters.operatorSlots.length);
+  for(const p of teamList(team))counts[Characters.operatorIndex(p.op)]++;
+  return operatorSlot(counts.indexOf(Math.min(...counts)));
+}
 function ensureHost() { if ([...players.values()].some(p => p.host)) return; const f = realPlayers()[0]; if (f) f.host = true; }
 
 /* ---------------- geometry ---------------- */
@@ -662,7 +715,7 @@ function endMatch(why) {
   G.phase = 'matchend'; G.phaseEnd = now() + MATCHEND_SECS * 1000;
   bcast(phaseMsg({ win, winnerId: isFFA() ? ffaWinnerId : undefined, why: why || 'Match over' })); bcast(scoreMsg()); log('match over', G.score.join(':'));
 }
-function backToLobby() { DM.respawns.clear(); FFA.respawns.clear(); BOMB.state=null; FFA.match=null; G.phase = 'lobby'; G.round = 0; G.score = [0, 0]; players.forEach(p => { p.alive = false; p.spec = false; }); bcast({ t: 'lobbyreset' }); syncBots(); pushLobby(); }
+function backToLobby() { DM.respawns.clear(); FFA.respawns.clear(); BOMB.state=null; FFA.match=null; G.phase = 'lobby'; G.round = 0; G.score = [0, 0]; players.forEach(p => { p.alive = false; p.spec = false; p.ready = false; }); bcast({ t: 'lobbyreset' }); syncBots(); pushLobby(); }
 function startMatch() {
   G.phase = 'match'; G.round = 0; G.score = [0, 0]; DM.respawns.clear();
   FFA.respawns.clear(); FFA.match=isFFA()?ModeRules.createFFA({killLimit:G.kills,matchSeconds:G.time,startedAt:now()}):null;
@@ -672,7 +725,7 @@ function startMatch() {
     if(!prepareBombSites()){G.phase='lobby';pushLobby();return false;}
   }
   syncBots(true);
-  if (groupMode()) { let i = 0, counts=[0,0]; players.forEach(p => { if (p.bot && Number.isInteger(p.homeTeam)) p.team=p.homeTeam; else p.team=counts[0]<=counts[1]?0:1; counts[p.team]++; p.infected=false; p.op = (i++) % 17; }); obReset(); pushLobby(); }
+  if (groupMode()) { const counts=[0,0]; players.forEach(p => { if (p.bot && Number.isInteger(p.homeTeam)) p.team=p.homeTeam; else p.team=counts[0]<=counts[1]?0:1; p.infected=false; p.op=operatorSlot(counts[p.team]++); }); obReset(); pushLobby(); }
   // Navigation graph construction is synchronous and cold builds measured
   // 170–227 ms on the larger authored maps. Build it during match setup,
   // before the first live AI tick, so bot hosts do not hitch/freeze when the
@@ -1088,7 +1141,7 @@ function stepZombies(dt) {
         // Do not hard-freeze on a stationary player: keep a restrained orbit
         // step while the existing authoritative melee timer resolves hits.
         [mvx, mvz] = Hunt.attackStrafe(z.id, z.x, z.z, q.x, q.z, t); spd = Math.min(0.9, Math.max(0.4, z.gSpd * 0.24));
-        if (z.atkT <= 0) { z.atkT = T.rate * (0.9 + Math.random() * 0.2); hurtHuman(q, T.dmg * z.dmgK, z); }
+        if (z.atkT <= 0) { z.atkT = T.rate * (0.9 + Math.random() * 0.2); hurtHuman(q, T.dmg * z.dmgK, z); if (!RELEASE_TLS) z.visualStrikeAt = Math.floor(performance.now()); }
       } else if (z.type === 'spitter' && dist > 7 && dist < 24 && wallDist(m, z.x, z.y + 1.4, z.z, dx / dist, (q.y + 1.3 - (z.y + 1.4)) / dist, dz / dist, dist) >= dist - 0.1) {
         Hunt.state(h, 'attack', t); z.yaw = turnTo(z.yaw, Math.atan2(-dx, -dz), dt * 6); z.spitT -= dt;
         [mvx, mvz] = Hunt.attackStrafe(z.id, z.x, z.z, q.x, q.z, t); spd = Math.min(0.55, Math.max(0.25, z.gSpd * 0.16));
@@ -2095,11 +2148,7 @@ function onMessage(p, raw) {
       settleReload(p); const a = p.ammo[key]; if (p.rl || a.mag >= w.mag || a.res <= 0) return;
       p.cur = key; p.rl = { w: key, at: now() + w.reload * 1000 }; return;
     }
-    case 'cosmetic': {
-      const skin=Characters.resolve(m.skin);
-      if(skin !== m.skin || p.skin===skin) return;
-      p.skin=skin;pushLobby();return;
-    }
+    case 'cosmetic': return; // The ten approved assets have one uniform each.
     case 'finishes': {
       if (!m.finishes || typeof m.finishes !== 'object' || Array.isArray(m.finishes)) return;
       const changes=Object.entries(m.finishes).slice(0,64);let updated=false;
@@ -2116,12 +2165,33 @@ function onMessage(p, raw) {
     case 'pong': { if (m.s !== p.pingSent) return; const rtt = now() - p.pingSent; p.pingSent = 0; if (rtt >= 0 && rtt < 5000) {p.rtt = p.rtt ? p.rtt * 0.7 + rtt * 0.3 : rtt;p.rttAt=now();} return; }
     case 'team': {
       if (G.phase !== 'lobby' || groupMode()) return; const t = m.team === 1 ? 1 : 0; if (t === p.team) return;
-      p.team = t; p.op = pickOp(t); syncBots(); pushLobby(); return;
+      p.team = t; p.op = pickOp(t); if (MANAGED_LAN) p.ready = false; syncBots(); pushLobby(); return;
     }
-    case 'map': { if (!p.host || G.phase !== 'lobby' || !Object.hasOwn(MAPS,m.id)) return; G.map = m.id; if (isBomb()) prepareBombSites(); pushLobby(); return; }
+    case 'map': { if (!p.host || G.phase !== 'lobby' || !Object.hasOwn(MAPS,m.id)) return; if (m.id === G.map) return;
+      G.map = m.id; if (MANAGED_LAN) resetLobbyReady();
+      if (isBomb()) prepareBombSites(); pushLobby(); return; }
+    case 'ready': {
+      if (!MANAGED_LAN || G.phase !== 'lobby' || p.host || typeof m.ready !== 'boolean') return;
+      p.ready = m.ready; pushLobby(); return;
+    }
+    case 'close-lobby': { if (MANAGED_LAN && p.host) stopManagedLobby(); return; }
     case 'cfg': {
       if (!p.host) return;
+      const settings = MANAGED_LAN && m.settings !== undefined ? m.settings : undefined;
+      if (settings !== undefined) {
+        const error = G.phase !== 'lobby' ? 'Settings are locked while a match is running.' : validateLobbySettings(settings);
+        if (error) { send(p,{t:'lobby-settings',ok:false,error}); return; }
+      }
       if (G.phase !== 'lobby') { if (m.bots && Object.hasOwn(SKILL,m.bots.skill)) { setBotSkill(m.bots.skill); pushLobby(); } return; }
+      const priorRules = MANAGED_LAN ? lobbyRulesKey() : '';
+      if (settings !== undefined) {
+        // Validate the full draft before applying any part of it. Reuse the
+        // existing mode transition and difficulty handling in this cfg path.
+        managedLobbyName = validLobbyName(settings.name);
+        G.map = settings.map;
+        m = {mode:settings.mode,maxPlayers:settings.maxPlayers,bots:{skill:settings.skill}};
+      }
+      if (MANAGED_LAN && Number.isInteger(m.maxPlayers) && m.maxPlayers >= Math.max(2, humanCount()) && m.maxPlayers <= PLAYER_CAP) MAX_PLAYERS = m.maxPlayers;
       if ([1, 3, 5, 8, 10, 15].includes(+m.rounds)) G.rounds = +m.rounds;
       if ((isDeathmatch() || isFFA() ? [180, 300, 600, 900] : [60, 90, 100, 150, 180]).includes(+m.time)) G.time = +m.time;
       if(isDeathmatch() && Deathmatch.SCORE_LIMITS.includes(+m.kills))G.kills=+m.kills;
@@ -2130,8 +2200,8 @@ function onMessage(p, raw) {
       if (typeof m.auto === 'boolean') G.auto = m.auto;
       if ((m.mode === 'versus' || m.mode === 'outbreak' || m.mode === 'infection' || m.mode === 'deathmatch' || m.mode === 'ffa' || m.mode === 'bomb') && m.mode !== G.mode) {
         botsOn(0).concat(botsOn(1)).forEach(removeBot);
-        G.mode = m.mode; G.time=isDeathmatch()?300:100; let i = 0, groupCounts=[0,0];
-        players.forEach(p => { p.team = groupMode() ? (groupCounts[0]<=groupCounts[1]?0:1) : (i % 2); if(groupMode())groupCounts[p.team]++; p.infected=false; p.op = groupMode() ? i : Math.floor(i / 2); i++; });
+        G.mode = m.mode; G.time=isDeathmatch()?300:100; const counts=[0,0];
+        players.forEach(p => { p.team=counts[0]<=counts[1]?0:1; p.infected=false; p.op=operatorSlot(counts[p.team]++); });
         if(isFFA()){BOTCFG.mode='add';BOTCFG.coop=12;G.kills=20;G.time=300;}
         else if(isBomb()){BOMB.settings=ModeRules.settings();G.rounds=Math.ceil(BOMB.settings.bestOf/2);G.time=BOMB.settings.roundSeconds;BOTCFG.mode='fill';BOTCFG.t0=5;BOTCFG.t1=5;}
         else G.rounds=LOBBY_DEFAULTS.rounds;
@@ -2152,7 +2222,9 @@ function onMessage(p, raw) {
           if (b.coop !== undefined) BOTCFG.coop = n(b.coop, BOT_MAX_COOP);
         }
       }
+      if (MANAGED_LAN && priorRules !== lobbyRulesKey()) resetLobbyReady();
       syncBots(); pushLobby();
+      if (settings !== undefined) send(p,{t:'lobby-settings',ok:true});
       if (require.main === module && (m.mode !== undefined || (m.bots && (m.bots.coop !== undefined || m.bots.t0 !== undefined || m.bots.t1 !== undefined)))) {
         log('lobby config applied', 'mode', G.mode, 'requested co-op bots', BOTCFG.coop, 'active player bots', players.size - humanCount());
       }
@@ -2160,6 +2232,7 @@ function onMessage(p, raw) {
     }
     case 'start': {
       if (!p.host || G.phase !== 'lobby') return;
+      if (MANAGED_LAN && realPlayers().some(q => !q.host && !q.ready)) return send(p,{t:'err',msg:'Wait for everyone to mark Ready.'});
       if (!teamsOk()) return send(p, { t: 'err', msg: isFFA() ? 'Free-for-all needs at least two combatants. Add a bot or another player.' : 'Each team needs at least one player.' });
       if (startMatch() === false) send(p, { t: 'err', msg: BOMB.unsupportedReason || 'The selected mode cannot start on this map.' }); return;
     }
@@ -2176,10 +2249,16 @@ function addPlayer(c, name) {
 function removePlayer(p) {
   if (isBomb() && BOMB.state && BOMB.state.carrierId===p.id && bombDropCarrier(p)) { bombStateBroadcast(); bcast({t:'objfx',event:'dropped',actorName:p.name||null,reason:'disconnected'}); }
   if (!players.delete(p.id)) return;
+  if (MANAGED_LAN && p.lobbyPeer && G.phase === 'lobby') {
+    if (lobbyReconnects.size >= 64) lobbyReconnects.delete(lobbyReconnects.keys().next().value);
+    lobbyReconnects.set(p.lobbyPeer, {team:p.team,op:p.op,ready:p.ready,revision:lobbyRulesRevision,until:now()+15000});
+  }
   DM.respawns.delete(p.id);
   FFA.respawns.delete(p.id);
   log('left:', p.name, '(' + humanCount() + ' players connected)');
-  const wasHost = p.host; if (wasHost) ensureHost();
+  const wasHost = p.host;
+  if (wasHost && MANAGED_LAN) ownerShutdown = setTimeout(stopManagedLobby, 12000);
+  else if (wasHost) ensureHost();
   bcast({ t: 'left', id: p.id });
   if (!humanCount()) { players.forEach(q => { if (q.bot) { q.alive = false; } }); G.phase = 'lobby'; G.round = 0; G.score = [0, 0]; syncBots(); pushLobby(); return; }
   syncBots(); pushLobby();
@@ -2422,7 +2501,10 @@ function tickBody() {
       snapshotMessage.infection=snapshotInfection;
     }
     if (isCoop() && G.phase === 'live') {
-      let zombieCount=0;OB.zs.forEach(z=>{const row=snapshotZombieRowPool[zombieCount]||(snapshotZombieRowPool[zombieCount]=[]);row[0]=z.id;row[1]=ZKINDS.indexOf(z.type);row[2]=r2(z.x);row[3]=r2(z.z);row[4]=r2(z.yaw);row[5]=r2(z.y);snapshotZombieRows[zombieCount++]=row;});
+      let zombieCount=0;OB.zs.forEach(z=>{const row=snapshotZombieRowPool[zombieCount]||(snapshotZombieRowPool[zombieCount]=[]);row[0]=z.id;row[1]=ZKINDS.indexOf(z.type);row[2]=r2(z.x);row[3]=r2(z.z);row[4]=r2(z.yaw);row[5]=r2(z.y);
+        if(!RELEASE_TLS && z.visualStrikeAt!==undefined && snapshotMessage.st-z.visualStrikeAt<450)row[6]=z.visualStrikeAt;
+        else row.length=6;
+        snapshotZombieRows[zombieCount++]=row;});
       snapshotZombieRows.length=zombieCount;snapshotMessage.z=snapshotZombieRows;
     } else snapshotZombieRows.length=0;
     const pipelineStamp=snapshotPipelineEnabled?performance.now():0;
@@ -2454,13 +2536,55 @@ if (require.main === module) {
 
 /* ---------------- HTTP ---------------- */
 const STATIC = {};
-const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/sightline-theme.mp3':['sightline-theme.mp3','audio/mpeg'], '/fps-lab.html': ['fps-lab.html', 'text/html; charset=utf-8'], '/three.min.js': ['three.min.js', 'application/javascript; charset=utf-8'], '/mp-transport-policy.js':['mp-transport-policy.js','application/javascript; charset=utf-8'], '/threejs-license.txt':['threejs-license.txt','text/plain; charset=utf-8'], '/vr18-v31.js': ['vr18-v31.js', 'application/javascript; charset=utf-8'], '/navigation.js':['navigation.js','application/javascript; charset=utf-8'], '/adventure-world-dev16.js':['adventure-world-dev16.js','application/javascript; charset=utf-8'], '/castle-soldier-state.js':['castle-soldier-state.js','application/javascript; charset=utf-8'], '/squad-tactics.js':['squad-tactics.js','application/javascript; charset=utf-8'], '/bot-tactics.js':['bot-tactics.js','application/javascript; charset=utf-8'], '/character-animation-foundation.js':['character-animation-foundation.js','application/javascript; charset=utf-8'], '/character-poses.js':['character-poses.js','application/javascript; charset=utf-8'], '/character-prototypes.js':['character-prototypes.js','application/javascript; charset=utf-8'], '/character-realism.js':['character-realism.js','application/javascript; charset=utf-8'], '/character-realism-v12.js':['character-realism-v12.js','application/javascript; charset=utf-8'], '/riptide-stylized-runtime.js':['riptide-stylized-runtime.js','application/javascript; charset=utf-8'], '/riptide-stylized.glb':['riptide-stylized.glb','model/gltf-binary'], '/ashfall-stylized.glb':['ashfall-stylized.glb','model/gltf-binary'], '/thirdperson-hands.js':['thirdperson-hands.js','application/javascript; charset=utf-8'], '/zombie-counterplay.js':['zombie-counterplay.js','application/javascript; charset=utf-8'], '/infection-evasion.js':['infection-evasion.js','application/javascript; charset=utf-8'], '/zombie-hunt.js':['zombie-hunt.js','application/javascript; charset=utf-8'], '/squad-loadout.js':['squad-loadout.js','application/javascript; charset=utf-8'], '/deathmatch-rules.js':['deathmatch-rules.js','application/javascript; charset=utf-8'], '/gameplay-mode-rules.js':['gameplay-mode-rules.js','application/javascript; charset=utf-8'], '/optics-v1.js':['optics-v1.js','application/javascript; charset=utf-8'], '/weapon-realism.js':['weapon-realism.js','application/javascript; charset=utf-8'], '/weapon-skins.js':['weapon-skins.js','application/javascript; charset=utf-8'], '/legend-overlay.js':['legend-overlay.js','application/javascript; charset=utf-8'], '/legendary-packs.js':['legendary-packs.js','application/javascript; charset=utf-8'], '/character-skins.js':['character-skins.js','application/javascript; charset=utf-8'], '/rook117/rook117-model.js':['rook117/rook117-model.js','application/javascript; charset=utf-8'] };
+const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/sightline-theme.mp3':['sightline-theme.mp3','audio/mpeg'], '/fps-lab.html': ['fps-lab.html', 'text/html; charset=utf-8'], '/three.min.js': ['three.min.js', 'application/javascript; charset=utf-8'], '/mp-transport-policy.js':['mp-transport-policy.js','application/javascript; charset=utf-8'], '/threejs-license.txt':['threejs-license.txt','text/plain; charset=utf-8'], '/vr18-v31.js': ['vr18-v31.js', 'application/javascript; charset=utf-8'], '/navigation.js':['navigation.js','application/javascript; charset=utf-8'], '/adventure-world-dev16.js':['adventure-world-dev16.js','application/javascript; charset=utf-8'], '/castle-soldier-state.js':['castle-soldier-state.js','application/javascript; charset=utf-8'], '/squad-tactics.js':['squad-tactics.js','application/javascript; charset=utf-8'], '/bot-tactics.js':['bot-tactics.js','application/javascript; charset=utf-8'], '/character-animation-foundation.js':['character-animation-foundation.js','application/javascript; charset=utf-8'], '/character-poses.js':['character-poses.js','application/javascript; charset=utf-8'], '/character-prototypes.js':['character-prototypes.js','application/javascript; charset=utf-8'], '/character-realism.js':['character-realism.js','application/javascript; charset=utf-8'], '/character-realism-v12.js':['character-realism-v12.js','application/javascript; charset=utf-8'], '/riptide-stylized-runtime.js':['riptide-stylized-runtime.js','application/javascript; charset=utf-8'], '/riptide-stylized.glb':['riptide-stylized.glb','model/gltf-binary'], '/ashfall-stylized.glb':['ashfall-stylized.glb','model/gltf-binary'], '/rivet-skeletal-runtime.js':['rivet-skeletal-runtime.js','application/javascript; charset=utf-8'], '/rivet-cobalt.glb':['rivet-cobalt.glb','model/gltf-binary'], '/rivet-ember.glb':['rivet-ember.glb','model/gltf-binary'], '/thirdperson-hands.js':['thirdperson-hands.js','application/javascript; charset=utf-8'], '/zombie-counterplay.js':['zombie-counterplay.js','application/javascript; charset=utf-8'], '/infection-evasion.js':['infection-evasion.js','application/javascript; charset=utf-8'], '/zombie-hunt.js':['zombie-hunt.js','application/javascript; charset=utf-8'], '/squad-loadout.js':['squad-loadout.js','application/javascript; charset=utf-8'], '/deathmatch-rules.js':['deathmatch-rules.js','application/javascript; charset=utf-8'], '/gameplay-mode-rules.js':['gameplay-mode-rules.js','application/javascript; charset=utf-8'], '/optics-v1.js':['optics-v1.js','application/javascript; charset=utf-8'], '/weapon-realism.js':['weapon-realism.js','application/javascript; charset=utf-8'], '/weapon-skins.js':['weapon-skins.js','application/javascript; charset=utf-8'], '/legend-overlay.js':['legend-overlay.js','application/javascript; charset=utf-8'], '/legendary-packs.js':['legendary-packs.js','application/javascript; charset=utf-8'], '/character-skins.js':['character-skins.js','application/javascript; charset=utf-8'], '/rook117/rook117-model.js':['rook117/rook117-model.js','application/javascript; charset=utf-8'] };
+for (const script of ['sidewinder-surface.js', 'arsenal-blender-surfaces.js']) {
+  FILES['/' + script] = [script, 'application/javascript; charset=utf-8'];
+}
+for (const key of ['aurora', 'falcon', 'falconfp', 'hawk', 'kestrel', 'longbow', 'mako', 'mistral', 'needle',
+  'pinion', 'rampart', 'ranger', 'smg', 'stinger', 'switchback', 'tide', 'vantage']) {
+  for (const channel of ['albedo', 'finish', 'normal']) {
+    const asset = 'arsenal-maps/' + key + '-' + channel + '.png';
+    FILES['/' + asset] = [asset, 'image/png'];
+  }
+}
 for (const family of ['coated_gunmetal','parkerized_steel','graphite_polymer','recoil_rubber','sight_steel','recess']) {
   for (const channel of ['albedo','normal','roughness']) {
     const url='/rook117/rook117_'+family+'_'+channel+'.png';
     FILES[url]=[url.slice(1),'image/png'];
   }
 }
+Object.assign(FILES,{
+  '/arsenal-maps/falcon-field-glove.png':['arsenal-maps/falcon-field-glove.png','image/png'],
+  '/arsenal-maps/falcon-field-sleeve.png':['arsenal-maps/falcon-field-sleeve.png','image/png'],
+  '/scene-art/culvert-deck.jpg':['scene-art/culvert-deck.jpg','image/jpeg'],
+  '/scene-art/culvert-liner.jpg':['scene-art/culvert-liner.jpg','image/jpeg'],
+  '/scene-art/culvert-soffit.jpg':['scene-art/culvert-soffit.jpg','image/jpeg'],
+  '/scene-art/intake-concrete.jpg':['scene-art/intake-concrete.jpg','image/jpeg'],
+  '/scene-art/tileworks-cover.glb':['scene-art/tileworks-cover.glb','model/gltf-binary'],
+  '/scene-art/tileworks-shelter.png':['scene-art/tileworks-shelter.png','image/png'],
+  '/scene-art/tileworks.glb':['scene-art/tileworks.glb','model/gltf-binary'],
+  '/scene-art/tileworks-r128.js':['scene-art/tileworks-r128.js','application/javascript'],
+  '/scene-art/yard-crate.jpg':['scene-art/yard-crate.jpg','image/jpeg'],
+  '/scene-art/yard-zinc.jpg':['scene-art/yard-zinc.jpg','image/jpeg'],
+  '/scene-art/yard-sky.jpg':['scene-art/yard-sky.jpg','image/jpeg'],
+  '/scene-art/yard-stone.jpg':['scene-art/yard-stone.jpg','image/jpeg'],
+  '/scene-art/yard-flags.jpg':['scene-art/yard-flags.jpg','image/jpeg'],
+  '/training-prop/Balanced.glb':['training-prop/Balanced.glb','model/gltf-binary'],
+  '/training-prop/binding.json':['training-prop/binding.json','application/json'],
+  '/training-prop/falcon-contact.json':['training-prop/falcon-contact.json','application/json'],
+  '/training-prop/first-person-character.js':['training-prop/first-person-character.js','application/javascript'],
+  '/training-prop/motion.json':['training-prop/motion.json','application/json'],
+  '/training-prop/presentation.js':['training-prop/presentation.js','application/javascript'],
+  '/operators/portraits.png':['operators/portraits.png','image/png'],
+  '/operators/rivet.glb':['operators/rivet.glb','model/gltf-binary'],
+  '/operators/tarn.glb':['operators/tarn.glb','model/gltf-binary'],
+  '/operators/quill.glb':['operators/quill.glb','model/gltf-binary'],
+  '/operators/vesper.glb':['operators/vesper.glb','model/gltf-binary'],
+  '/operators/cinder.glb':['operators/cinder.glb','model/gltf-binary'],
+  '/operators/moss.glb':['operators/moss.glb','model/gltf-binary'],
+  '/operators/brick.glb':['operators/brick.glb','model/gltf-binary'],
+  '/operators/dune.glb':['operators/dune.glb','model/gltf-binary']
+});
 function handleHttpRequest(req, res) {
   if (RELEASE_TLS && String(req.headers.host || '').toLowerCase() !== RELEASE_TLS.authority) {
     res.writeHead(421, { 'connection': 'close', 'cache-control': 'no-store' });
@@ -2468,11 +2592,13 @@ function handleHttpRequest(req, res) {
   }
   const u = (req.url || '/').split('?')[0];
   if(RELEASE_TLS&&(u==='/riptide-stylized.glb'||u==='/ashfall-stylized.glb')){res.writeHead(404,{'cache-control':'no-store'});return res.end('Not found');}
+  if(RELEASE_TLS&&(u==='/rivet-cobalt.glb'||u==='/rivet-ember.glb')){res.writeHead(404,{'cache-control':'no-store'});return res.end('Not found');}
+  if(RELEASE_TLS&&u.startsWith('/operators/')){res.writeHead(404,{'cache-control':'no-store'});return res.end('Not found');}
   if(u==='/favicon.ico'){res.writeHead(204);return res.end();}
   if (u === '/status') {
     res.writeHead(200, { 'content-type': 'application/json','cache-control':'no-store' });
     if (!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))
-      return res.end(JSON.stringify({ok:true,game:'sightline-v12-host-prototype',protocol:MULTIPLAYER_PROTOCOL,transport:RELEASE_TLS?'release':'dev',bundle:HOST_BUNDLE_SHA256,server:HOST_SERVER_SHA256,phase:G.phase,mode:G.mode,map:G.map,players:humanCount(),maxPlayers:MAX_PLAYERS}));
+      return res.end(JSON.stringify({ok:true,game:'sightline-v12-host-prototype',protocol:MULTIPLAYER_PROTOCOL,transport:RELEASE_TLS?'release':'dev',bundle:HOST_BUNDLE_SHA256,server:HOST_SERVER_SHA256,...lobbyStatus(),phase:G.phase,mode:G.mode,map:G.map,players:humanCount(),maxPlayers:MAX_PLAYERS}));
     const statusAt=now(),clients=[...players.values()].filter(p=>!p.bot&&p.c&&!p.c.closed).map(p=>({
       id:p.id,team:p.team,alive:!!p.alive,
       rttMs:p.rttAt&&statusAt-p.rttAt<=5000?r2(p.rtt):null,
@@ -2484,7 +2610,7 @@ function handleHttpRequest(req, res) {
       snapshotQueueBytes:p.c.snapshotQueueBytes,snapshotQueuePeakBytes:p.c.snapshotQueuePeakBytes
     }));
     return res.end(JSON.stringify({
-      ok:true,game:'sightline-v12-host-prototype',protocol:MULTIPLAYER_PROTOCOL,transport:RELEASE_TLS?'release':'dev',maxPlayers:MAX_PLAYERS,bundle:HOST_BUNDLE_SHA256,server:HOST_SERVER_SHA256,
+      ok:true,game:'sightline-v12-host-prototype',protocol:MULTIPLAYER_PROTOCOL,transport:RELEASE_TLS?'release':'dev',maxPlayers:MAX_PLAYERS,bundle:HOST_BUNDLE_SHA256,server:HOST_SERVER_SHA256,...lobbyStatus(),
       capacity:MAX_TOTAL,players:humanCount(),bots:players.size-humanCount(),botsAlive:[...players.values()].filter(p=>p.bot&&p.alive).length,
       botConfig:{mode:BOTCFG.mode,cooperative:BOTCFG.coop,team0:BOTCFG.t0,team1:BOTCFG.t1},zombies:OB.zs.size,zombieCap:ZMAX,
       phase:G.phase,map:G.map,mode:G.mode,snapshot:{tickMs:TICK_MS,everyTicks:snapshotEveryNow(),hz:Math.round(1000/(TICK_MS*snapshotEveryNow())),entities:snapshotEntityCount()},clients,
@@ -2534,7 +2660,7 @@ server.on('upgrade', (req, sock) => {
       !connectionTokens.includes('upgrade') ||
       String(req.headers['sec-websocket-version'] || '') !== '13' ||
       !validWebSocketKey(key)) { sock.destroy(); return; }
-  if (humanCount() >= MAX_PLAYERS) { sock.end('HTTP/1.1 503 Server full\r\nConnection: close\r\n\r\n'); return; }
+  if (!MANAGED_LAN && humanCount() >= MAX_PLAYERS) { sock.end('HTTP/1.1 503 Server full\r\nConnection: close\r\n\r\n'); return; }
   const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   let me = null;
@@ -2544,9 +2670,34 @@ server.on('upgrade', (req, sock) => {
       let m; try { m = JSON.parse(raw); } catch (e) { return c.kill(); }
       const negotiation = negotiateMultiplayerProtocol(m);
       if (!negotiation.ok) return c.closeAfterMessage({ t: 'err', code: negotiation.code, requiredProtocol: MULTIPLAYER_PROTOCOL, msg: negotiation.message });
-      if (humanCount() >= MAX_PLAYERS) { c.text(JSON.stringify({ t: 'err', msg: 'Server is full.' })); return c.kill(); }
+      // A managed lobby has a local creator. Guests never inherit its authority.
+      const localOwner = sock.remoteAddress === sock.localAddress || sock.remoteAddress === '127.0.0.1';
+      const claimOwner = MANAGED_LAN && !lobbyOwner();
+      const lobbyPeer = MANAGED_LAN && typeof m.lobbyPeer === 'string' && /^[a-f0-9]{32}$/.test(m.lobbyPeer) ? m.lobbyPeer : '';
+      if (lobbyPeer && realPlayers().some(p => p.lobbyPeer === lobbyPeer)) {
+        return c.closeAfterMessage({t:'err',code:'lobby_already_open',msg:'This lobby is already open in another tab. Return to it or close it before joining again.'});
+      }
+      if (claimOwner && !localOwner) return c.closeAfterMessage({t:'err',msg:'The lobby owner is reconnecting. Try again shortly.'});
+      if (humanCount() >= MAX_PLAYERS) return c.closeAfterMessage({t:'err',code:'lobby_full',msg:'This lobby is full.'});
       if (players.size >= MAX_TOTAL) { const victim = [...players.values()].filter(p => p.bot).sort((a,b) => (a.alive-b.alive) || (b.id-a.id))[0]; if (victim) removeBot(victim); else { c.text(JSON.stringify({t:'err',msg:'Server is full.'})); return c.kill(); } }
-      me = addPlayer(c, m.name); log('joined:', me.name, '(' + humanCount() + '/' + MAX_PLAYERS + ' players, ' + (players.size - humanCount()) + ' bots)');
+      me = addPlayer(c, m.name);
+      if (MANAGED_LAN) {
+        me.host = claimOwner;
+        me.lobbyPeer = lobbyPeer;
+        const resume = lobbyPeer ? lobbyReconnects.get(lobbyPeer) : null;
+        if (resume) {
+          lobbyReconnects.delete(lobbyPeer);
+          if (resume.until > now() && resume.revision === lobbyRulesRevision && G.phase === 'lobby') {
+            me.team = resume.team; me.op = resume.op; me.ready = resume.ready;
+          }
+        }
+        if (claimOwner) {
+          clearTimeout(ownerShutdown);
+          // Refreshing a creator tab must not overwrite a later rename.
+          if (!managedLobbyName) managedLobbyName = validLobbyName(m.lobbyName);
+        }
+      }
+      log('joined:', me.name, '(' + humanCount() + '/' + MAX_PLAYERS + ' players, ' + (players.size - humanCount()) + ' bots)');
       me.protocol = MULTIPLAYER_PROTOCOL; me.session = crypto.randomBytes(16).toString('hex'); me.lastActionSeq = 0;
       send(me, { t: 'welcome', protocol: MULTIPLAYER_PROTOCOL, features: negotiation.features, session: me.session, id: me.id, host: me.host, max: MAX_PLAYERS });
       syncBots(); pushLobby();
@@ -2604,23 +2755,29 @@ if (require.main === module) {
     console.log('  Build fingerprint (served phone-host page): ' + HOST_BUNDLE_SHA256);
     console.log('  Host source fingerprint: ' + HOST_SERVER_SHA256 + '\n');
     console.log('  Simulation tick: ' + TICK_MS + ' ms (' + (1000/TICK_MS).toFixed(2) + ' Hz); default is 20 ms.');
+    if (MANAGED_LAN && !have) { console.error("The offline Three.js asset is missing. Re-extract the playtest."); process.exit(1); }
     if (!have) ensureThree(ok => console.log(ok ? '  three.min.js saved next to server.js: friends no longer need internet.' : '  Note: three.min.js could not be downloaded. Players will load it from the internet instead (see README).'));
-    const a = lanAddresses();
+    const a = lanAddresses(), gamePort = server.address().port;
+    if (MANAGED_LAN) {
+      ownerShutdown = setTimeout(stopManagedLobby, 20000);
+      if (process.send) process.send({ type:'lobby-listening', port:gamePort });
+    }
     if (RELEASE_TLS) {
       console.log('  Secure host:  https://' + RELEASE_TLS.authority + '/');
       console.log('  Friends join the approved DNS host over HTTPS/WSS. No plaintext listener is active.');
     } else {
-      console.log('  Host (you):   http://localhost:' + PORT);
-      if (a.length) a.forEach(x => console.log('  Friends join: http://' + x.ip + ':' + PORT + '    (' + x.name + ')'));
+      console.log('  Host (you):   http://localhost:' + gamePort);
+      if (a.length) a.forEach(x => console.log('  Friends join: http://' + x.ip + ':' + gamePort + '    (' + x.name + ')'));
       else console.log('  No network found. Connect to Wi-Fi or turn on a hotspot, then restart.');
       if (argv.includes('--discover-lan')) {
         try {
-          const Discovery = require(path.resolve(__dirname, '../../../../../../tools/lan-discovery.cjs'));
-          const discoveryInstance = process.env.SIGHTLINE_HOST_INSTANCE || crypto.randomBytes(12).toString('hex');
-          discoveryHost = Discovery.createLanDiscoveryHost({ info: () => ({
-            id: discoveryInstance, port: PORT,
-            players: humanCount(), maxPlayers: MAX_PLAYERS, phase: G.phase, mode: G.mode, map: G.map
-          }), onError: error => console.error('  LAN discovery socket error:', error && (error.code || error.message) || 'unknown error') });
+          const Discovery = require('./lan-discovery.cjs');
+          discoveryHost = Discovery.createLanDiscoveryHost({ address:BIND === '0.0.0.0' ? undefined : BIND, info: () => {
+            const summary = lobbyStatus();
+            if (MANAGED_LAN && !summary.hostName) return null;
+            return { id: discoveryInstance, port: gamePort, name: summary.lobbyName, hostName: summary.hostName,
+              players: humanCount(), maxPlayers: MAX_PLAYERS, phase: G.phase, mode: G.mode, map: summary.mapName };
+          }, onError: error => console.error('  LAN discovery socket error:', error && (error.code || error.message) || 'unknown error') });
           if (discoveryHost.start()) console.log('  LAN discovery: private IPv4 query/reply only on UDP ' + Discovery.DISCOVERY_PORT + ' (HTTP/WS remains on this host)');
           else { console.log('  LAN discovery unavailable: no private IPv4 interface found. Manual IP remains available.'); discoveryHost.close(); discoveryHost = null; }
         } catch (e) { console.error('  LAN discovery unavailable:', e && e.message ? e.message : e); }
@@ -2629,6 +2786,8 @@ if (require.main === module) {
     console.log('\n  Keep this window open while you play. Press Ctrl+C to stop.\n');
   });
   const stopDiscovery = () => { if (discoveryHost) discoveryHost.close(); process.exit(0); };
+  stopManagedLobby = stopDiscovery;
+  if (MANAGED_LAN && process.send) process.once('disconnect', stopDiscovery);
   process.once('SIGINT', stopDiscovery); process.once('SIGTERM', stopDiscovery);
 }
 module.exports = { server, G, players, DATA, MAPS, _t: { transportMode:TRANSPORT_MODE, secureRelease:!!RELEASE_TLS, tickMs:TICK_MS, INF, infectionConvert, infectionTick, infectionRespawn, infectionPrepareBot, infectionImpulse, infectionKnockback, Counter, infectionLastStand, infectionSurge, infectionRole:Tactics.infectionRole, makeBot, addPlayer, damage, BOTCFG, desiredBots, botsOn, syncBots, startMatch, addPlayer, mapData, buildNav, astar, wallDist, wallRayStats, walkClear, OB, W, botStats, botPathPolicy: { maxVisits: BOT_PATH_MAX_VISITS, budgetMs: BOT_PATH_BUDGET_MS, workBudgetMs:BOT_PATH_WORK_BUDGET.maxMs, maxLandingChecks:BOT_PATH_WORK_BUDGET.maxLandingChecks, maxSmoothChecks:BOT_PATH_WORK_BUDGET.maxSmoothChecks }, botThinkPolicy:{intervalMs:Math.max(50,TICK_MS),intervalForRoster:botThinkIntervalMs,targetDecisionsPerSecond:BOT_THINK_DECISIONS_PER_SECOND,maxPerTick:BOT_THINK_MAX_PER_TICK,budgetMs:BOT_THINK_BUDGET_MS}, botThinkBudgetExpired, coopSquadPolicy:{assignmentsPerTick:SQUAD_ASSIGNMENTS_PER_TICK,workBudgetMs:SQUAD_WORK_BUDGET_MS}, resetCoopSquad, updateCoopSquad, outbreakSpawnPolicy:{randomOffers:ZSPOT_RANDOM_OFFERS,losRays:ZSPOT_LOS_RAY_BUDGET,maxSpawnedPerTick:1}, botFxStats, stats, onMessage, onInput, onShot, negotiateMultiplayerProtocol, multiplayerProtocol:MULTIPLAYER_PROTOCOL, multiplayerFeatures:MULTIPLAYER_FEATURES.slice(), sequencedClientMessages:[...SEQUENCED_CLIENT_MESSAGES], lifeScopedClientMessages:[...LIFE_SCOPED_CLIENT_MESSAGES], shotgunSpread, movementSpeedFrac, shotSpeedFrac, tickBody, botSnapshotPosition, botSnapshotAngles, botSnapshotMotionAgeMs, recordBotRenderMotion, snapshotEveryNow, snapshotEntityCount, snapshotBacklogLimit, sameCombatSide, bcastBotFx, boxOverlap, insertBotScanCandidate, botPickWaypoint, botThink, botSteer, botScan, botsTick, botBuy, hearShot, newAI, SKILL, BOT_MODE_POLICY, botModePolicy, botUnlimitedAmmo, botHasReload, settleReload, bestGun, ZT, makeZ, nearestZombieTargets, appendZombiePerceptionProbes, zombiePerceptionInterval, zombiePerceive, damageZ, stepZombies, startWave, outbreakTick, endWave, obReset, DM, deathmatchTick, deathmatchRespawn, endMatch, startRound, goLive, checkElimination, backToLobby, FFA, BOMB, scoreMsg, phaseMsg, bombStateMessage, bombAction, bombTick, bombBotObjective, teamsOk } };

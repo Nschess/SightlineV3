@@ -63,16 +63,20 @@ public final class LanHostService extends Service {
     private File stage() throws Exception {
         File d=new File(getFilesDir(),"authoritative-host-v12"); if(!d.isDirectory()&&!d.mkdirs()) throw new Exception("Unable to create host data directory");
         Map<String,String> hashes=new HashMap<>();
+        byte[] manifest;
         try(InputStream stream=getAssets().open("phone-host/SHA256SUMS")) {
-            String content=new String(readAll(stream),java.nio.charset.StandardCharsets.US_ASCII);
+            manifest=readAll(stream);
+            String content=new String(manifest,java.nio.charset.StandardCharsets.US_ASCII);
             for(String line:content.split("\n")) if(!line.trim().isEmpty()) {
                 String[] parts=line.trim().split("  ",2);
-                if(parts.length!=2 || !parts[0].matches("[0-9a-f]{64}") || !parts[1].matches("[a-z0-9][a-z0-9._/-]*") || parts[1].contains("//")) throw new Exception("Bad asset manifest");
+                if(parts.length!=2 || !parts[0].matches("[0-9a-f]{64}") || (!parts[1].matches("[a-z0-9][a-z0-9._/-]*") && !parts[1].equals("training-prop/Balanced.glb") && !parts[1].equals("THREEJS-MIT-LICENSE.txt")) || parts[1].contains("//")) throw new Exception("Bad asset manifest");
                 for(String segment:parts[1].split("/")) if(segment.isEmpty() || segment.equals(".") || segment.equals("..")) throw new Exception("Bad asset path");
-                hashes.put(parts[1],parts[0]);
+                if(hashes.put(parts[1],parts[0])!=null) throw new Exception("Duplicate asset path");
             }
         }
-        if(hashes.size()!=55 || !hashes.containsKey("server.js") || !hashes.containsKey("index.html") || !hashes.containsKey("sightline-theme.mp3") || !hashes.containsKey("mp-transport-policy.js") || !hashes.containsKey("gameplay-mode-rules.js") || !hashes.containsKey("character-realism-v12.js") || !hashes.containsKey("zombie-hunt.js") || !hashes.containsKey("weapon-realism.js") || !hashes.containsKey("legendary-packs.js") || !hashes.containsKey("adventure-world-dev16.js") || !hashes.containsKey("castle-soldier-state.js") || !hashes.containsKey("character-animation-foundation.js") || !hashes.containsKey("riptide-stylized-runtime.js") || !hashes.containsKey("riptide-stylized.glb") || !hashes.containsKey("ashfall-stylized.glb")) throw new Exception("Incomplete host bundle");
+        if(hashes.size()!=142 || !hashes.containsKey("training-prop/Balanced.glb") || !hashes.containsKey("scene-art/tileworks.glb") || !hashes.containsKey("scene-art/tileworks-cover.glb") || !hashes.containsKey("lan-discovery.cjs") || !hashes.containsKey("server.js") || !hashes.containsKey("index.html") || !hashes.containsKey("sightline-theme.mp3") || !hashes.containsKey("mp-transport-policy.js") || !hashes.containsKey("gameplay-mode-rules.js") || !hashes.containsKey("character-realism-v12.js") || !hashes.containsKey("zombie-hunt.js") || !hashes.containsKey("weapon-realism.js") || !hashes.containsKey("legendary-packs.js") || !hashes.containsKey("adventure-world-dev16.js") || !hashes.containsKey("castle-soldier-state.js") || !hashes.containsKey("character-animation-foundation.js") || !hashes.containsKey("riptide-stylized-runtime.js") || !hashes.containsKey("riptide-stylized.glb") || !hashes.containsKey("ashfall-stylized.glb") || !hashes.containsKey("rivet-skeletal-runtime.js") || !hashes.containsKey("rivet-cobalt.glb") || !hashes.containsKey("rivet-ember.glb")) throw new Exception("Incomplete host bundle");
+        // The Node host fingerprints the manifest itself on startup.
+        hashes.put("SHA256SUMS",hex(MessageDigest.getInstance("SHA-256").digest(manifest)));
         for(Map.Entry<String,String> item:hashes.entrySet()) {
             String name=item.getKey();
             byte[] buf;
@@ -131,7 +135,7 @@ public final class LanHostService extends Service {
                 },"sightline-host-network-watch").start();
                 System.loadLibrary("node"); System.loadLibrary("sightline_host");
                 getSystemService(NotificationManager.class).notify(NOTIF_ID, notification("Hosting on "+ip+":8080 · trusted Wi-Fi only"));
-                int exit=runNode(new String[]{"node",new File(root,"server.js").getAbsolutePath(),"--transport","dev","--bind",ip,"--port","8080","--max","2","--total","96","--bots","0"},getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
+                int exit=runNode(new String[]{"node",new File(root,"server.js").getAbsolutePath(),"--transport","dev","--managed-lan","--discover-lan","--bind",ip,"--port","8080","--max","2","--total","96","--bots","0"},getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
                 android.util.Log.w("SightlineHost","Node exited: "+exit);
                 writeFailure("Authoritative server stopped (native exit " + exit + ")");
             } catch(Throwable t) {android.util.Log.e("SightlineHost","Native server unavailable",t); writeFailure("Native host failed: " + t.getClass().getSimpleName() + (t.getMessage()!=null ? ": " + t.getMessage() : ""));}

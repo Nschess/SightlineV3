@@ -43,6 +43,22 @@ function resolveStaticTarget(root, requestTarget) {
 function createOfflineServer(root, options = {}) {
   const rootReal = fs.realpathSync(root);
   return http.createServer((req, res) => {
+    if (req.url === '/__sightline/lan/create' && options.createLobby) {
+      // Only the exact loopback page can launch an authoritative host. A third-party
+      // browser Origin, DNS-rebinding host name or unmarked navigation gets no access.
+      const host = req.headers.host;
+      if (req.method !== 'POST' || !['127.0.0.1:8090','localhost:8090'].includes(host) ||
+          req.headers.origin !== 'http://' + host || req.headers['x-sightline-launcher'] !== '1') {
+        res.writeHead(403, {'Cache-Control':'no-store'}); res.end(); return;
+      }
+      const reply = (status, body) => {
+        res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+        res.end(JSON.stringify(body));
+      };
+      req.resume();
+      options.createLobby().then(port => reply(200,{port}), error => reply(503,{error:error.message}));
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { 'Allow': 'GET, HEAD', 'Cache-Control': 'no-store' }); res.end(); return;
     }

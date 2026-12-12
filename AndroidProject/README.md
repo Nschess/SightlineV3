@@ -1,3 +1,5 @@
+> **Historical checkpoint.** Use the [current startup guide](../README.md) and [production roadmap](../docs/PRODUCTION-ROADMAP.md). Earlier branch names, versions and validation claims below apply only to the archived work.
+
 # Sightline V3 — Android Release Integration SOURCE-ONLY QA
 
 This is a consolidated **source checkpoint, not an APK**, based on the provided Android Optional Update source. The original Windows game and prior Android archives are untouched. The latest locally modified Java sources and release signing material were not supplied, therefore this archive must **not** overwrite a newer working Android project without a controlled merge.

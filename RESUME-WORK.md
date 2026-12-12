@@ -1,3 +1,5 @@
+> **Historical checkpoint.** Use the [current startup guide](README.md) and [production roadmap](docs/PRODUCTION-ROADMAP.md). Earlier branch names, versions and validation claims below apply only to the archived work.
+
 # DEV17.53 → Main Adventure Integration Candidate
 
 Candidate: `work/DEV17.53-MAIN-ADVENTURE-INTEGRATION-01`

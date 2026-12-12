@@ -1,3 +1,5 @@
+> **Historical checkpoint.** Use the [current startup guide](README.md) and [production roadmap](docs/PRODUCTION-ROADMAP.md). Earlier branch names, versions and validation claims below apply only to the archived work.
+
 # Android consolidated DEV checkpoint — 2026-11-15
 
 Baseline: android-v14-ui-20261115/DEV. v14 APK preserved in rollback/android-v14/Sightline-v14-debug.apk, SHA-256 de8d3a519fcd1f94ff009cfbe96547eb3f9292308ec58a487eef0ac18d878bb2. Prior baselines and APKs remain intact.

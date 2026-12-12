@@ -29,6 +29,11 @@ function Get-CandidateInventory([string]$Root) {
       }
       $relative = $entry.Substring($prefix.Length).Replace('\','/')
       if (Test-SightlineLocalAndroidStudioMetadata $relative) { continue }
+      # Linked worktrees use a machine-local .git pointer in place of the .git directory.
+      if ($relative -ieq '.git') {
+        if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or [IO.File]::ReadAllText($entry) -notmatch '\Agitdir: [^\r\n]+\r?\n?\z') { throw "Unexpected .git file in source tree" }
+        continue
+      }
       if ($relative -ieq 'PACKAGE-CONTENTS-SHA256.txt' -or
           $relative -ieq 'acceptance/RELEASE-READINESS.json' -or
           $relative -ieq 'acceptance/ENGINEERING-OUTCOMES.json') { continue }

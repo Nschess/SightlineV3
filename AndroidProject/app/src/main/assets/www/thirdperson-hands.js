@@ -130,6 +130,7 @@
   function create(T, spec, side, gripClass) {
     if (!spec) return null;
     var hand = new T.Group(); hand.name = side > 0 ? 'Sightline_Articulated_Right_Hand' : 'Sightline_Articulated_Left_Hand';
+    hand.userData.sourceSpec = spec;
     hand.position.fromArray(spec.offset || [0, 0, 0]);
     var basis = new T.Matrix4();
     basis.makeBasis(new T.Vector3().fromArray(spec.lateral), new T.Vector3().fromArray(spec.normal), new T.Vector3().fromArray(spec.direction));

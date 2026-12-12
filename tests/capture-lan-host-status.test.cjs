@@ -109,11 +109,14 @@ test('LAN capture refuses lobby or zero-bot samples instead of reporting a false
   assert.deepEqual(captureGate({phase:'live',mode:'infection',bots:12}),{ok:true,status:'READY',phase:'live',mode:'infection',bots:12});
 });
 
-test('host launcher detects an occupied 8080 before launch without stopping the existing process',()=>{
+test('both development host profiles check their own occupied port before launch without stopping any process',()=>{
   const launcher=readFileSync(path.join(__dirname,'..','SIGHTLINE.bat'),'utf8');
-  const preflight=launcher.indexOf('call :check_port 8080 "Sightline LAN host"');
-  const launch=launcher.indexOf('node server.js --transport dev --port 8080');
+  const preflight=launcher.indexOf('call :check_port %HOST_PORT% "Sightline LAN host"');
+  const launch=launcher.indexOf('node server.js --transport dev --port %HOST_PORT%');
   assert.ok(preflight>=0&&preflight<launch,'port check must run before the candidate host starts');
+  assert.match(launcher,/:host\r?\nset "HOST_PORT=8080"\r?\nset "HOST_DISCOVERY=--discover-lan"\r?\ngoto host_run/);
+  assert.match(launcher,/:host_operators\r?\nset "HOST_PORT=8273"\r?\nset "HOST_DISCOVERY="/);
+  assert.match(launcher,/if \/I "%~1"=="host-operators" goto host_operators/);
   assert.match(launcher,/set "CHECK_PORT=%~1"/);
   assert.match(launcher,/netstat -ano -p tcp \^\| findstr \/C:":%CHECK_PORT% " \^\| findstr \/I "LISTENING"/);
   assert.match(launcher,/Owning process PID %%P/);
@@ -133,7 +136,8 @@ test('START-HOST and SIGHTLINE open remain the primary LAN client workflow for t
   assert.match(start,/call "%~dp0SIGHTLINE\.bat" host/);
   assert.doesNotMatch(launcher,/START-HOST-64HZ-EXPERIMENTAL\.bat/, 'Help must not advertise the absent experimental launcher.');
   assert.match(launcher,/set "SERVER=%ROOT%AndroidProject\\app\\src\\main\\assets\\phone-host"/);
-  assert.match(launcher,/node server\.js --transport dev --port 8080/);
+  assert.match(launcher,/:host\r?\nset "HOST_PORT=8080"/);
+  assert.match(launcher,/node server\.js --transport dev --port %HOST_PORT%/);
   assert.match(launcher,/:open[\s\S]*?start "" "http:\/\/localhost:8080\/"/);
   assert.match(server,/HOST_BUNDLE_SHA256 = crypto\.createHash\('sha256'\)\.update\(fs\.readFileSync\(path\.join\(__dirname, 'index\.html'\)\)\)/);
   assert.match(server,/Build fingerprint \(served phone-host page\): '\s*\+\s*HOST_BUNDLE_SHA256/);

@@ -8,7 +8,7 @@ const {createHash,webcrypto} = require('node:crypto');
 const {currentRig,importReview} = require('../tools/review-riptide-glb.cjs');
 
 const assetRoot = path.resolve(__dirname, '../AndroidProject/app/src/main/assets');
-const approvedSha256 = 'da546c34f4880b659e049f3afcbfce7c207dca8850535126d7667d55f4c8e0bf';
+const approvedSha256 = '23760f65a95891b788ddf06d638fd4b73e281d8ea6dcbd99a72863d13796b94e';
 const stagedWeapon = 'carbine';
 const bundleName = 'riptide-stylized.glb';
 
@@ -30,13 +30,13 @@ function makeCanvas() {
   return {getContext() {return context;}};
 }
 
-function armature(tree, {createCanvas = makeCanvas, groundAt = () => 0, pageSource, readAsset} = {}) {
+function armature(tree, {createCanvas = makeCanvas, groundAt = () => 0, pageSource, readAsset, privateRoster = false, saved = []} = {}) {
   const assetDir = path.join(assetRoot, tree);
   const read = readAsset ?? (name => fs.readFileSync(path.join(assetDir, name), 'utf8'));
   const THREE = require(path.join(assetDir, 'three.min.js'));
   const html = pageSource ?? read('index.html');
   const appearance = [];
-  const saves = new Map();
+  const saves = new Map(saved);
   const scene = new THREE.Group();
   const context = vm.createContext({
     THREE, scene, console, groundAt,
@@ -60,6 +60,11 @@ function armature(tree, {createCanvas = makeCanvas, groundAt = () => 0, pageSour
   for (const name of ['character-animation-foundation.js','character-realism-v12.js','character-poses.js','character-skins.js','thirdperson-hands.js']) {
     vm.runInContext(read(name),context,{filename:name});
   }
+  if (privateRoster) {
+    Object.assign(context.location,tree==='www'?
+      {protocol:'https:',hostname:'appassets.androidplatform.net'}:{protocol:'http:',hostname:'localhost',port:'8193'});
+    vm.runInContext(read('rivet-skeletal-runtime.js'),context,{filename:'rivet-skeletal-runtime.js'});
+  }
   const starts = [
     ['var TEAMS = {','var opCamoCache'],
     ['function setOp(id)', 'document.addEventListener'],
@@ -80,6 +85,7 @@ function armature(tree, {createCanvas = makeCanvas, groundAt = () => 0, pageSour
       ['var riptideAsset=null,', 'function poseWorldArms(']);
   }
   for (const [start,end] of starts) vm.runInContext(slice(html,start,end),context,{filename:tree+': '+start});
+  if(privateRoster)vm.runInContext(slice(html,'function opSvg(o, s)','function pips('),context);
   context.WORLD_WEAPON_META[stagedWeapon]={rightGrip:[0,0,0],leftGrip:[.03,0,-.29],muzzle:[0,.01,-.58]};
   // The production socket solver and weapon transforms receive deterministic
   // socket offsets. Live firearm mesh, UI, input and browser are out of scope.
@@ -197,7 +203,7 @@ function poseActor(lab,u,state,frames=40,sampleOverrides=poseSamples[state]) {
   for(let i=0;i<frames;i++){
     context.mpPuppetStep(u,.05,1050);
     if(state==='walk'||state==='run'){
-      u.buf.forEach(v=>{v.x+=sample.x;});
+      u.buf.forEach(v=>{v.x+=sample.x;v.z+=sample.z;});
     }
   }
   scene.updateMatrixWorld(true);

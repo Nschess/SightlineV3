@@ -131,6 +131,7 @@
       });
       return {
         parts: decoded.parts, mat, hurt, skinMat, skinHurt, armRigs, runtime: api,
+        bind: {id, bindings, scale, thigh, shin},
         dispose() {
           decoded.parts.forEach(part => part.dispose());
           mat.dispose();
@@ -527,7 +528,7 @@
   }
 
   const file = 'riptide-stylized.glb';
-  const sha256 = 'da546c34f4880b659e049f3afcbfce7c207dca8850535126d7667d55f4c8e0bf';
+  const sha256 = '23760f65a95891b788ddf06d638fd4b73e281d8ea6dcbd99a72863d13796b94e';
   const bindings = [
     ['Body', 'body', [0, 0, 0]],
     ['Left leg', 'legs', [-.14, .867, 0]],
@@ -547,7 +548,7 @@
   // Bind-space distances measured from the frozen hip, through the knee pad,
   // to the boot hinge. The lowest vertex of a flat foot is .84 below the hip.
   const thigh = .397, shin = .293, ankleHeight = .153;
-  const riptide = createVisualRuntime({id: 'riptide', team: 'blue', file, sha256, byteLength: 463076,
+  const riptide = createVisualRuntime({id: 'riptide', team: 'blue', file, sha256, byteLength: 461104,
     bindings, scale, wrists: [rightWrist, leftWrist], elbows, armSections: [[276, 476, 852], [276, 476, 852]],
     thigh, shin, ankleHeight, kneeTransition: .6});
   // Authored bind and triangle sections exported by the 64cbd51 Ashfall build.
@@ -555,8 +556,8 @@
     "id": "ashfall",
     "team": "red",
     "file": "ashfall-stylized.glb",
-    "sha256": "08a97a0296615cdbbe6693a56bc9ab53bc0f2a0965c63d58b295fcf7b975cba2",
-    "byteLength": 404588,
+    "sha256": "72882060354fde34602a0c966e2d5483fa4488e958a0094698aacd66be65d983",
+    "byteLength": 402808,
     "bindings": [
       [
         "Body",

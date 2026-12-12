@@ -43,6 +43,10 @@
   saved=next;return true;
  }
  function exportChoices(){var result={};Object.keys(COMPAT).forEach(function(k){result[k]=current(k);});return result;}
+ function sightAlignment(line,scale){
+  var pitch=Math.atan((line.frontY-line.rearY)*scale.y/((line.frontZ-line.rearZ)*scale.z));
+  return {pitch:pitch,y:line.rearY*scale.y*Math.cos(pitch)-line.rearZ*scale.z*Math.sin(pitch)};
+ }
  function mat(T,color,shine){return new T.MeshPhongMaterial({color:color,shininess:shine||24,specular:0x353b40});}
  function group(T,k,id){
   var g=new T.Group();g.name='P10-'+k+'-'+id;g.userData.optic=id;
@@ -66,6 +70,7 @@
       box(.028,.005,.010,0,.089,.012,metal,'ashline-aperture-foot');
       g.userData.ironForm='ashline-square-aperture';
       g.userData.ironRearZ=.012;g.userData.ironFrontZ=-.563;
+      g.userData.eyeLine={rearY:.105,rearZ:.012,frontY:.105,frontZ:-.563};
       return g;
     }
     // Individual sight profiles remain specific to their original weapon.
@@ -103,11 +108,16 @@
       box(.035,.007,.012,0,.085,frontZ,edge,'front-low-ledge');
     }
     g.userData.ironForm=shape;g.userData.ironFrontZ=frontZ;g.userData.ironRearZ=rearZ;
+    g.userData.eyeLine={
+      rearY:shape==='guarded-peep'||shape==='folding-peep'||shape==='micro-peep'||shape==='winged-peep'?.113:.1045,
+      rearZ:rearZ,frontY:.127,frontZ:frontZ
+    };
     return g;
   }
   var handgun=k==='pistol'||k==='hawk';
   var offset=handgun?-.066:-.14, bottom=handgun?.055:.084;
   var center=handgun?.098:.123;
+  g.userData.eyeLine={rearY:center,rearZ:offset+.03,frontY:center,frontZ:offset-.03};
   if(id==='reflex'){
     box(.041,.012,.051,0,bottom,offset,metal,'open-reflex-base');
     box(.007,.041,.015,-.022,center-.010,offset-.019,metal,'left-window-post');
@@ -145,5 +155,5 @@
   }
   return g;
  }
- global.SightlineOptics={key:KEY,catalog:CATALOG,options:options,has:has,current:current,descriptor:descriptor,set:set,exportChoices:exportChoices,model:group};
+ global.SightlineOptics={key:KEY,catalog:CATALOG,options:options,has:has,current:current,descriptor:descriptor,set:set,exportChoices:exportChoices,model:group,sightAlignment:sightAlignment};
 })(window);

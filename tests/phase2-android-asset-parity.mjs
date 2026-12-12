@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {existsSync,readFileSync} from 'node:fs';
+import {existsSync,readdirSync,statSync,readFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
@@ -14,7 +14,10 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const manifest=readFileSync(join(host,'SHA256SUMS'),'utf8').trim().split(/\r?\n/).map(line=>{
   const m=line.match(/^([a-f0-9]{64})  (.+)$/);assert.ok(m,`bad manifest entry: ${line}`);return [m[2],m[1]];
 });
-assert.equal(manifest.length,55,'host staging count must match native host service');
+assert.equal(manifest.length,142,'host staging count must match native host service');
+const hostFiles=readdirSync(host,{recursive:true}).filter(n=>statSync(join(host,n)).isFile())
+  .map(n=>n.replaceAll('\\','/')).filter(n=>!['SHA256SUMS','fps-lab.html'].includes(n)).sort();
+assert.deepEqual(manifest.map(([name])=>name).sort(),hostFiles,'host manifest must cover the complete staged tree');
 for(const [name,expected] of manifest){
   assert.ok(!name.startsWith('/')&&!name.includes('\\')&&!name.split('/').some(p=>!p||p==='.'||p==='..'),`unsafe path: ${name}`);
   const data=readFileSync(join(host,name));assert.equal(hash(data),expected,`host hash mismatch: ${name}`);
@@ -27,7 +30,14 @@ const sourceRows=readFileSync(join(androidRoot,'CURRENT-SOURCE-SHA256.txt'),'utf
 for(const [name,expected] of sourceRows)assert.equal(hash(readFileSync(join(androidRoot,name))),expected,`Android source hash mismatch: ${name}`);
 console.log(`PASS ${sourceRows.length}/${sourceRows.length} Android source files match CURRENT-SOURCE-SHA256.txt`);
 
-const shared=['weapon-skins.js','character-skins.js','deathmatch-rules.js','gameplay-mode-rules.js','optics-v1.js','weapon-realism.js','infection-evasion.js','zombie-hunt.js','bot-tactics.js','character-animation-foundation.js','character-poses.js','character-prototypes.js','character-realism.js','character-realism-v12.js','riptide-stylized-runtime.js','zombie-counterplay.js','navigation.js','mp-transport-policy.js','adventure-world-dev16.js','castle-soldier-state.js'];
+const lanRows=readFileSync(join(root,'ONE-TAP-LAN-SOURCE-SHA256.txt'),'utf8').trim().split(/\r?\n/);
+for(const row of lanRows){
+  const match=row.match(/^([a-f0-9]{64})  (.+)$/);assert.ok(match,'malformed LAN inventory');
+  assert.equal(hash(readFileSync(join(root,match[2]))),match[1],match[2]);
+}
+console.log('PASS LAN source inventory',lanRows.length);
+
+const shared=['rivet-skeletal-runtime.js','weapon-skins.js','character-skins.js','deathmatch-rules.js','gameplay-mode-rules.js','optics-v1.js','weapon-realism.js','infection-evasion.js','zombie-hunt.js','bot-tactics.js','character-animation-foundation.js','character-poses.js','character-prototypes.js','character-realism.js','character-realism-v12.js','riptide-stylized-runtime.js','zombie-counterplay.js','navigation.js','mp-transport-policy.js','adventure-world-dev16.js','castle-soldier-state.js'];
 for(const name of [...shared,'legendary-packs.js'])assert.deepEqual(readFileSync(join(host,name)),readFileSync(join(offline,name)),`offline copy differs: ${name}`);
 console.log(`PASS ${shared.length}/${shared.length} shared libraries match offline assets`);
 
@@ -39,6 +49,13 @@ const fileAllowlist=main.match(/private static final Set<String> FILES = new Has
 const hostAllowlist=main.match(/private static final Set<String> HOSTED_MODULES = new HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\);/);
 assert.ok(fileAllowlist&&fileAllowlist[1].includes('"gameplay-mode-rules.js"'),'offline Android asset allowlist omits the FFA/Bomb rules module');
 assert.ok(hostAllowlist&&hostAllowlist[1].includes('"gameplay-mode-rules.js"'),'Android hosted-module allowlist omits the FFA/Bomb rules module');
+assert.ok(service.includes('hashes.put("SHA256SUMS"'),'Node requires the staged host manifest');
+const pins=new Map(manifest);
+for(const name of hostFiles){
+  if(!existsSync(join(offline,name)))continue;
+  if(name!=='index.html')assert.equal(hash(readFileSync(join(offline,name))),pins.get(name),name);
+  if(!name.endsWith('.txt'))assert.ok(fileAllowlist[1].includes('"'+name+'"'),'Missing WebView file '+name);
+}
 for(const name of shared){
   assert.ok(main.includes(`"${name}"`),`native allowlist missing ${name}`);
   assert.ok(server.includes(`'/${name}'`),`Node route missing ${name}`);
@@ -51,6 +68,20 @@ for(const name of ['legendary-packs.js']){
   assert.ok(page.includes(`<script src="${name}"></script>`),`host page missing ${name}`);
   assert.ok(readFileSync(join(offline,name)).equals(readFileSync(join(host,name))),`offline copy differs: ${name}`);
 }
+for(const tree of [host,offline]){
+  for(const asset of readdirSync(tree,{recursive:true,withFileTypes:true})){
+    if(!asset.isFile())continue;
+    assert.doesNotMatch(asset.name,/emerald.revenant|verdant|revenant/i);
+    if(!/\.(html|js|cjs|json)$/.test(asset.name))continue;
+    assert.doesNotMatch(readFileSync(join(asset.parentPath,asset.name),'utf8'),/SightlineEmeraldRevenant|SightlineVerdant|Emerald Revenant|verdant-wyrm|legend-rook117-|revenant-/i,asset.name);
+  }
+  const client=readFileSync(join(tree,'index.html'),'utf8');
+  for(const marker of ['id="android51-restored-hud"','function showDamageDirection(','function updateAdventureHudRouting(','src="adventure-world-dev16.js"']){
+    assert.equal(client.split(marker).length,2,'HUD51/Adventure integration: '+marker);
+  }
+  assert.ok(readFileSync(join(tree,'legendary-packs.js'),'utf8').includes("id: 'rook117-3'"),'Contour Relay must retain the established finish ID');
+}
+console.log('PASS Contour Relay ID and exclusion of former cosmetic from both release input trees');
 const themeName='sightline-theme.mp3';
 const themeBytes=readFileSync(join(host,themeName));
 const themeHash=hash(themeBytes);
@@ -64,7 +95,7 @@ for(const [label,html] of [['offline',offlinePage],['phone-host',page]]){
 }
 const offlineAllowlist=main.match(/private static final Set<String> FILES = new HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\);/);
 assert.ok(offlineAllowlist&&offlineAllowlist[1].includes('"sightline-theme.mp3"'),'Android WebView offline allowlist blocks the theme asset');
-assert.ok(service.includes('hashes.size()!=55'),'Android host service count differs');
+assert.ok(service.includes('hashes.size()!=142'),'Android host service count differs');
 assert.ok(service.includes('hashes.containsKey("sightline-theme.mp3")'),'Android host staging does not require the active theme');
 assert.ok(service.includes('b.size()>16_000_000'),'Android host staging file-size guard is missing');
 assert.ok(service.includes('hashes.containsKey("legendary-packs.js")'),'Android host staging does not require Legendary module');
@@ -87,17 +118,30 @@ for(const [label,html] of [['host',page],['offline',readFileSync(join(offline,'i
   assert.ok(inlineCount>0,`${label} page has no inline game scripts`);
   assert.ok(!html.includes('riptideReview=1'),label+' still requires a private URL parameter');
   for(const [id,name] of [['riptide','Riptide'],['ashfall','Ashfall']])
-    assert.ok(html.includes("loadCharacterRevamp(window.Sightline"+name+"Visual,'"+id+"');"),label+' omits normal '+id+' asset loading');
+    assert.ok(html.includes("loadCharacterRevamp(window.Sightline"+name+"Visual,'"+id+"')"),label+' omits normal '+id+' asset loading');
   console.log(`PASS ${label} page Infection hooks and ${inlineCount} inline script syntax blocks`);
 }
-for(const name of ['riptide-stylized.glb','ashfall-stylized.glb']){
+for(const name of ['riptide-stylized.glb','ashfall-stylized.glb','rivet-cobalt.glb','rivet-ember.glb']){
   assert.ok(fileAllowlist[1].includes('"'+name+'"')&&hostAllowlist[1].includes('"'+name+'"'),'native allowlist omits '+name);
   assert.ok(manifest.some(([file])=>file===name),'host manifest omits '+name);
   assert.deepEqual(readFileSync(join(host,name)),readFileSync(join(offline,name)),name+' differs across Android trees');
   assert.ok(server.includes("'/" + name + "':['" + name + "','model/gltf-binary']"),'phone-host omits '+name);
 }
 assert.ok(server.includes("if(RELEASE_TLS&&(u==='/riptide-stylized.glb'||u==='/ashfall-stylized.glb'))"),'release TLS host must exclude both review GLBs');
-console.log('PASS Riptide and Ashfall Offline/phone-host parity, native allowlists, route MIME and release-host exclusion');
+assert.ok(server.includes("if(RELEASE_TLS&&(u==='/rivet-cobalt.glb'||u==='/rivet-ember.glb'))"),'release TLS host must exclude both Rivet variants');
+for(const operator of ['rivet','tarn','quill','vesper','cinder','moss','brick','dune']){
+  const name='operators/'+operator+'.glb';
+  assert.ok(fileAllowlist[1].includes('"'+name+'"'),'native allowlist omits '+name);
+  assert.ok(manifest.some(([file])=>file===name),'host manifest omits '+name);
+  assert.deepEqual(readFileSync(join(host,name)),readFileSync(join(offline,name)),name+' differs across Android trees');
+  assert.ok(server.includes("'/" + name + "':['" + name + "','model/gltf-binary']"),'phone-host omits '+name);
+}
+assert.ok(server.includes("if(RELEASE_TLS&&u.startsWith('/operators/'))"),'release TLS host must exclude the private operator roster');
+assert.deepEqual(readFileSync(join(host,'operators/portraits.png')),readFileSync(join(offline,'operators/portraits.png')));
+assert.ok(manifest.some(([name])=>name==='operators/portraits.png'));
+assert.ok(fileAllowlist[1].includes('"operators/portraits.png"'));
+console.log('PASS new operator roster Offline/phone-host byte parity and private asset routing');
+console.log('PASS Riptide, Ashfall and Rivet Offline/phone-host parity, native allowlists, route MIME and release-host exclusion');
 const modelPaths=['rook117/rook117-model.js',...['coated_gunmetal','parkerized_steel','graphite_polymer','recoil_rubber','sight_steel','recess'].flatMap(f=>['albedo','normal','roughness'].map(c=>`rook117/rook117_${f}_${c}.png`))];
 for(const name of modelPaths){
   assert.ok(main.includes(name),`native allowlist missing ${name}`);

@@ -32,8 +32,10 @@ test('probe and offer validation rejects public sources, stale nonces, wrong ver
     phase: 'lobby', mode: 'versus', map: 'courtyard' }, nonce);
   assert.equal(Discovery.parseOffer(offer, '192.168.20.8', nonce, 1000).players, 2);
   assert.equal(Discovery.parseOffer(offer, '192.168.20.8', 'ffffffffffffffffffffffff', 1000), null);
-  const wrongPort = Buffer.from(JSON.stringify({ ...JSON.parse(offer.toString('utf8')), port: 8081 }));
+  const wrongPort = Buffer.from(JSON.stringify({ ...JSON.parse(offer.toString('utf8')), port: 65536 }));
   assert.equal(Discovery.parseOffer(wrongPort, '192.168.20.8', nonce, 1000), null);
+  const dynamic = Discovery.makeOffer({id:'abcdef0123456789abcdef01',port:52919,players:1,maxPlayers:4},nonce);
+  assert.equal(Discovery.parseOffer(dynamic,'192.168.20.8',nonce,1000).port,52919);
 });
 
 test('host discovery replies to a private probe and rate-limits repeat probes from one source', () => {

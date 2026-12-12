@@ -186,12 +186,12 @@ MB.prototype.append = function (o2) {
 };
 /* Offset (translate) vertices from index `from` onwards */
 MB.prototype.shift = function (from, dx, dy, dz) { for (var i = from; i < this.count(); i++) { this.P[i * 3] += dx; this.P[i * 3 + 1] += dy; this.P[i * 3 + 2] += dz; } };
-MB.prototype.toGeometry = function (T, excludedTags) {
+MB.prototype.toGeometry = function (T, excludedTags, skinRegions) {
   var g = new T.BufferGeometry(), n = this.count();
   for (var qi = 0; qi < this.P.length; qi++) if (!isFinite(this.P[qi]) || !isFinite(this.N[qi])) throw new Error('NaN vertex in part: ' + this.tag[Math.floor(qi / 3)]);
   if (n > 65000) throw new Error('character mesh too large: ' + n);
   if (excludedTags && excludedTags.length) {
-    var excluded = Object.create(null), remap = Object.create(null), pp = [], nn = [], uu = [], cc = [], ii = [];
+    var excluded = Object.create(null), remap = Object.create(null), pp = [], nn = [], uu = [], cc = [], ii = [], regions = [];
     excludedTags.forEach(function (name) { excluded[name] = true; });
     for (var ti = 0; ti < this.I.length; ti += 3) {
       var a = this.I[ti], b = this.I[ti + 1], c = this.I[ti + 2];
@@ -202,6 +202,7 @@ MB.prototype.toGeometry = function (T, excludedTags) {
         pp.push(this.P[old * 3], this.P[old * 3 + 1], this.P[old * 3 + 2]);
         nn.push(this.N[old * 3], this.N[old * 3 + 1], this.N[old * 3 + 2]);
         uu.push(this.U[old * 2], this.U[old * 2 + 1]); cc.push(this.C[old * 3], this.C[old * 3 + 1], this.C[old * 3 + 2]);
+        if (skinRegions) regions[fresh] = skinRegions[this.tag[old]] || 0;
         ii.push(fresh);
       }, this);
     }
@@ -211,6 +212,7 @@ MB.prototype.toGeometry = function (T, excludedTags) {
     g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uu), 2));
     g.setAttribute('color', new T.BufferAttribute(new Float32Array(cc), 3));
     g.setIndex(new T.BufferAttribute(new Uint16Array(ii), 1));
+    if (skinRegions) g.userData.skinRegions = Uint8Array.from(regions);
     g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.P), 3));
@@ -218,6 +220,7 @@ MB.prototype.toGeometry = function (T, excludedTags) {
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(this.U), 2));
   g.setAttribute('color', new T.BufferAttribute(new Float32Array(this.C), 3));
   g.setIndex(new T.BufferAttribute(new Uint16Array(this.I), 1));
+  if (skinRegions) g.userData.skinRegions = Uint8Array.from(this.tag, function(tag) { return skinRegions[tag] || 0; });
   g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
 };
@@ -866,8 +869,8 @@ function buildHeadBase(mb, D, Hd, q) {
   });
   // lips (painted colour comes from the face texture)
   var lf = F.lip, lipY = -.0662, lz = Hd.face(0, lipY, 0)[2];
-  mb.ellipsoid([0, lipY + .0035 * lf, lz - .0018], [.0205, .0048 * lf, .0072], { lat: fq, lon: fl, col: [1, 1, 1], uv: uv, tag: 'head' });
-  mb.ellipsoid([0, lipY - .0042 * lf, lz - .0012], [.0175, .0054 * lf, .0072], { lat: fq, lon: fl, col: [1, 1, 1], uv: uv, tag: 'head' });
+  mb.ellipsoid([0, lipY + .0035 * lf, lz - .0018], [.0205, .0048 * lf, .0072], { lat: fq, lon: fl, col: [1, 1, 1], uv: uv, tag: 'lip' });
+  mb.ellipsoid([0, lipY - .0042 * lf, lz - .0012], [.0175, .0054 * lf, .0072], { lat: fq, lon: fl, col: [1, 1, 1], uv: uv, tag: 'lip' });
   // ears
   var ec = mixc(skin, [.85, .42, .38], .12);
   [-1, 1].forEach(function (s) {
@@ -1337,12 +1340,13 @@ function buildBody(D, q, Hd) {
   function leanPt(p) { var dy = p[1] - .9, w = smooth(.85, 1.15, p[1]); var y2 = .9 + dy * lc + p[2] * ls, z2 = p[2] * lc - dy * ls; return [p[0], lerp(p[1], y2, w), lerp(p[2], z2, w)]; }
   // ---- arms (IK to grip + foregrip of the carried weapon) ----
    var sx = .205 * sh + .014, armK = (f ? .94 : 1) * (b.arm > 1.1 ? 1.02 : 1), ua = .312 * armK, fa = .292 * armK;
-  var bodyMB = mb, armBuilders = {}, armAnchors = {}, armDefaults = {}, handSpecs = {};
+  var bodyMB = mb, armBuilders = {}, armAnchors = {}, armDefaults = {}, handSpecs = {}, elbowBinds = {};
   var sleeveC = [1, 1, 1], rolled = D.sleeves === 'rolled';
   function arm(side, wristT, pole) {
     var S = leanPt([side * sx, 1.43, -.012]), dir0 = norm3(sub3(wristT, S)), W0 = sub3(wristT, mul3(dir0, .06));
     armAnchors[side] = S.slice(); armDefaults[side] = sub3(wristT, S);
     var r = ik2(S, W0, ua, fa, pole), E = r.E, W = r.W;
+    elbowBinds[side] = E;
      var u1 = lerp3(S, E, .45), f1 = lerp3(E, W, .5), sleeveR = b.arm * (f ? .9 : 1) * 1.22;
     var rk = sleeveR * (b.bulk > 1.1 ? 1.08 : 1);
     var inner = [-side, 0, .2];
@@ -1373,7 +1377,7 @@ function buildBody(D, q, Hd) {
   // arm separately so Sightline's existing weapon-grip pose can move it.
   mb = new MB(); arm(1, [.222, 1.205, -.36], [.55, -1, .45]); armBuilders.right = mb;
   mb = new MB(); arm(-1, [.152, 1.268, -.468], [-.55, -1, .1]); armBuilders.left = mb;
-  mb = bodyMB; D._armBuilders = armBuilders; D._armAnchors = armAnchors; D._armDefaults = armDefaults; D._handSpecs = handSpecs;
+  mb = bodyMB; D._armBuilders = armBuilders; D._armAnchors = armAnchors; D._armDefaults = armDefaults; D._handSpecs = handSpecs; D._elbowBinds = elbowBinds;
 
   // ---- head ----
   buildHeadBase(mb, D, Hd, q);
@@ -1403,6 +1407,8 @@ function buildLegForm(D, q, o) {
   var mud = [.25, .2, .14];
   var legCol = function (p, n, i, j, t) { var yw = .85 + p[1], dirt = 1 - smooth(.52, .02, yw), v = .9 - .06 * smooth(.4, .0, yw); v *= (1 - .13 * gauss((p[1] + .45) / .06) * Math.max(0, Math.sin(p[1] * 90 + p[2] * 25))) * (1 - .1 * gauss((p[1] + .04) / .07) * Math.max(0, Math.sin(p[1] * 60 - p[0] * 20 + 1))) * (1 - .09 * gauss((p[1] + .68) / .06) * Math.max(0, Math.sin(p[1] * 110))); var c = [v, v, v]; return mixc(c, mulc(mud, 1), dirt * .42); };
   var path = [[0, .02, 0], [0, -.18, -.006], [0, -.44, -.014], [0, -.62, -.002], [0, -.745, .01], [0, -.79, .012]];
+  // Skin articulates around the garment's actual knee section and boot cuff.
+  D._legBind = { spread: D.stance || 0, knee: path[2], ankle: path[4], toe: [0, -.827, -.155] };
   var rad = [[.108 * pk, .108 * pk], [.106 * pk, .103 * pk], [.084 * pk, .086 * pk], [.077 * pk, .08 * pk], [.084 * pk, .09 * pk], [.088 * pk, .092 * pk]];
   var off = [rnd() * .3, rnd() * .2];
   mb.tube(path, rad, { segs: QS(8, 11, q), seamDir: [-1, 0, 0], capBot: .1, capTop: .8, col: legCol, uv: uvCloth(.64, .75, true, off), tag: 'leg',
@@ -1610,6 +1616,7 @@ function sculptWalker(D,q){
   var mb=new MB(), hide=[.81,.78,.67], shadow=[.32,.34,.29], ash=[.45,.46,.40],
       bone=[.78,.71,.55], gum=[.43,.14,.13], dark=[.13,.075,.07],
       cloth=[.89,.85,.76], lining=[.53,.50,.45], teal=[.12,.84,.76];
+  var skeletalHeadStart=mb.count(),skeletalArms=[];
   function tube(points,radii,tint,segments,tag,uv){
     mb.tube(points,radii,{segs:q<.5?Math.max(4,segments-2):segments,col:tint,tag:tag,uv:uv,capBot:0,capTop:0});
   }
@@ -1741,6 +1748,7 @@ function sculptWalker(D,q){
   },{wrap:true,tag:'split oilskin hood',uv:uvReg('cloth',.93,.93),col:function(p,n,i,j){
     return K(i===0?[.68,.49,.34]:[.49,.54,.51],.92+.10*Math.cos(j*2));}});
 
+  var skeletalHeadEnd=mb.count();
   tube([[.006,1.411,.014],[-.014,1.50,-.009],[-.012,1.602,-.065]],[[.087,.076],[.069,.060],[.050,.053]],hide,10,'neck',skinUV);
   // Asymmetric lean and a narrow waist support two separately opening jacket skirts.
   var rows=[[.777,.167,.105,.00],[.90,.185,.125,.00],[1.03,.154,.108,-.004],[1.16,.184,.133,-.014],
@@ -1792,6 +1800,7 @@ function sculptWalker(D,q){
       return [radius*Math.sin(a)-.015,1.545-.061*v-.115*v*v-.032*Math.cos(a)*v-tear+.016*s,
         -(.104+.106*v)*Math.cos(a)-.010+.011*Math.sin(12*u+2*v)];
     },function(p,n,i){return i===4?[.61,.58,.48]:[.90,.86,.74];},'raglan rain cape',s>0);
+    var skeletalArmStart=mb.count();
     var shoulder=[s*.224,1.433+s*.020,-.002],elbow=s>0?[.353,1.283,-.177]:[-.345,1.18,-.055],
       wrist=s>0?[.268,1.345,-.425]:[-.36,.985,-.184],dir=norm3(sub3(wrist,elbow));
     // Rotate each section in the plane of the bend. This keeps the inner
@@ -1873,6 +1882,7 @@ function sculptWalker(D,q){
       [[.017,.016],[.014,.013],[.007,.007]],hide,6,'opposed thumb',skinUV);
     // Mineralised fascia splits the left shoulder seam into three swept
     // fins. Wide fleshy roots narrow to translucent-coloured leading edges.
+    skeletalArms.push({side:s, start:skeletalArmStart, end:mb.count(), shoulder:shoulder, elbow:elbow, wrist:wrist});
     var blades=s<0?3:1;
     for(var b=0;b<blades;b++){
       var length=s<0?.202-b*.044:.090,root=[s*(.181+b*.027),1.456-b*.014,.052-b*.034];
@@ -1890,6 +1900,7 @@ function sculptWalker(D,q){
   var belt=[{y:.90,rx:.190,rz:.127}];
   belt.push({y:.952,rx:.182,rz:.124});mb.loft(belt,{segs:16,col:[.24,.204,.17],uv:uvPlanar('grain'),tag:'belt'});
   mb.box([-.023,.93,-.128],[.069,.041,.012],{col:[.52,.47,.36],tag:'belt clasp'});
+  mb.hollowedBind={headStart:skeletalHeadStart,headEnd:skeletalHeadEnd,neck:[-.014,1.50,-.009],arms:skeletalArms};
   return mb;
 }
 // Brute visual atlases reuse the engine's opaque Lambert material. Major
@@ -2222,6 +2233,7 @@ function sculptBrute(q){
   // Frontal eminence, brow break, nasal cartilage and masseter are plotted
   // independently. Retreat the temple behind the orbit while carrying the
   // jaw angle rearward. All measurements are in actor-local metres.
+  var skeletalHeadStart=body.count(),skeletalArms=[];
   var head=[
     // Height, half breadth, occiput, then median, nasal, orbital, cheek and temple.
     [1.483,.037,.041,-.060,-.058,-.049,-.039,-.011],
@@ -2319,7 +2331,9 @@ function sculptBrute(q){
     },{closed:false,flip:true,tag:'chipped enamel',col:[.59,.51,.40]});
   });
 
+  var skeletalHeadEnd=body.count();
   [-1,1].forEach(function(side){
+    var skeletalArmStart=body.count();
     var shoulder=[side*.237,1.473,.008],elbow=[side*(side>0?.410:.426),side>0?1.198:1.251,-.105];
     var wrist=[side*.365,side>0?.986:1.087,-.295];
     var upper=norm3(sub3(elbow,shoulder)),lower=norm3(sub3(wrist,elbow));
@@ -2399,7 +2413,9 @@ function sculptBrute(q){
       hand(-side*.096,.089,-.039),hand(-side*.084,.120,-.054)],
       [[.030,.024],[.028,.024],[.021,.018],[.009,.008]],
       {segs:7,capBot:0,capTop:.6,tag:'opposed thumb',col:skin,uv:skinUV});
+    skeletalArms.push({side:side, start:skeletalArmStart, end:body.count(), shoulder:shoulder, elbow:elbow, wrist:wrist});
   });
+  body.hollowedBind={headStart:skeletalHeadStart,headEnd:skeletalHeadEnd,neck:[0,1.48,.006],arms:skeletalArms};
   return body;
 }
 
@@ -2453,6 +2469,7 @@ function sculptSprinter(q){
 
   // Nasal bridge, socket, malar arch and jaw hinge are independent
   // profiles. Keep the eye line forward under the established body lean.
+  var skeletalHeadStart=mesh.count(),skeletalArms=[];
   var skullRows=[
     [1.519,.017,.031,-.051,-.045,-.037,-.024,-.008],
     [1.537,.034,.043,-.082,-.079,-.068,-.048,-.010],
@@ -2540,9 +2557,11 @@ function sculptSprinter(q){
       return head(x,mouthHeight(x,y),-.097+.19*Math.abs(x));
     },{closed:false,flip:true,tag:'chipped enamel',col:[.61,.54,.43]});
   }
+  var skeletalHeadEnd=mesh.count();
   // The two arms already use a different phase in the base Sprinter mesh.
   // Keep that shape language while adding the deltoid, elbow and flexors.
   [-1,1].forEach(function(side){
+    var skeletalArmStart=mesh.count();
     var back=side>0;
     var shoulder=[side*.179,1.432,.004],elbow=back?[.238,1.205,.084]:[-.253,1.271,-.176];
     var wrist=back?[.205,1.024,-.118]:[-.209,1.181,-.405];
@@ -2589,6 +2608,7 @@ function sculptSprinter(q){
     }
     mesh.tube([hand(-side*.019,.018,-.006),hand(-side*.040,.044,-.012),hand(-side*.042,.066,-.026)],
       [[.010,.011],[.009,.009],[.005,.006]],{segs:5,capTop:.5,capBot:0,uv:skinUV,col:skin,tag:'opposed thumb'});
+    skeletalArms.push({side:side, start:skeletalArmStart, end:mesh.count(), shoulder:shoulder, elbow:elbow, wrist:wrist});
   });
   // Broad roots conform to the scapula. Each vane tapers to a thin,
   // swept edge that points back along the stride instead of up from the neck.
@@ -2610,6 +2630,7 @@ function sculptSprinter(q){
       return mixc(basalt,[.34,.99,.85],smooth(.11,.76,t)*(.76+.24*ridge));
     }});
   });
+  mesh.hollowedBind={headStart:skeletalHeadStart,headEnd:skeletalHeadEnd,neck:[0,1.49,.003],arms:skeletalArms};
   return mesh;
 }
 
@@ -2694,6 +2715,7 @@ function sculptSpitter(q){
 
   // Head rows follow the nasal bridge, orbital floor, zygoma and hinge.
   // Lower lip and jaw are pitched down and offset toward the intact cheek.
+  var skeletalHeadStart=body.count(),skeletalArms=[];
   var headRows=[
     [1.487,.026,.034,-.057,-.050,-.042,-.033,-.009],
     [1.509,.049,.048,-.101,-.098,-.082,-.061,-.012],
@@ -2772,9 +2794,11 @@ function sculptSpitter(q){
       return head(x,mouthHeight(x,y),-.120+.17*Math.abs(x));
     },{closed:false,flip:true,tag:'upper tooth edges',col:[.64,.57,.45]});
   }
+  var skeletalHeadEnd=body.count();
   // Bent wrists and short, tapered finger bones keep the hands in the
   // original ranged stance. Deltoid and extensor volumes share a section.
   [-1,1].forEach(function(side){
+    var skeletalArmStart=body.count();
     var shoulder=[side*.194,1.427,.002],elbow=[side*.264,side>0?1.255:1.273,side>0?-.147:-.161],
       wrist=[side*(side>0?.223:.197),1.183,side>0?-.384:-.368];
     var upper=norm3(sub3(elbow,shoulder)),lower=norm3(sub3(wrist,elbow)),axis=norm3(cross3(upper,lower));
@@ -2811,7 +2835,9 @@ function sculptSpitter(q){
     }
     body.tube([hand(-side*.020,.021,-.005),hand(-side*.042,.041,-.005),hand(-side*.047,.065,-.027)],
       [[.012,.011],[.010,.010],[.005,.005]],{segs:5,capTop:.5,capBot:0,uv:skinUV,col:skin,tag:'opposed thumb'});
+    skeletalArms.push({side:side, start:skeletalArmStart, end:body.count(), shoulder:shoulder, elbow:elbow, wrist:wrist});
   });
+  body.hollowedBind={headStart:skeletalHeadStart,headEnd:skeletalHeadEnd,neck:[0,1.47,.004],arms:skeletalArms};
   return body;
 }
 
@@ -2861,6 +2887,11 @@ function buildZombie(D, q) {
     var ny = mb.N[vi * 3 + 1], nz = mb.N[vi * 3 + 2]; mb.N[vi * 3 + 1] = ny * c0 - nz * s0; mb.N[vi * 3 + 2] = ny * s0 + nz * c0;
   }
   var legR = buildZLeg(D, q, true), legL = buildZLeg(D, q, false).mirrored();
+  if(mb.hollowedBind){
+    function leaned(p){var y=p[1]-pv;return [p[0],pv+y*c0-p[2]*s0,y*s0+p[2]*c0];}
+    mb.hollowedBind.neck=leaned(mb.hollowedBind.neck);
+    mb.hollowedBind.arms.forEach(function(arm){arm.shoulder=leaned(arm.shoulder);arm.elbow=leaned(arm.elbow);arm.wrist=leaned(arm.wrist);});
+  }
   return { body: mb, legR: legR, legL: legL };
 }
 // Archived sculpt leg and boot stations, converted from sole height to hip-local metres.
@@ -3140,9 +3171,11 @@ function bake(op, T) {
     [body,legL,legR].forEach(finishWalkerSurface);
   }
   if (global.__CR_DEBUG) global.__crLast = { body: body, legR: legR };
-  var bg = body.toGeometry(T), gR = legR.toGeometry(T), gL = legL.toGeometry(T), bb = bg.boundingBox;
-  var armR = D._armBuilders && D._armBuilders.right ? D._armBuilders.right.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle']) : null;
-  var armL = D._armBuilders && D._armBuilders.left ? D._armBuilders.left.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle']) : null;
+  var legRegions = op.zombie ? null : {boot:1, sole:1, heel:1, kneepad:2, kneecap:2, strap:2, cargo:3, flap:3, snap:3, grip:3, holster:3, rearpocket:3, knife:2};
+  var armRegions = {patch:1, sleevepocket:1, band:1, pad:2, cuff:2, cuff2:2, watch:2};
+  var bg = body.toGeometry(T, null, op.zombie ? {'continuous gular anatomy':1,'folded gular duct':2} : {lip:1}), gR = legR.toGeometry(T, null, legRegions), gL = legL.toGeometry(T, null, legRegions), bb = bg.boundingBox;
+  var armR = D._armBuilders && D._armBuilders.right ? D._armBuilders.right.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle'], armRegions) : null;
+  var armL = D._armBuilders && D._armBuilders.left ? D._armBuilders.left.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle'], armRegions) : null;
   if (armR && D._armAnchors && D._armAnchors[1]) armR.translate(-D._armAnchors[1][0], -D._armAnchors[1][1], -D._armAnchors[1][2]);
   if (armL && D._armAnchors && D._armAnchors[-1]) armL.translate(-D._armAnchors[-1][0], -D._armAnchors[-1][1], -D._armAnchors[-1][2]);
   function handPose(side) { var h = D._handSpecs && D._handSpecs[side], a = D._armAnchors && D._armAnchors[side]; if (!h || !a) return null; return { offset: [h.wrist[0] - a[0], h.wrist[1] - a[1], h.wrist[2] - a[2]], direction: h.direction, lateral: h.lateral, normal: h.normal, gloveColor: h.gloveColor, skinColor: h.skinColor, style: h.style, side: side }; }
@@ -3154,6 +3187,8 @@ function bake(op, T) {
   var mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true }), hurt = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x992211 });
   if (op.zombie) mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x04140f });
   return { hitGeometry:hitGeometry, body: bg, legL: gL, legR: gR, armR: armR, armL: armL, handR: handPose(1), handL: handPose(-1),
+    hollowedBind: body.hollowedBind,
+    skeletalBind: op.zombie ? null : { leftElbow:D._elbowBinds[-1], rightElbow:D._elbowBinds[1], leg:D._legBind },
     armRAnchor: D._armAnchors && D._armAnchors[1], armLAnchor: D._armAnchors && D._armAnchors[-1],
     armRDefault: D._armDefaults && D._armDefaults[1], armLDefault: D._armDefaults && D._armDefaults[-1],
     mat: mat, hurt: hurt, kit: 'claude-original-v12.8-arm-pose-adapter', sourceVersion: '12.8' };

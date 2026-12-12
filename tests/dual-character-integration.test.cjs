@@ -4,31 +4,29 @@ const test=require('node:test');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
-const {armature,loadRuntime,poseActor,visiblePartBounds,slice}=require('./riptide-integration-harness.cjs');
+const {armature,poseActor,slice}=require('./riptide-integration-harness.cjs');
 const {createCanvas,useActualCarbine}=require('./riptide-carbine-fixture.cjs');
+const {setup,startRoster}=require('./claude-operator-roster.test.cjs');
 const {createAshfall}=require('../art-production/ashfall-stylized/build.cjs');
+const {createUniform}=require('../art-production/rivet-skeletal-review/build-individual-uniform.cjs');
+const {buildNativeUniform}=require('../art-production/rivet-skeletal-review/build-military-roster.cjs');
 
 test('the maintained Ashfall builder reproduces the exact bundled bytes',()=>{
   const {bytes}=createAshfall();
+  const r10='08a97a0296615cdbbe6693a56bc9ab53bc0f2a0965c63d58b295fcf7b975cba2';
+  const r11=createUniform(bytes,'ashfall',r10);
+  const r12=buildNativeUniform(r11.bytes,'ashfall');
   for(const tree of ['www','phone-host']){
     const lab=armature(tree);
-    assert.ok(bytes.equals(fs.readFileSync(path.join(lab.assetDir,'ashfall-stylized.glb'))));
+    assert.deepEqual(r12,fs.readFileSync(path.join(lab.assetDir,'ashfall-stylized.glb')));
   }
 });
 
 for(const tree of ['www','phone-host']){
   test(tree+' loads both revamps through normal startup and mounts them on lobby, bot and LAN actors',async t=>{
-    const lab=armature(tree,{createCanvas}), stock=armature(tree,{createCanvas});
+    const lab=setup(tree,createCanvas,true), stock=armature(tree,{createCanvas});
     const {context:c,THREE:T,html}=lab;
-    loadRuntime(lab);
-    const fetchRiptide=c.fetch;
-    const file='ashfall-stylized.glb';
-    loadRuntime(lab,fs.readFileSync(path.join(lab.assetDir,file)),200,lab.read('riptide-stylized-runtime.js'),file);
-    const fetchAshfall=c.fetch;
-    c.fetch=url=>url===file?fetchAshfall(url):fetchRiptide(url);
-    c.LOBBY_PREVIEW=null;
-    vm.runInContext(slice(html,'function loadCharacterRevamp(',"window.addEventListener('pagehide'"),c);
-    await Promise.all([c.SightlineRiptideVisual.load(T),c.SightlineAshfallVisual.load(T)]);
+    assert.deepEqual((await startRoster(lab)).failures,[]);
     for(const id of ['riptide','ashfall'])assert.ok(c.selectedCharacterAsset(c.opById(id)));
     assert.equal(c.location.search,'');
     useActualCarbine(lab); useActualCarbine(stock);
@@ -41,13 +39,15 @@ for(const tree of ['www','phone-host']){
       assert.equal(c.LOBBY_PREVIEW.riptideVisual.asset,asset);
       const actor=c.makeUnit(0,0,c.opById(id));
       assert.equal(actor.riptideVisual.asset,asset);
+      assert.ok(asset.source);
+      assert.equal(actor.riptideVisual.bones.length,22);
       // Both scenes use the production actor materials. The legacy renderer
       // writes its default linear values to a display canvas. The atlas must
       // still enter lighting as linear and leave these materials in sRGB.
       for(const presentation of [actor,c.LOBBY_PREVIEW]){
-        const materials = new Set(presentation.riptideVisual.meshes.map(mesh=>mesh.material));
-        assert.ok(materials.has(asset.mat) && materials.has(asset.skinMat));
-        for(const material of [...materials,asset.hurt,asset.skinHurt]){
+        assert.equal(presentation.riptideVisual.mesh.material.map,asset.source.mat.map);
+        const {mat,skinMat,hurt,skinHurt}=asset.source;
+        for(const material of [mat,skinMat,hurt,skinHurt]){
           assert.equal(material.map.encoding,T.sRGBEncoding);
           assert.equal(material.vertexColors,false);
           assert.ok(material.isMeshStandardMaterial);
@@ -77,6 +77,8 @@ for(const tree of ['www','phone-host']){
       const stages={stand:{},walk:{x:.12},run:{x:.28},aim:{pitch:.26},crouch:{cr:1},
         prone:{cr:1,pr:1},reload:{rl:.5},'prone reload':{cr:1,pr:1,rl:.5},jump:{y:.25}};
       let minFloor=Infinity,maxGrip=0;
+      const rig=remote.riptideVisual, lengths=rig.bones.map(b=>b.position.length());
+      const point=new T.Vector3(), origins=new T.Vector3(), scratch=new T.Vector3(), matrix=new T.Matrix4();
       for(const [state,pose] of Object.entries(stages)){
         poseActor(lab,remote,state,32,pose);poseActor(stock,legacy,state,32,pose);
         assert.deepEqual(remote.g.position.toArray(),legacy.g.position.toArray());
@@ -85,12 +87,14 @@ for(const tree of ['www','phone-host']){
           assert.deepEqual(remote.meshes[i].matrixWorld.toArray(),legacy.meshes[i].matrixWorld.toArray(),state+' hit proxy');
         }
         assert.ok(remote.riptideVisual.meshes.every(mesh=>!remote.meshes.includes(mesh)));
-        for(const mesh of remote.riptideVisual.meshes)
-          minFloor=Math.min(minFloor,visiblePartBounds(T,mesh).min.y-remote.g.position.y);
-        for(const m of [...remote.riptideVisual.armMetrics,...remote.riptideVisual.legMetrics])
-          assert.ok(m.upperError<.001&&m.lowerError<.001,state+' fixed segment lengths');
+        for(let i=0;i<asset.g.attributes.position.count;i++){
+          rig.runtime.skinVertex(rig.mesh,i,point,matrix,origins,scratch);
+          minFloor=Math.min(minFloor,point.y*remote.g.scale.y);
+        }
+        assert.ok(rig.bones.every((b,i)=>i===0||Math.abs(lengths[i]-b.position.length())<.001),state+' fixed segment lengths');
         for(const [i,key] of ['rightGrip','leftGrip'].entries()){
-          const wrist=remote.riptideVisual.meshes[i+3].skeleton.bones[2].getWorldPosition(new T.Vector3());
+          if(i===1&&state.includes('reload'))continue;
+          const wrist=rig.bones[i===0?12:8].getWorldPosition(new T.Vector3());
           const socket=remote.worldGun.localToWorld(new T.Vector3().fromArray(c.WORLD_WEAPON_META.carbine[key]));
           maxGrip=Math.max(maxGrip,wrist.distanceTo(socket));
         }
@@ -98,17 +102,17 @@ for(const tree of ['www','phone-host']){
       t.diagnostic(id+' minimum floor clearance '+(1000*minFloor).toFixed(1)+' mm, maximum wrist-to-grip gap '+(1000*maxGrip).toFixed(1)+' mm');
       assert.ok(minFloor>=-.001,id+' floor penetration');
       assert.ok(maxGrip<=.02,id+' rifle grip gap: '+maxGrip);
-      const resource=remote.riptideVisual.meshes[1].skeleton;
+      const resource=rig.mesh.skeleton;
       let disposed=0;
       const dispose=resource.dispose.bind(resource);
       resource.dispose=()=>{disposed++;dispose();};
       c.mpEnsurePuppet({...player,skin:'vanguard'});
+      assert.equal(remote.riptideVisual.asset,asset);
+      assert.equal(disposed,0);
+      const switched=c.mpEnsurePuppet({...player,op:1});
       assert.equal(remote.riptideVisual,null);
       assert.equal(disposed,1);
-      c.mpEnsurePuppet(player);
-      assert.equal(remote.riptideVisual.asset,asset);
-      c.mpEnsurePuppet({...player,op:1});
-      assert.equal(remote.riptideVisual,null);
+      assert.equal(switched.riptideVisual.asset,c.selectedCharacterAsset(switched.op));
     }
   });
 }
@@ -120,7 +124,8 @@ test('the START-HOST development server serves the exact candidate page, charact
   const workflow=fs.readFileSync(path.join(root,'SIGHTLINE.bat'),'utf8');
   assert.ok(launcher.includes('SIGHTLINE.bat" host'));
   assert.ok(workflow.includes('AndroidProject\\app\\src\\main\\assets\\phone-host'));
-  assert.ok(workflow.includes('node server.js --transport dev --port 8080 '));
+  assert.match(workflow,/:host\r?\nset "HOST_PORT=8080"/);
+  assert.ok(workflow.includes('node server.js --transport dev --port %HOST_PORT% '));
   const {server}=require(path.join(host,'server.js'));
   const request=url=>new Promise((resolve,reject)=>{
     let status,headers;

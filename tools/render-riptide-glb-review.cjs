@@ -129,17 +129,31 @@ function directionalDepth(model, light) {
   return {project, obscured};
 }
 
-function draw(model,atlas,[name,angle,focus,span,distance,centerX=0],selfShadow){
-  const w=distance?1280:900,h=distance?720:1050, size=w*h;
+function mipSample(texture, level, u, v, channel){
+  const mip=texture.mips[level], x=u*mip.width-.5, y=v*mip.height-.5;
+  const left=Math.floor(x), top=Math.floor(y), dx=x-left, dy=y-top;
+  const wrap=(i,n)=>(i%n+n)%n;
+  const texel=(a,b)=>mip.pixels[(wrap(b,mip.height)*mip.width+wrap(a,mip.width))*3+channel];
+  return (texel(left,top)*(1-dx)+texel(left+1,top)*dx)*(1-dy)
+    +(texel(left,top+1)*(1-dx)+texel(left+1,top+1)*dx)*dy;
+}
+
+function draw(model,atlas,[name,angle,focus,span,distance,centerX=0],selfShadow,dimensions,environment){
+  const [w,h,verticalFov]=dimensions??(distance?[1280,720]:[900,1050]), size=w*h;
+  if(verticalFov!==undefined&&(!Number.isFinite(verticalFov)||verticalFov<=0||verticalFov>=180))
+    throw new RangeError('Perspective field of view must be between 0 and 180 degrees');
   const data=Buffer.alloc(size*3), depth=new Float32Array(size);depth.fill(Infinity);
   const yaw=angle*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw), right=[c,0,s], forward=[-s,0,c];
   const light=norm(right.map((a,i)=>-.42*a-.48*forward[i]+(i===1?.77:0)));
-  const scale=distance?w/(2*Math.tan(Math.PI*.2)):h/span;
+  const scale=distance
+    ? verticalFov===undefined ? w/(2*Math.tan(Math.PI*.2)) : h/(2*Math.tan(verticalFov*Math.PI/360))
+    : h/span;
   const silhouette=name==='silhouette';
   const shadow=selfShadow&&!silhouette ? directionalDepth(model,light) : null;
   for(let i=0;i<size;i++){
     const glow=1-Math.min(1,Math.hypot((i%w/w-.5)*1.5,(Math.floor(i/w)/h-.48)));
-    data.set(silhouette?[218,226,229]:[18+18*glow,25+23*glow,33+24*glow],i*3);
+    const backdrop=environment?.backdrop(i%w/w,Math.floor(i/w)/h,glow);
+    data.set(silhouette?[218,226,229]:backdrop??[18+18*glow,25+23*glow,33+24*glow],i*3);
   }
   for(const mesh of model.group.children){
     const texture=mesh.userData.reviewTexture||atlas;
@@ -151,7 +165,7 @@ function draw(model,atlas,[name,angle,focus,span,distance,centerX=0],selfShadow)
       const z=(distance||5)+dot(forward,a), inv=distance?1/z:1;
       const normal=norm([n[i*3]/mesh.scale.x,n[i*3+1]/mesh.scale.y,n[i*3+2]/mesh.scale.z]);
       const ndotl=Math.max(0,dot(light,normal)), direct=.54*ndotl;
-      const shade=.53+direct+.10*Math.max(0,normal[1]);
+      const shade=(.53+direct+.10*Math.max(0,normal[1]))*(environment?.light??1);
       const point=[w/2+(dot(right,a)-centerX)*scale*inv,h/2-(a[1]-focus)*scale*inv,z,inv,
         tex[i*2],tex[i*2+1],...([0,1,2].map(j=>(col?.[i*3+j]??1)*shade))];
       if(shadow) point.push(...shadow.project(a),ndotl,direct/shade);
@@ -162,6 +176,19 @@ function draw(model,atlas,[name,angle,focus,span,distance,centerX=0],selfShadow)
       const a=transformed[indices[i]],b=transformed[indices[i+1]],c=transformed[indices[i+2]];
       const area=edge(a,b,c[0],c[1]);
       if(Math.abs(area)<1e-6)continue;
+      let mip=0;
+      if(distance&&texture.mips){
+        // At these review distances, the projected affine UV gradients
+        // approximate the mip selection on the production perspective view.
+        const uvGradient=k=>[
+          ((b[k]-a[k])*(c[1]-a[1])-(c[k]-a[k])*(b[1]-a[1]))/area,
+          ((b[0]-a[0])*(c[k]-a[k])-(c[0]-a[0])*(b[k]-a[k]))/area
+        ];
+        const [ux,uy]=uvGradient(4), [vx,vy]=uvGradient(5);
+        const footprint=Math.max(Math.hypot(ux*texture.width,vx*texture.height),
+          Math.hypot(uy*texture.width,vy*texture.height));
+        mip=clamp(Math.log2(Math.max(1,footprint)),0,texture.mips.length-1);
+      }
       let dzdx=0,dzdy=0;
       if(shadow) {
         const ux=b[9]-a[9],uy=b[10]-a[10],uz=b[11]-a[11];
@@ -183,11 +210,20 @@ function draw(model,atlas,[name,angle,focus,span,distance,centerX=0],selfShadow)
         if(z>=depth[pixel])continue;
         depth[pixel]=z;
         if(silhouette){data.fill(0,pixel*3,pixel*3+3);continue;}
-        const u=clamp(Math.floor(at(4)*texture.width),0,texture.width-1);
-        const v=clamp(Math.floor(at(5)*texture.height),0,texture.height-1);
+        const tx=Math.floor(at(4)*texture.width), ty=Math.floor(at(5)*texture.height);
+        const u=texture.repeat ? (tx%texture.width+texture.width)%texture.width : clamp(tx,0,texture.width-1);
+        const v=texture.repeat ? (ty%texture.height+texture.height)%texture.height : clamp(ty,0,texture.height-1);
         const t=(v*texture.width+u)*texture.bpp;
         const lighting=shadow ? 1-shadow.obscured(at(9),at(10),at(11),at(12),dzdx,dzdy)*at(13)*.82 : 1;
-        for(let n=0;n<3;n++)data[pixel*3+n]=clamp(Math.round(texture.pixels[t+n]*at(6+n)*lighting),0,255);
+        for(let n=0;n<3;n++){
+          let pigment=texture.pixels[t+n];
+          if(mip>0){
+            const lower=Math.floor(mip), upper=Math.ceil(mip), mix=mip-lower;
+            const a=mipSample(texture,lower,at(4),at(5),n), b=mipSample(texture,upper,at(4),at(5),n);
+            pigment=255*(a+(b-a)*mix)**(1/2.2);
+          }
+          data[pixel*3+n]=clamp(Math.round(pigment*at(6+n)*lighting),0,255);
+        }
       }
     }
   }
@@ -222,7 +258,7 @@ function renderFrames(out,models,selectedViews,{selfShadow=false,method}={}) {
   if(selfShadow) report.method += ' Both meshes cast and receive shadows from the matched key light through a 1024 x 1024 orthographic depth map spanning 2.5 m.';
   fs.writeFileSync(path.join(out,'comparison.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
 }
-module.exports={decodeAtlas,encodePng,renderFrames,renderComparisons:main};
+module.exports={decodeAtlas,encodePng,renderFrames,renderComparisons:main,draw,pngChunk:chunk};
 if(require.main===module){
   try{main(process.argv.slice(2));}catch(err){console.error(err.message);process.exitCode=1;}
 }

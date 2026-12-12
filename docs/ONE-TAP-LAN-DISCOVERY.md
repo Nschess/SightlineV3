@@ -1,88 +1,28 @@
-# One-tap LAN discovery (development candidate)
+# Sightline private LAN playtest
 
-This candidate uses a short private IPv4 UDP query/reply on port **49192**. The
-existing game connection remains on TCP/WebSocket port **8080** and still uses
-the Protocol V2 handshake. No internet service, account, router forwarding, or
-public discovery endpoint is involved. The PC host answers only private-source
-probes and returns minimal lobby status; the client validates `/status` before
-showing a host. Full hosts are listed as full. Manual private IP remains a
-fallback for networks that suppress broadcast traffic.
+## Windows
 
-## Windows PC host
+Double-click **PLAY-SIGHTLINE.bat**. The launcher uses the installed Node.js runtime and opens Sightline in the default browser. Leave the launcher window open while playing.
 
-Run `START-HOST.bat` and keep its window open. If Windows Firewall asks, allow
-Node.js only on **Private networks**; do not add a Public-network exception and
-do not forward port 8080. The host prints its ordinary LAN address as before.
+Open **LAN**, give the lobby a name, and choose **Create Lobby**. The host can open **Edit Match Settings** to change the name, arena, mode, bot difficulty and player limit. **Save Settings** applies the whole draft. **Back** keeps the connection open and asks before discarding edits. **Reset Defaults** changes the draft until you save. An accepted gameplay settings change clears guest readiness. On other devices, open **LAN**, find the room under **Available Lobbies**, and choose **Join**. Guests mark **Ready**. The host chooses **Start Match**.
 
-## Windows PC client
+Hosts can **End Match** to return everyone to the waiting room or confirm **Close Lobby** to shut down the room. Guests choose **Leave Lobby**. An interrupted connection can rejoin from the same browser. A second tab in the same browser shows that the room is already open. A host that disappears briefly can reopen the room within the reconnect window. A longer disconnect closes the room and removes it from later discovery results.
 
-In the client PC's extracted copy of this candidate, run:
+## Android
 
-```cmd
-SIGHTLINE.bat lan-client
-```
+In the matching private debug app, tap **LAN** and choose **Join** next to a compatible lobby. The Android build must match the host's game page. The default debug build joins lobbies. **Create Lobby** requires the repository's separately verified ARM64 native host runtime and an `enableLanHost` build. The existing phone-host limit stays at two players.
 
-Keep that window open. In another Command Prompt run:
+## Network
 
-```cmd
-SIGHTLINE.bat open-offline
-```
+Use the same trusted Wi-Fi or hotspot. If Windows asks, allow Node.js on **Private networks**. Leave public-network access and router port forwarding disabled. If no room appears, confirm the host is in its waiting room, refresh, and check for guest Wi-Fi or client isolation. Advanced connection is available for networks that pass direct connections but suppress broadcasts.
 
-Open **Multiplayer**. Available Games scans automatically and refreshes while
-that page is open. Select a listed compatible host to join. If the router blocks
-broadcast discovery, enter the host's private IPv4 address in the manual field.
+The Windows launcher is loopback-only. It starts the existing authoritative Node host on an OS-assigned TCP port, and the normal match uses the existing WebSocket protocol. The Android host uses its existing bound private IPv4 address and reserved game port. Discovery uses a short directed UDP broadcast on port 49192, because the browser has no raw UDP access. The Windows launcher and Android native code send the probes. The listener answers same-subnet private sources only. Clients verify the reply against the host's HTTP status and the matching game fingerprint. Foreground lists refresh at about eight-second intervals, with no scans during a match. The debug transport requires no internet service. The test-only TLS checks generate temporary certificates and keys with OpenSSL. They leave no key in the candidate. Secure release configuration remains separate.
 
-## Android client
+## Manual acceptance
 
-On Android, choose **Join Development LAN Game**. The native launcher sends the
-same discovery query, validates each candidate against the expected game,
-Protocol V2, development transport, and bundled host-page fingerprint, then
-shows available games. Tap a non-full host to connect. **Manual IP** remains
-available from the discovery dialog.
+1. Host on Windows and join from an Android device on the same Wi-Fi. Start Tactical and Co-op matches and confirm both devices reach the same map.
+2. Verify independent rooms from two hosts, player count and match status, readiness, host-only start, reconnect and stale-room removal after shutdown.
+3. Repeat without internet access while retaining Wi-Fi. Repeat with incompatible builds and with Wi-Fi briefly interrupted.
+4. Repeat Android-to-Windows and Android-to-Android with an eligible native phone-host build. On Galaxy A17, observe lobby battery usage, horde frame times and touch responsiveness.
 
-Android hosting is unchanged and is not part of this phase. Secure HTTPS/WSS
-release builds do not use UDP discovery or fall back to HTTP/WS.
-
-## Current verification boundary
-
-The offer parser, subnet selection, source filtering, nonce/version checks,
-duplicate handling, status validation, timeout path, launch wiring, UI routing,
-and release-transport separation have deterministic tests. Real Windows-to-PC
-and Windows-to-Android broadcasts, firewall behavior, and join timing still need
-testing on actual devices and a private Wi-Fi network. Routers with AP/client
-isolation or disabled broadcast require manual IP fallback.
-
-## CMD preview
-
-On the host PC:
-
-```cmd
-cd /d "C:\Users\LOCAL_USER\Documents\Codex\2026-10-22\now-merge-them-the-old-version\work\lan-one-tap-discovery-20261110\DEV"
-START-HOST.bat
-```
-
-On another Windows PC, from its copy of this candidate:
-
-```cmd
-cd /d "C:\Users\LOCAL_USER\Documents\Codex\2026-10-22\now-merge-them-the-old-version\work\lan-one-tap-discovery-20261110\DEV"
-SIGHTLINE.bat lan-client
-```
-
-Keep that command window running. In a second Command Prompt on the client PC:
-
-```cmd
-cd /d "C:\Users\LOCAL_USER\Documents\Codex\2026-10-22\now-merge-them-the-old-version\work\lan-one-tap-discovery-20261110\DEV"
-SIGHTLINE.bat open-offline
-```
-
-Open **Multiplayer**; the list scans automatically and refreshes while visible.
-For Android, tap **Join Development LAN Game**, then tap the discovered host.
-
-## Focused source checks
-
-- `node --test tests/lan-discovery.test.cjs tests/lan-discovery-integration.test.cjs tests/secure-transport-policy.test.cjs tests/mp-protocol-v2-security.test.cjs` — 27/27 passed.
-- `node tests/phase2-android-asset-parity.mjs` — 48/48 host assets, 15/15 shared libraries, HTML syntax blocks, and native bundle pin passed.
-- `node --check` passed for `tools/lan-discovery.cjs`, `tools/offline-static-server.cjs`, and the phone-host `server.js`.
-
-No APK was built, no host was started, and no live UDP, TCP, browser, Android,
-or Wi-Fi test was run from this isolated environment.
+Same-machine socket tests and Android build checks do not represent physical Wi-Fi or Galaxy A17 acceptance.

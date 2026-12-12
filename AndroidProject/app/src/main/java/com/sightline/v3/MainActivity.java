@@ -2,7 +2,6 @@ package com.sightline.v3;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
@@ -10,6 +9,7 @@ import android.provider.Settings;
 import android.widget.CheckBox;
 import androidx.core.content.FileProvider;
 import java.io.File;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -52,9 +52,85 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final String ASSET_DOMAIN = "appassets.androidplatform.net";
     private static final String OFFLINE_URL = "https://" + ASSET_DOMAIN + "/assets/www/index.html";
-    private static final String HOST_BUNDLE_SHA256 = "877f7b85547ea8e87bea4b777977fdd48759a26195167e326bfe5f1da6788365";
+    private static final String HOST_BUNDLE_SHA256 = "b21fa030f4fb410944c71e9f3df6cf509bfdaabfa7fabde7c4d3ca8e291abec2";
     private static final Set<String> FILES = new HashSet<>(Arrays.asList(
-        "index.html", "three.min.js", "mp-transport-policy.js", "vr18-v31.js", "navigation.js", "adventure-world-dev16.js", "castle-soldier-state.js", "squad-tactics.js", "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "zombie-counterplay.js", "thirdperson-hands.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "combat-foundation.js",
+        "arsenal-blender-surfaces.js",
+        "arsenal-maps/aurora-albedo.png",
+        "arsenal-maps/aurora-finish.png",
+        "arsenal-maps/aurora-normal.png",
+        "arsenal-maps/falcon-albedo.png",
+        "arsenal-maps/falcon-field-glove.png",
+        "arsenal-maps/falcon-field-sleeve.png",
+        "arsenal-maps/falcon-finish.png",
+        "arsenal-maps/falcon-normal.png",
+        "arsenal-maps/falconfp-albedo.png",
+        "arsenal-maps/falconfp-finish.png",
+        "arsenal-maps/falconfp-normal.png",
+        "arsenal-maps/hawk-albedo.png",
+        "arsenal-maps/hawk-finish.png",
+        "arsenal-maps/hawk-normal.png",
+        "arsenal-maps/kestrel-albedo.png",
+        "arsenal-maps/kestrel-finish.png",
+        "arsenal-maps/kestrel-normal.png",
+        "arsenal-maps/longbow-albedo.png",
+        "arsenal-maps/longbow-finish.png",
+        "arsenal-maps/longbow-normal.png",
+        "arsenal-maps/mako-albedo.png",
+        "arsenal-maps/mako-finish.png",
+        "arsenal-maps/mako-normal.png",
+        "arsenal-maps/mistral-albedo.png",
+        "arsenal-maps/mistral-finish.png",
+        "arsenal-maps/mistral-normal.png",
+        "arsenal-maps/needle-albedo.png",
+        "arsenal-maps/needle-finish.png",
+        "arsenal-maps/needle-normal.png",
+        "arsenal-maps/pinion-albedo.png",
+        "arsenal-maps/pinion-finish.png",
+        "arsenal-maps/pinion-normal.png",
+        "arsenal-maps/rampart-albedo.png",
+        "arsenal-maps/rampart-finish.png",
+        "arsenal-maps/rampart-normal.png",
+        "arsenal-maps/ranger-albedo.png",
+        "arsenal-maps/ranger-finish.png",
+        "arsenal-maps/ranger-normal.png",
+        "arsenal-maps/smg-albedo.png",
+        "arsenal-maps/smg-finish.png",
+        "arsenal-maps/smg-normal.png",
+        "arsenal-maps/stinger-albedo.png",
+        "arsenal-maps/stinger-finish.png",
+        "arsenal-maps/stinger-normal.png",
+        "arsenal-maps/switchback-albedo.png",
+        "arsenal-maps/switchback-finish.png",
+        "arsenal-maps/switchback-normal.png",
+        "arsenal-maps/tide-albedo.png",
+        "arsenal-maps/tide-finish.png",
+        "arsenal-maps/tide-normal.png",
+        "arsenal-maps/vantage-albedo.png",
+        "arsenal-maps/vantage-finish.png",
+        "arsenal-maps/vantage-normal.png",
+        "scene-art/culvert-deck.jpg",
+        "scene-art/culvert-liner.jpg",
+        "scene-art/culvert-soffit.jpg",
+        "scene-art/intake-concrete.jpg",
+        "scene-art/tileworks-cover.glb",
+        "scene-art/tileworks-r128.js",
+        "scene-art/tileworks-shelter.png",
+        "scene-art/tileworks.glb",
+        "scene-art/yard-crate.jpg",
+        "scene-art/yard-flags.jpg",
+        "scene-art/yard-sky.jpg",
+        "scene-art/yard-stone.jpg",
+        "scene-art/yard-zinc.jpg",
+        "sidewinder-surface.js",
+        "training-prop/Balanced.glb",
+        "training-prop/binding.json",
+        "training-prop/falcon-contact.json",
+        "training-prop/first-person-character.js",
+        "training-prop/motion.json",
+        "training-prop/presentation.js",
+        "index.html", "three.min.js", "mp-transport-policy.js", "vr18-v31.js", "navigation.js", "adventure-world-dev16.js", "castle-soldier-state.js", "squad-tactics.js", "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "zombie-counterplay.js", "thirdperson-hands.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "rivet-skeletal-runtime.js", "rivet-cobalt.glb", "rivet-ember.glb", "combat-foundation.js",
+        "operators/rivet.glb", "operators/tarn.glb", "operators/quill.glb", "operators/vesper.glb", "operators/cinder.glb", "operators/moss.glb", "operators/brick.glb", "operators/dune.glb",
+        "operators/portraits.png",
         "threejs-license.txt", "sightline-theme.mp3",
         "deathmatch-rules.js", "gameplay-mode-rules.js", "survivor-evasion.js", "squad-loadout.js", "zombie-balance.js",
         "zombie-hunt.js", "infection-evasion.js", "weapon-skins.js", "legend-overlay.js", "legendary-packs.js", "character-skins.js", "optics-v1.js", "weapon-realism.js",
@@ -67,18 +143,23 @@ public final class MainActivity extends Activity {
         "rook117/rook117_recess_albedo.png", "rook117/rook117_recess_normal.png", "rook117/rook117_recess_roughness.png"));
     // Extra bundled modules used by the matching V12 multiplayer host payload.
     private static final Set<String> HOSTED_MODULES = new HashSet<>(Arrays.asList(
-        "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "zombie-counterplay.js", "mp-transport-policy.js", "adventure-world-dev16.js", "castle-soldier-state.js",
+        "bot-tactics.js", "character-animation-foundation.js", "character-poses.js", "character-prototypes.js", "character-realism.js", "character-realism-v12.js", "riptide-stylized-runtime.js", "riptide-stylized.glb", "ashfall-stylized.glb", "rivet-skeletal-runtime.js", "rivet-cobalt.glb", "rivet-ember.glb", "zombie-counterplay.js", "mp-transport-policy.js", "adventure-world-dev16.js", "castle-soldier-state.js",
         "weapon-skins.js", "legend-overlay.js", "legendary-packs.js", "character-skins.js", "deathmatch-rules.js", "gameplay-mode-rules.js", "optics-v1.js", "weapon-realism.js", "infection-evasion.js", "zombie-hunt.js"));
     private static final Set<String> LAN_PATHS = new HashSet<>(Arrays.asList("/", "/index.html", "/status", "/favicon.ico"));
     private WebView web;
     private String chosenLanHost;
+    private int chosenLanPort = 8080;
+    private TextView lanStatus;
+    private LinearLayout lanRows;
+    private boolean lanScanning, lanForeground;
+    private final Runnable lanRefresh = this::discoverLanHosts;
     private WebViewAssetLoader assetLoader;
     private FrameLayout root;
     private boolean showingGame;
     private UpdateManager updater;
     private File verifiedUpdate;
     private boolean returnedFromInstallSettings;
-    private String activePhoneHostIp;
+    private boolean startingPhoneHost;
     private final Set<String> reportedWebErrors = new HashSet<>();
 
     private void logWebPageMetrics(WebView view, String phase) {
@@ -153,6 +234,7 @@ public final class MainActivity extends Activity {
         return b;
     }
     private void showHome() {
+        closeLanMenu();
         showingGame = false;
         chosenLanHost = null;
         disposeWeb();
@@ -172,22 +254,7 @@ public final class MainActivity extends Activity {
         layout.addView(label("ANDROID INSTALLATION TEST  ·  NOT A PUBLIC RELEASE", 13));
         layout.addView(label("Offline mode uses game files packaged inside this app. It does not require a PC or internet connection.", 14));
         layout.addView(button("Play Offline", () -> openGame(null)));
-        if (BuildConfig.LAN_HOST_ENABLED) {
-            layout.addView(label("Phone-host LAN (experimental): Phone A hosts, Phone B joins over trusted Wi-Fi or Phone A's hotspot. Requires a separately verified ARM64 host-runtime build.", 13));
-            layout.addView(button("Host Phone LAN (experimental)", this::startPhoneHost));
-            if (activePhoneHostIp != null) {
-                layout.addView(label("Host address for Phone B: http://" + activePhoneHostIp + ":8080",14));
-                layout.addView(button("Copy Phone Join Address", () -> copyJoinAddress(activePhoneHostIp)));
-                layout.addView(button("Stop Phone Host", this::stopPhoneHost));
-            }
-        }
-        if (BuildConfig.SECURE_LAN_RELEASE) {
-            layout.addView(label("Release LAN joins use HTTPS/WSS to the approved host and Android's normal certificate validation.", 14));
-            layout.addView(button("Join Secure LAN Game", this::askForHost));
-        } else {
-            layout.addView(label("Development LAN uses unencrypted HTTP/WS. Use only an isolated trusted Wi-Fi or hotspot with no internet exposure or sensitive data.", 14));
-            layout.addView(button("Join Development LAN Game", this::askForHost));
-        }
+        layout.addView(button("LAN", BuildConfig.SECURE_LAN_RELEASE ? this::askForHost : this::showLanMenu));
         layout.addView(label("UPDATES  ·  Optional and free", 17));
         if (updater.enabled()) {
             layout.addView(button("Check for Updates", () -> checkForUpdates(true)));
@@ -273,28 +340,49 @@ public final class MainActivity extends Activity {
             toast("Android installer unavailable: " + ex.getMessage());
         }
     }
-    private void startPhoneHost() {
-        if (!BuildConfig.LAN_HOST_ENABLED) return;
+    private void namePhoneLobby() {
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});
+        name.setText("Sightline lobby");
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Create Lobby")
+            .setView(name).setPositiveButton("Create", null).setNegativeButton("Back", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String room = name.getText().toString().trim();
+            if (room.isEmpty() || room.length() > 40 || room.matches("(?s).*[\\p{Cc}\\p{Cf}].*")) {
+                name.setError("Enter a lobby name between 1 and 40 characters.");
+                return;
+            }
+            dialog.dismiss();
+            startPhoneHost(room);
+        }));
+        dialog.show();
+    }
+
+    private void startPhoneHost(String room) {
+        if (!BuildConfig.LAN_HOST_ENABLED || startingPhoneHost) return;
         String ip=LanHostService.lanAddress();
         if(ip==null) {toast("Connect to private Wi-Fi or activate a hotspot first");return;}
-        activePhoneHostIp=ip;
+        final TextView ownerScreen = lanStatus;
+        startingPhoneHost = true;
+        if (ownerScreen != null) ownerScreen.setText("Creating lobby…");
         try {
             Intent start=new Intent(this,LanHostService.class);
             if(Build.VERSION.SDK_INT>=26) startForegroundService(start); else startService(start);
-        } catch(Exception e) {activePhoneHostIp=null;toast("Hosting could not start: "+e.getMessage());return;}
+        } catch(Exception e) {startingPhoneHost=false;toast("Hosting could not start: "+e.getMessage());return;}
         new Thread(()->{
             boolean ready=false;
             for(int i=0;i<51;i++) {
                 try {
                     java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("http://"+ip+":8080/status").openConnection();
-                    c.setConnectTimeout(400);c.setReadTimeout(400);
+                    c.setInstanceFollowRedirects(false);c.setConnectTimeout(400);c.setReadTimeout(400);
                     try {ready=c.getResponseCode()==200; if(ready) {
                         java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
                         try(java.io.InputStream input=c.getInputStream()) { byte[] bytes=new byte[512];int n;while((n=input.read(bytes))!=-1) {buffer.write(bytes,0,n);if(buffer.size()>2048)break;} }
                         String body=new String(buffer.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
                         try {
                             org.json.JSONObject status = new org.json.JSONObject(body);
-                            ready = status.optBoolean("ok",false) &&
+                            ready = status.optBoolean("ok",false) && status.optBoolean("managedLobby") &&
                                 "sightline-v12-host-prototype".equals(status.optString("game")) &&
                                 HOST_BUNDLE_SHA256.equals(status.optString("bundle"));
                         } catch(org.json.JSONException error) { ready=false; }
@@ -305,18 +393,13 @@ public final class MainActivity extends Activity {
             }
             final boolean available=ready;
             runOnUiThread(()->{
-                if(isFinishing()||isDestroyed())return;
+                startingPhoneHost = false;
+                if (isFinishing() || isDestroyed() || ownerScreen != lanStatus || !lanForeground) {
+                    stopService(new Intent(this,LanHostService.class));
+                    return;
+                }
                 if(available) {
-                    new AlertDialog.Builder(this)
-                        .setTitle("Phone LAN host ready")
-                        .setMessage("Phone B: connect to the same Wi-Fi or this phone's hotspot, tap Join LAN Game, and enter " + ip + ".\n\nHost: http://" + ip + ":8080\n\nKeep Phone A running during the match.")
-                        .setPositiveButton("Play as Host", (dialog,which) -> openGame(ip))
-                        .setNeutralButton("Copy Address", (dialog,which) -> {
-                            copyJoinAddress(ip);
-                            openGame(ip);
-                        })
-                        .setNegativeButton("Stop Hosting", (dialog,which) -> stopPhoneHost())
-                        .setCancelable(false).show();
+                    openGame(ip,true,8080,room);
                 } else {
                     String reason="Host did not become ready";
                     try {
@@ -327,21 +410,11 @@ public final class MainActivity extends Activity {
                         }
                     } catch(Exception ignored) { }
                     toast(reason + ". No room opened.");
-                    stopPhoneHost();
+                    stopService(new Intent(this,LanHostService.class));
+                    discoverLanHosts();
                 }
             });
         },"sightline-lan-ready").start();
-    }
-    private void copyJoinAddress(String ip) {
-        if (HostPolicy.normalize(ip)==null) return;
-        android.content.ClipboardManager clipboard = (android.content.ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard!=null) clipboard.setPrimaryClip(ClipData.newPlainText("Sightline LAN address", "http://"+ip+":8080"));
-        toast("Join address copied. Share it only on your trusted LAN.");
-    }
-    private void stopPhoneHost() {
-        stopService(new Intent(this,LanHostService.class));
-        activePhoneHostIp=null;
-        showHome();
     }
     private void askForHost() {
         if (BuildConfig.SECURE_LAN_RELEASE) {
@@ -354,14 +427,19 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show();
             return;
         }
-        discoverLanHosts();
+        showLanMenu();
     }
 
     private static final int DISCOVERY_PORT = 49192;
     private static final class LanHostCandidate {
-        String address, id, mode, map, phase; int players, maxPlayers;
+        String address, id, mode, map, phase, name, hostName;
+        int players, maxPlayers, port;
+        boolean compatible;
         boolean full() { return players >= maxPlayers; }
-        String label() { return (full() ? "FULL · " : "") + "Sightline V3 Host · " + players + "/" + maxPlayers + " · " + mode + " · " + map + " · " + address; }
+        String label() {
+            String status = "lobby".equals(phase) ? "Waiting" : ("post".equals(phase) || "matchend".equals(phase)) ? "Match ended" : "In match";
+            return name + " · " + hostName + " · " + displayMode(mode) + " · " + map + " · " + players + "/" + maxPlayers + " · " + status;
+        }
     }
     private static boolean privateLanAddress(String value) {
         if (value == null) return false;
@@ -384,26 +462,76 @@ public final class MainActivity extends Activity {
         byte[] out=new byte[]{(byte)(broadcast>>>24),(byte)(broadcast>>>16),(byte)(broadcast>>>8),(byte)broadcast};
         try{return InetAddress.getByAddress(out);}catch(java.net.UnknownHostException ignored){return null;}
     }
-    private void discoverLanHosts() {
-        final AlertDialog searching=new AlertDialog.Builder(this).setTitle("Searching local network")
-            .setMessage("Looking for compatible Sightline PC hosts on this Wi-Fi. Manual IP remains available.")
-            .setPositiveButton("Manual IP",(d,w)->showManualHostEntry())
-            .setNegativeButton("Cancel",null).create();
-        searching.show();
-        new Thread(()->{
-            java.util.List<LanHostCandidate> found;
-            String error="";
-            try { found=scanLanHosts(); }
-            catch(Exception e) { found=new java.util.ArrayList<>(); error="Local discovery could not run: "+(e.getMessage()==null?"network permission or Wi-Fi unavailable":e.getMessage()); }
-            final java.util.List<LanHostCandidate> hosts=found; final String scanError=error;
-            runOnUiThread(()->{
-                if(isFinishing()||isDestroyed())return;
-                if(!searching.isShowing())return;
-                try { searching.dismiss(); } catch(Exception ignored) { }
-                showLanHostResults(hosts,scanError);
-            });
-        },"sightline-lan-discovery").start();
+    private static String displayMode(String mode) {
+        switch(mode) {
+            case "versus": return "Tactical";
+            case "deathmatch": return "Team Deathmatch";
+            case "ffa": return "Free-for-all";
+            case "outbreak": return "Co-op Outbreak";
+            case "infection": return "Infection";
+            case "bomb": return "Bomb Defusal";
+            default: return mode;
+        }
     }
+
+    private void closeLanMenu() {
+        if (lanStatus != null) lanStatus.removeCallbacks(lanRefresh);
+        lanStatus = null;
+        lanRows = null;
+    }
+
+    private void showLanMenu() {
+        if (BuildConfig.SECURE_LAN_RELEASE) { askForHost(); return; }
+        closeLanMenu();
+        chosenLanHost = null;
+        showingGame = false;
+        disposeWeb();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        root.removeAllViews();
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(20, 12, 20, 18);
+        layout.addView(label("LAN", 22));
+        Button create = button("Create Lobby", this::namePhoneLobby);
+        create.setEnabled(BuildConfig.LAN_HOST_ENABLED);
+        layout.addView(create);
+        if (!BuildConfig.LAN_HOST_ENABLED) layout.addView(label("This build joins lobbies. On a PC, open Play Sightline and choose Create Lobby.", 14));
+        layout.addView(label("Available Lobbies", 18));
+        lanStatus = label("Searching nearby…", 14);
+        layout.addView(lanStatus);
+        layout.addView(button("Refresh", this::discoverLanHosts));
+        lanRows = new LinearLayout(this);
+        lanRows.setOrientation(LinearLayout.VERTICAL);
+        layout.addView(lanRows);
+        layout.addView(button("Advanced connection", this::showManualHostEntry));
+        layout.addView(button("Back", this::showHome));
+        scroll.addView(layout);
+        root.addView(scroll);
+        discoverLanHosts();
+    }
+
+    private void discoverLanHosts() {
+        TextView status = lanStatus;
+        if (status == null || !lanForeground || lanScanning) return;
+        status.removeCallbacks(lanRefresh);
+        status.setText("Searching nearby…");
+        lanScanning = true;
+        new Thread(() -> {
+            java.util.List<LanHostCandidate> hosts;
+            try { hosts = scanLanHosts(); }
+            catch (Exception e) { hosts = java.util.Collections.emptyList(); }
+            final java.util.List<LanHostCandidate> results = hosts;
+            runOnUiThread(() -> {
+                lanScanning = false;
+                if (isFinishing() || isDestroyed() || !lanForeground) return;
+                if (lanStatus != status) { discoverLanHosts(); return; }
+                showLanHostResults(results);
+                status.postDelayed(lanRefresh, 8000);
+            });
+        }, "sightline-lan-discovery").start();
+    }
+
     private java.util.List<LanHostCandidate> scanLanHosts() throws Exception {
         byte[] nonceBytes=new byte[16]; new java.security.SecureRandom().nextBytes(nonceBytes);
         StringBuilder nonce=new StringBuilder(32); for(byte b:nonceBytes)nonce.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
@@ -433,12 +561,13 @@ public final class MainActivity extends Activity {
                 try { socket.setSoTimeout(left);java.net.DatagramPacket reply=new java.net.DatagramPacket(buffer,buffer.length);socket.receive(reply);
                     String source=reply.getAddress().getHostAddress();if(!privateLanAddress(source))continue;
                     org.json.JSONObject offer=new org.json.JSONObject(new String(reply.getData(),reply.getOffset(),reply.getLength(),StandardCharsets.UTF_8));
-                    if(!"sightline-v3-lan".equals(offer.optString("service"))||!"offer".equals(offer.optString("kind"))||offer.optInt("version")!=1||!nonce.toString().equals(offer.optString("nonce"))||offer.optInt("protocol")!=2||!"dev".equals(offer.optString("transport"))||offer.optInt("port")!=8080)continue;
+                    if(!"sightline-v3-lan".equals(offer.optString("service"))||!"offer".equals(offer.optString("kind"))||offer.optInt("version")!=1||!nonce.toString().equals(offer.optString("nonce"))||offer.optInt("protocol")!=2||!"dev".equals(offer.optString("transport")))continue;
+                    int port=offer.optInt("port");if(port<1||port>65535)continue;
                     String id=offer.optString("id");if(!id.matches("(?i)[a-f0-9-]{16,64}"))continue;
-                    LanHostCandidate c=new LanHostCandidate();c.address=source;c.id=id;c.players=offer.optInt("players",0);c.maxPlayers=offer.optInt("maxPlayers",0);c.mode=offer.optString("mode","lobby");c.map=offer.optString("map","map");c.phase=offer.optString("phase","lobby");
+                    LanHostCandidate c=new LanHostCandidate();c.address=source;c.id=id;c.port=port;c.players=offer.optInt("players",0);c.maxPlayers=offer.optInt("maxPlayers",0);c.mode=offer.optString("mode","lobby");c.map=offer.optString("map","map");c.phase=offer.optString("phase","lobby");
                     if(c.players<0||c.maxPlayers<2||c.players>c.maxPlayers||c.maxPlayers>32)continue;
                     LanHostCandidate prior=candidates.get(id);if(prior==null&&candidates.size()<32)candidates.put(id,c);
-                } catch(java.net.SocketTimeoutException ignored) { }
+                } catch(java.net.SocketTimeoutException | org.json.JSONException ignored) { }
             }
         }
         java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(8);
@@ -459,31 +588,37 @@ public final class MainActivity extends Activity {
     private LanHostCandidate verifyLanHost(LanHostCandidate candidate) {
         java.net.HttpURLConnection connection=null;
         try {
-            connection=(java.net.HttpURLConnection)new java.net.URL("http://"+candidate.address+":8080/status").openConnection();
-            connection.setConnectTimeout(700);connection.setReadTimeout(700);connection.setUseCaches(false);connection.setRequestProperty("Accept","application/json");
+            connection=(java.net.HttpURLConnection)new java.net.URL("http://"+candidate.address+":"+candidate.port+"/status").openConnection();
+            connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(700);connection.setReadTimeout(700);connection.setUseCaches(false);connection.setRequestProperty("Accept","application/json");
             if(connection.getResponseCode()!=200)return null;
             java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
             try(java.io.InputStream in=connection.getInputStream()){byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>4096)return null;}}
             org.json.JSONObject status=new org.json.JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
-            if(!status.optBoolean("ok")||!"sightline-v12-host-prototype".equals(status.optString("game"))||status.optInt("protocol")!=2||!"dev".equals(status.optString("transport"))||!HOST_BUNDLE_SHA256.equals(status.optString("bundle")))return null;
+            if(!status.optBoolean("ok")||!"sightline-v12-host-prototype".equals(status.optString("game"))||status.optInt("protocol")!=2||!"dev".equals(status.optString("transport")))return null;
+            String discoveryId=status.optString("discoveryId");
+            if(!discoveryId.isEmpty()&&!discoveryId.equals(candidate.id))return null;
+            candidate.compatible=HOST_BUNDLE_SHA256.equals(status.optString("bundle"));
+            candidate.hostName=status.optString("hostName","Host");
+            if(status.optBoolean("managedLobby")&&candidate.hostName.isEmpty())return null;
+            candidate.name=status.optString("lobbyName","Sightline lobby");
             int players=status.optInt("players",-1),max=status.optInt("maxPlayers",-1);if(players<0||max<2||players>max||max>32)return null;
-            candidate.players=players;candidate.maxPlayers=max;candidate.mode=status.optString("mode",candidate.mode);candidate.map=status.optString("map",candidate.map);candidate.phase=status.optString("phase",candidate.phase);return candidate;
+            candidate.players=players;candidate.maxPlayers=max;candidate.mode=status.optString("mode",candidate.mode);candidate.map=status.optString("mapName",status.optString("map",candidate.map));candidate.phase=status.optString("phase",candidate.phase);return candidate;
         } catch(Exception ignored) { return null; }
         finally { if(connection!=null)connection.disconnect(); }
     }
-    private void showLanHostResults(java.util.List<LanHostCandidate> hosts,String error) {
-        String message=hosts.isEmpty()?(error.isEmpty()?"No compatible host was found. Confirm both devices are on the same Wi-Fi and that the PC host is running. Some routers block device discovery; manual IP remains available.":error):"Select a compatible Sightline V3 host to join. Full hosts are shown but cannot be selected.";
-        String[] rows=new String[hosts.size()];for(int i=0;i<hosts.size();i++)rows[i]=hosts.get(i).label();
-        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Available LAN games").setMessage(message)
-            .setPositiveButton("Scan again",(d,w)->discoverLanHosts())
-            .setNeutralButton("Manual IP",(d,w)->showManualHostEntry())
-            .setNegativeButton("Close",null);
-        if(rows.length>0)builder.setItems(rows,(d,which)->{
-            LanHostCandidate host=hosts.get(which);if(host.full()){toast("That LAN host is full");return;}
-            getPreferences(Context.MODE_PRIVATE).edit().putString("lan-ip",host.address).apply();openGame(host.address,true);
-        });
-        builder.show();
+    private void showLanHostResults(java.util.List<LanHostCandidate> hosts) {
+        lanRows.removeAllViews();
+        lanStatus.setText(hosts.isEmpty()
+            ? "No nearby lobbies. Use the same Wi-Fi or hotspot and check private-network access. Guest Wi-Fi can block discovery."
+            : "Choose a lobby to join.");
+        for (LanHostCandidate host : hosts) {
+            lanRows.addView(label(host.label(), 14));
+            Button join = button(!host.compatible ? "Different version" : host.full() ? "Full" : "Join", () -> openGame(host.address,true,host.port));
+            join.setEnabled(host.compatible && !host.full());
+            lanRows.addView(join);
+        }
     }
+
     private void showManualHostEntry() {
         EditText address = new EditText(this);
         address.setSingleLine(true);
@@ -515,11 +650,15 @@ public final class MainActivity extends Activity {
                 && chosenLanHost == null && path.startsWith("/assets/www/")) {
             return FILES.contains(path.substring("/assets/www/".length()));
         }
-        boolean approvedLanOrigin = chosenLanHost != null && uri.getPort() == 8080 &&
+        boolean approvedLanOrigin = chosenLanHost != null && uri.getPort() == chosenLanPort &&
             (BuildConfig.SECURE_LAN_RELEASE
                 ? "https".equals(scheme) && BuildConfig.LAN_TLS_HOST.equalsIgnoreCase(host)
                 : "http".equals(scheme) && chosenLanHost.equals(host));
-        boolean autoJoinQuery=mainFrame&&"join=1".equals(uri.getQuery());
+        String query=uri.getEncodedQuery();
+        boolean autoJoinQuery=mainFrame && !BuildConfig.SECURE_LAN_RELEASE && query!=null &&
+            (query.equals("join=1&android=1") || (query.startsWith("join=1&android=1&room=") &&
+                query.indexOf('&',22)<0 && uri.getQueryParameter("room")!=null &&
+                uri.getQueryParameter("room").length()<=40));
         if (approvedLanOrigin && (uri.getQuery() == null || autoJoinQuery) && uri.getFragment() == null) {
             if (mainFrame) return path.equals("/") || path.equals("/index.html");
             return LAN_PATHS.contains(path) || (path.startsWith("/") && (FILES.contains(path.substring(1)) || HOSTED_MODULES.contains(path.substring(1))));
@@ -535,6 +674,13 @@ public final class MainActivity extends Activity {
         openGame(lanHost,false);
     }
     private void openGame(String lanHost, boolean autoJoin) {
+        openGame(lanHost,autoJoin,8080);
+    }
+    private void openGame(String lanHost, boolean autoJoin, int port) {
+        openGame(lanHost,autoJoin,port,null);
+    }
+    private void openGame(String lanHost, boolean autoJoin, int port, String room) {
+        if (port < 1 || port > 65535 || (BuildConfig.SECURE_LAN_RELEASE && port != 8080)) return;
         if (lanHost != null) {
             if (BuildConfig.SECURE_LAN_RELEASE) {
                 if (BuildConfig.LAN_TLS_HOST == null || BuildConfig.LAN_TLS_HOST.isEmpty()) {
@@ -549,6 +695,8 @@ public final class MainActivity extends Activity {
                 if (lanHost == null) { toast("Enter a valid private LAN IPv4 address"); return; }
             }
         }
+        closeLanMenu();
+        chosenLanPort = port;
         chosenLanHost = lanHost;
         disposeWeb();
         root.removeAllViews();
@@ -608,7 +756,13 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                if (!allowed(request.getUrl(), true)) {
+                Uri target=request.getUrl();
+                if (!BuildConfig.SECURE_LAN_RELEASE && request.isForMainFrame() &&
+                        "https://appassets.androidplatform.net/assets/www/lan-menu".equals(target.toString())) {
+                    runOnUiThread(MainActivity.this::showLanMenu);
+                    return true;
+                }
+                if (!allowed(target, true)) {
                     runOnUiThread(() -> toast("Blocked a navigation outside Sightline"));
                     return true;
                 }
@@ -633,7 +787,7 @@ public final class MainActivity extends Activity {
         showingGame=true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (lanHost == null) web.loadUrl(OFFLINE_URL);
-        else web.loadUrl((BuildConfig.SECURE_LAN_RELEASE ? "https://" : "http://") + lanHost + ":8080/" + (autoJoin ? "?join=1" : ""));
+        else web.loadUrl((BuildConfig.SECURE_LAN_RELEASE ? "https://" : "http://") + lanHost + ":" + port + "/" + (autoJoin ? "?join=1&android=1"+(room==null?"":"&room="+Uri.encode(room)) : ""));
         immersive();
     }
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }
@@ -650,12 +804,15 @@ public final class MainActivity extends Activity {
             if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('blur'));", null);
             new AlertDialog.Builder(this).setTitle("Return to launcher?")
                 .setMessage("Return to Offline / Join LAN selection? If a match is running, it will end.")
-                .setPositiveButton("Return", (d,w) -> showHome())
+                .setPositiveButton("Return", (d,w) -> { if (chosenLanHost != null && !BuildConfig.SECURE_LAN_RELEASE) showLanMenu(); else showHome(); })
                 .setNegativeButton("Keep playing", null).show();
-        } else finish();
+        } else if (lanStatus != null) showHome();
+        else finish();
     }
     @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() {
+        lanForeground = false;
+        if (lanStatus != null) lanStatus.removeCallbacks(lanRefresh);
         if (web!=null) {
             web.evaluateJavascript("window.dispatchEvent(new Event('blur'));", null);
             web.onPause();
@@ -664,6 +821,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume(); immersive();
+        lanForeground = true;
+        if(lanStatus != null) discoverLanHosts();
         if (web!=null) web.onResume();
         if (returnedFromInstallSettings && !showingGame && root != null) {
             returnedFromInstallSettings=false;

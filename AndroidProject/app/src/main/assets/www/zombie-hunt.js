@@ -36,7 +36,7 @@ function insertNearestTarget(target,origin,limit,targets,distances){
   if(at>=limit)return;
   const count=Math.min(limit,targets.length+1);
   for(let i=count-1;i>at;i--){
-    if(i<targets.length){targets[i]=targets[i-1];distances[i]=distances[i-1];}
+    targets[i]=targets[i-1];distances[i]=distances[i-1];
   }
   targets[at]=target;distances[at]=distance;
   targets.length=count;distances.length=count;
@@ -53,7 +53,7 @@ function insertNearestEligibleTarget(target,origin,limit,targets,distances,maxDi
   let at=0;while(at<distances.length&&distances[at]<=distance)at++;
   if(at>=limit)return;
   const count=Math.min(limit,targets.length+1);
-  for(let i=count-1;i>at;i--){if(i<targets.length){targets[i]=targets[i-1];distances[i]=distances[i-1];}}
+  for(let i=count-1;i>at;i--){targets[i]=targets[i-1];distances[i]=distances[i-1];}
   targets[at]=target;distances[at]=distance;targets.length=count;distances.length=count;
 }
 function nearestEligibleTargets(origin,primary,others,limit,targets,distances,maxDistance,maxVertical){

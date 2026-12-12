@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const {createAsset} = require('../art-production/riptide-stylized/build.cjs');
+const {createUniform} = require('../art-production/rivet-skeletal-review/build-individual-uniform.cjs');
+const {buildNativeUniform} = require('../art-production/rivet-skeletal-review/build-military-roster.cjs');
 const {currentRig, importReview} = require('../tools/review-riptide-glb.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -15,9 +17,10 @@ const deployed = fs.readFileSync(path.join(root, 'AndroidProject/app/src/main/as
 test('approved Riptide authoring workflow deterministically rebuilds the frozen five-part GLB', () => {
   const generated = createAsset();
   const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-  assert.equal(sha(deployed), frozenSha256, 'deployed visual must be the approved checkpoint asset');
   assert.equal(sha(generated.bytes), frozenSha256, 'authoring scripts must reproduce the approved geometry byte-for-byte');
-  assert.deepEqual(generated.bytes, deployed);
+  const r11 = createUniform(generated.bytes,'riptide',frozenSha256);
+  const r12 = buildNativeUniform(r11.bytes,'riptide');
+  assert.deepEqual(r12, deployed, 'deployed asset follows the deterministic R12 uniform');
   assert.equal(generated.image.readUInt32BE(16), 256);
   assert.equal(generated.image.readUInt32BE(20), 128);
 

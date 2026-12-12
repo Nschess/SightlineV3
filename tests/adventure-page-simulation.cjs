@@ -49,7 +49,9 @@ function exposeGame() {
   get profiling(){const result={};Object.keys(profiling).forEach(name=>{const e=profiling[name],s=e.samples.slice().sort((a,b)=>a-b),pct=q=>s[Math.min(s.length-1,Math.floor((s.length-1)*q))]||0;result[name]={count:e.count,totalMs:e.totalMs,maxMs:e.maxMs,p50Ms:pct(.5),p95Ms:pct(.95)}});return result}
  };
 }
-function play(modes, storage = new Map(), coldRestore = false) {
+function play(modes, storage = new Map(), coldRestore = false, fixture) {
+const target = fixture?.tree || process.argv[2] || 'phone-host';
+const root = path.join(process.env.SIGHTLINE_TEST_ROOT || path.resolve(__dirname,'..'),'AndroidProject/app/src/main/assets',target);
 const timeoutJobs=new Map();let geometriesDisposed=0,materialsDisposed=0,saveWrites=0,saveBytes=0,storageReads=0,storageWrites=0;const storageWriteProfile=Object.create(null);
 let now=1000, frameStarted=process.hrtime.bigint(), submitted=0, mainScene, lastCamera, listeners=0, timers=0, queued=[], writes=0, faults=[],frameCpuMs=[];
 const elements=new Map(), noop=()=>{};
@@ -76,7 +78,9 @@ const c={console:{...console,error:(...args)=>{const msg=args.map(String).join('
  setTimeout(fn,ms=0){const id=++timers;timeoutJobs.set(id,{fn,at:now+ms});return id},clearTimeout:id=>timeoutJobs.delete(id),setInterval(){return ++timers},clearInterval:noop,
  fetch:async()=>({ok:true,json:async()=>({})}),innerWidth:1280,innerHeight:720,devicePixelRatio:1,addEventListener(){listeners++},removeEventListener:noop,matchMedia:()=>({matches:false,addEventListener:noop,addListener:noop}),
  getComputedStyle:()=>({getPropertyValue:()=>'',display:'block'}),URL,URLSearchParams,Image:function(){},Audio:function(){return element('audio')},MutationObserver:class{observe(){}disconnect(){}},TextDecoder,TextEncoder,atob,btoa};
-c.window=c;c.self=c;vm.createContext(c);
+c.window=c;c.self=c;
+fixture?.prepare?.(c,lookup,root);
+vm.createContext(c);
 vm.runInContext('let rng=42;Math.random=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296)',c);
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8');
 for(const m of page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
@@ -84,7 +88,7 @@ for(const m of page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
  if (js.includes('function updatePlayer(dt)')) {
    const marker='idleCamera(0);';
    assert.ok(js.includes(marker),'missing page initialization hook');
-   js=js.replace(marker,()=> 'window.testGame = ('+exposeGame.toString()+')();'+marker);
+   js=js.replace(marker,()=> 'window.testGame = ('+(fixture?.expose || exposeGame).toString()+')();'+marker);
  }
  vm.runInContext(js,c,{filename:src||target+'-inline.js'});
  if(src==='three.min.js'){
@@ -97,6 +101,7 @@ for(const m of page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
  }
 }
 const game=c.testGame;mainScene=game.scene;
+if(fixture)return {game,context:c,lookup,root,faults};
 let saved;
 const ledgerKey='sightline.adventure.outbreak.dev1749.v1.ashen_kingdom';
 for(const mode of modes){
@@ -167,6 +172,9 @@ for(const mode of modes){
 assert.deepEqual(faults,[]);
 return saved;
 }
-const modes=process.argv.slice(3);
-const saved=play(modes.length?modes:['adventure','adventure','outbreak','infection','tactical','ffa','bomb']);
-if(saved)play(['adventure'],saved,true);
+if(require.main===module){
+ const modes=process.argv.slice(3);
+ const saved=play(modes.length?modes:['adventure','adventure','outbreak','infection','tactical','ffa','bomb']);
+ if(saved)play(['adventure'],saved,true);
+}
+module.exports={play};

@@ -6,6 +6,24 @@ const path = require('node:path');
 const Hunt = require('../AndroidProject/app/src/main/assets/phone-host/zombie-hunt.js');
 const { G, players, _t } = require('../AndroidProject/app/src/main/assets/phone-host/server.js');
 
+test('Outbreak perception preserves displaced survivors when a closer survivor is found', () => {
+  const origin={x:0,y:0,z:0}, player={id:1,x:12,y:0,z:0,alive:true};
+  const near={id:2,x:3,y:0,z:0,alive:true}, middle={id:3,x:7,y:0,z:0,alive:true};
+  const expected=[near,middle,player];
+  for(const tree of ['www','phone-host']){
+    const hunt=require('../AndroidProject/app/src/main/assets/'+tree+'/zombie-hunt.js');
+    const found=[],distances=[];
+    hunt.nearestTargets(origin,player,[near,middle],5,found,distances);
+    assert.deepEqual(found,expected);
+    assert.deepEqual(distances,[3,7,12]);
+    hunt.perceptionTargets(origin,player,[near,middle],5,found,distances,undefined,60,5);
+    assert.deepEqual(found,expected);
+    hunt.perceptionTargets(origin,player,[near,middle],7,found,distances,-1,60,5);
+    assert.deepEqual(found,expected);
+    assert.deepEqual(distances,[3,7,12]);
+  }
+});
+
 test('combat orbit gives deterministic lateral motion around an idle target', () => {
   const a = Hunt.attackStrafe(9, 0, 0, 0, 2, 100);
   const b = Hunt.attackStrafe(9, 0, 0, 0, 2, 1200);

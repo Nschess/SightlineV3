@@ -29,6 +29,11 @@ function Get-ProjectInventory([string]$Root) {
         continue
       }
       $rel = $entry.Substring($base.Length).Replace('\','/')
+      # Linked worktrees use a machine-local .git pointer in place of the .git directory.
+      if ($rel -ieq '.git') {
+        if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or [IO.File]::ReadAllText($entry) -notmatch '\Agitdir: [^\r\n]+\r?\n?\z') { throw "Unexpected .git file in source tree" }
+        continue
+      }
       if ($rel -ieq 'PACKAGE-CONTENTS-SHA256.txt' -or $rel -ieq 'acceptance/RELEASE-READINESS.json' -or $rel -ieq 'acceptance/ENGINEERING-OUTCOMES.json') { continue }
       $rel
     }

@@ -1,5 +1,5 @@
 export const MP_V2_FEATURES = Object.freeze(['session-generation', 'life-epoch', 'action-seq']);
-const SEQUENCED = new Set(['in', 'shot', 'rl', 'buy', 'ammo', 'team', 'map', 'cfg', 'start', 'endmatch', 'cosmetic', 'finish', 'finishes']);
+const SEQUENCED = new Set(['in', 'shot', 'rl', 'buy', 'ammo', 'team', 'map', 'cfg', 'start', 'ready', 'close-lobby', 'endmatch', 'cosmetic', 'finish', 'finishes']);
 const LIFE_SCOPED = new Set(['in', 'shot', 'rl', 'buy', 'ammo']);
 
 export function protocolHello(name) {

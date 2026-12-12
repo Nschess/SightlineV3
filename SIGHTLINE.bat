@@ -2,6 +2,11 @@
 setlocal EnableExtensions EnableDelayedExpansion
 set "ROOT=%~dp0"
 if /I "%~1"=="host" goto host
+if /I "%~1"=="host-operators" goto host_operators
+if /I "%~1"=="host-walker" goto host_walker
+if /I "%~1"=="host-sprinter" goto host_sprinter
+if /I "%~1"=="host-brute" goto host_brute
+if /I "%~1"=="host-spitter" goto host_spitter
 if /I "%~1"=="offline" goto offline
 if /I "%~1"=="lan-client" goto lan_client
 if /I "%~1"=="host-release" goto host_release
@@ -30,6 +35,11 @@ echo   SIGHTLINE.bat lan-client Start loopback client with automatic private-LAN
 echo   SIGHTLINE.bat open-offline Open the Offline game page (after starting it)
 echo   SIGHTLINE.bat wip-zip ^<path^> Create a complete WIP-UNVERIFIED source/test ZIP after integrity checks
 echo   SIGHTLINE.bat host   Start Windows LAN host (stable 20 ms profile)
+echo   SIGHTLINE.bat host-operators   Start private roster build OPR-261130-R12 on port 8273
+echo   SIGHTLINE.bat host-walker      Start the private Walker pilot on port 8274
+echo   SIGHTLINE.bat host-sprinter    Start the private Sprinter pilot on port 8275
+echo   SIGHTLINE.bat host-brute       Start the private Brute pilot on port 8276
+echo   SIGHTLINE.bat host-spitter     Start the private Spitter pilot on port 8277
 echo   SIGHTLINE.bat host-release  Start HTTPS/WSS host with approved external TLS inputs
 echo   SIGHTLINE.bat verify Run local regression and Android-asset checks
 echo   SIGHTLINE.bat verify-full Run all Node regressions, combat, navigation, and Android parity
@@ -105,24 +115,52 @@ if errorlevel 1 (echo Windows PowerShell is required to create a WIP checkpoint.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\package-candidate.ps1" -OutputPath "%~2"
 exit /b !errorlevel!
 :host
+set "HOST_PORT=8080"
+set "HOST_DISCOVERY=--discover-lan"
+goto host_run
+:host_operators
+set "HOST_PORT=8273"
+set "HOST_DISCOVERY="
+echo Private Sightline operator build OPR-261130-R12
+goto host_run
+:host_walker
+set "HOST_PORT=8274"
+set "HOST_DISCOVERY="
+echo Private Sightline Walker animation pilot
+goto host_run
+:host_sprinter
+set "HOST_PORT=8275"
+set "HOST_DISCOVERY="
+echo Private Sightline Sprinter animation pilot
+goto host_run
+:host_brute
+set "HOST_PORT=8276"
+set "HOST_DISCOVERY="
+echo Private Sightline Brute animation pilot
+goto host_run
+:host_spitter
+set "HOST_PORT=8277"
+set "HOST_DISCOVERY="
+echo Private Sightline Spitter animation pilot
+:host_run
 where node >nul 2>nul
 if errorlevel 1 (echo Node.js is required for host gameplay.& exit /b 1)
 set "SERVER=%ROOT%AndroidProject\app\src\main\assets\phone-host"
 if not exist "%SERVER%\server.js" (echo Packaged phone-host server is missing.& exit /b 1)
 where netstat >nul 2>nul
-if errorlevel 1 (echo Windows netstat is required to confirm port 8080 is free.& exit /b 1)
-call :check_port 8080 "Sightline LAN host"
+if errorlevel 1 (echo Windows netstat is required to confirm port %HOST_PORT% is free.& exit /b 1)
+call :check_port %HOST_PORT% "Sightline LAN host"
 if errorlevel 1 exit /b 2
 pushd "%SERVER%"
 node --check server.js
 if errorlevel 1 (popd& exit /b 1)
-echo Hosting on your trusted Private LAN only. Do NOT port-forward 8080.
-echo LAN discovery uses private IPv4 query/reply on UDP 49192; no public discovery service is used.
+echo Hosting on your trusted Private LAN only. Do NOT port-forward %HOST_PORT%.
+if defined HOST_DISCOVERY (echo LAN discovery uses private IPv4 query/reply on UDP 49192.) else (echo For LAN, enter the host PC's private IP and port %HOST_PORT% manually.)
 echo If Windows prompts for network access, allow Node only on Private networks. Do not enable Public-network access.
 echo LAN tick: 20 ms (50 Hz). Large bot rosters use a budgeted shared AI cadence; 64 bots target about 9 decisions per second each.
-echo Host: http://localhost:8080
+echo Host: http://localhost:%HOST_PORT%
 echo Ctrl+C stops the host.
-node server.js --transport dev --port 8080 --max 10 --rounds 5 --time 100 --bots 0 --tick-ms 20 --discover-lan
+node server.js --transport dev --port %HOST_PORT% --max 10 --rounds 5 --time 100 --bots 0 --tick-ms 20 %HOST_DISCOVERY%
 set "RC=!errorlevel!"
 popd
 exit /b !RC!

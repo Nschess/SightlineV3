@@ -48,9 +48,12 @@ function makeGroup(THREE,role){
  }
  return out;
 }
-function makeWorld(THREE){
+function makeWorld(THREE,animateFeed){
  var geo=new THREE.BufferGeometry(),p=[],n=[],color=[],indices=[];
- Object.keys(DATA.groups).forEach(function(role){(DATA.groups[role]||[]).forEach(function(c){
+ var all=Object.keys(DATA.groups), roles=animateFeed?all.filter(function(role){return role!=="magazine";}).concat("magazine"):all;
+ roles.forEach(function(role){
+  if(animateFeed&&role==="magazine")geo.userData.magazineRange={offset:p.length,bodyIndices:indices.length};
+  (DATA.groups[role]||[]).forEach(function(c){
   var d=DATA.materials[c.m]||{},zone=zoneByMaterial[c.m]||d.zone||"metal",hex=matColors[c.m]||0x41494d;
   var col=[((hex>>16)&255)/255,((hex>>8)&255)/255,(hex&255)/255];
   var base=p.length/3;p.push.apply(p,c.p);n.push.apply(n,c.n);
@@ -61,6 +64,13 @@ function makeWorld(THREE){
  geo.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));
  geo.setAttribute("color",new THREE.Float32BufferAttribute(color,3));
  geo.setIndex(indices);
+ if(geo.userData.magazineRange){
+  var min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(var i=geo.userData.magazineRange.offset;i<p.length;i++){
+   var axis=i%3;min[axis]=Math.min(min[axis],p[i]);max[axis]=Math.max(max[axis],p[i]);
+  }
+  geo.userData.magAnchor=min.map(function(value,j){return (value+max[j])*.5;});
+ }
  geo.computeBoundingBox();geo.computeBoundingSphere();return geo;
 }
 g.SightlineRook117Asset={create:function(THREE){

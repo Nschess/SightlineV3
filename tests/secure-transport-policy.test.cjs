@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { generateKeyPairSync } = require('node:crypto');
+const { generateKeyPairSync, X509Certificate } = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
 
@@ -14,6 +14,33 @@ const root = path.resolve(__dirname, '..');
 const hostDir = path.join(root, 'AndroidProject', 'app', 'src', 'main', 'assets', 'phone-host');
 const HostTransport = require(path.join(hostDir, 'host-transport-config.js'));
 const ClientTransport = require(path.join(hostDir, 'mp-transport-policy.js'));
+
+let tlsFixture;
+function testCertificate(t) {
+  if (!tlsFixture) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sightline-test-cert-'));
+    try {
+      const candidates = [process.env.SIGHTLINE_TEST_OPENSSL, 'openssl'];
+      if (process.platform === 'win32') candidates.push('C:/Program Files/Git/usr/bin/openssl.exe');
+      const args = ['req','-x509','-newkey','rsa:2048','-nodes','-days','2','-subj','/CN=Sightline test only',
+        '-addext','subjectAltName=DNS:sightline.test','-keyout','test.key','-out','test.crt'];
+      let generated=false;
+      for(const binary of candidates.filter(Boolean)){
+        const result=spawnSync(binary,args,{cwd:temp,encoding:'utf8',windowsHide:true,
+          env:{...process.env,MSYS2_ARG_CONV_EXCL:'*'},timeout:10000});
+        if(result.status===0){generated=true;break;}
+      }
+      if (!generated) { t.skip('OpenSSL is required to generate temporary test-only TLS fixtures.'); return null; }
+      const certPem = fs.readFileSync(path.join(temp,'test.crt'));
+      const keyPem = fs.readFileSync(path.join(temp,'test.key'));
+      const {validFrom,validTo} = new X509Certificate(certPem);
+      tlsFixture = {certPem,keyPem,fixtureNow:new Date(Date.parse(validFrom)+1000),expired:new Date(Date.parse(validTo)+1000)};
+    } finally {
+      fs.rmSync(temp,{recursive:true,force:true});
+    }
+  }
+  return tlsFixture;
+}
 
 test('development and release host modes are explicit and unknown modes fail closed', () => {
   assert.equal(HostTransport.resolveTransportMode([], { defaultMode: 'dev' }), 'dev');
@@ -42,22 +69,22 @@ test('release bind is a configured private IPv4 address assigned to an interface
   }
 });
 
-test('test-only certificate validates SAN, validity, private-key match, and TLS 1.2 options in memory', () => {
-  const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
-  const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
+test('test-only certificate validates SAN, validity, private-key match, and TLS 1.2 options in memory', t => {
+  const fixture = testCertificate(t); if (!fixture) return;
+  const {certPem,keyPem,fixtureNow,expired} = fixture;
   const options = HostTransport.createSecureServerOptions({
     host: 'sightline.test',
     certPem,
     keyPem,
-    now: new Date('2026-11-01T00:00:00Z')
+    now: fixtureNow
   });
   assert.equal(options.minVersion, 'TLSv1.2');
   assert.ok(options.key);
   assert.throws(() => HostTransport.createSecureServerOptions({
-    host: 'other.sightline.test', certPem, keyPem, now: new Date('2026-11-01T00:00:00Z')
+    host: 'other.sightline.test', certPem, keyPem, now: fixtureNow
   }), /SAN does not match/);
   assert.throws(() => HostTransport.createSecureServerOptions({
-    host: 'sightline.test', certPem, keyPem, now: new Date('2037-01-01T00:00:00Z')
+    host: 'sightline.test', certPem, keyPem, now: expired
   }), /validity window/);
   assert.throws(() => HostTransport.createSecureServerOptions({
     host: 'sightline.test', certPem: 'not a certificate', keyPem
@@ -66,15 +93,15 @@ test('test-only certificate validates SAN, validity, private-key match, and TLS 
     .export({ type: 'pkcs8', format: 'pem' });
   assert.throws(() => HostTransport.createSecureServerOptions({
     host: 'sightline.test', certPem, keyPem: unrelatedPrivateKey,
-    now: new Date('2026-11-01T00:00:00Z')
+    now: fixtureNow
   }), /certificate and private key do not match/);
 });
 
-test('release listener is HTTPS and development listener remains HTTP without opening sockets', () => {
-  const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
-  const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
+test('release listener is HTTPS and development listener remains HTTP without opening sockets', t => {
+  const fixture = testCertificate(t); if (!fixture) return;
+  const {certPem,keyPem,fixtureNow,expired} = fixture;
   const options = HostTransport.createSecureServerOptions({
-    host: 'sightline.test', certPem, keyPem, now: new Date('2026-11-01T00:00:00Z')
+    host: 'sightline.test', certPem, keyPem, now: fixtureNow
   });
   const handler = (_req, res) => res.end();
   assert.ok(HostTransport.createListener('release', handler, options) instanceof https.Server);
@@ -142,8 +169,8 @@ test('WebSocket upgrade origin policy requires encrypted same-host TLS in releas
 });
 
 test('missing certificate, missing key, and in-tree key configuration fail before server creation', t => {
-  const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-cert.pem'));
-  const keyPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem'));
+  const fixture = testCertificate(t); if (!fixture) return;
+  const {certPem,keyPem,fixtureNow,expired} = fixture;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sightline-tls-config-'));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const certFile = path.join(temp, 'cert.pem');
@@ -156,13 +183,16 @@ test('missing certificate, missing key, and in-tree key configuration fail befor
     SIGHTLINE_TLS_BIND: '192.168.20.8',
     SIGHTLINE_TLS_PORT: '8080'
   };
-  const settings = extra => HostTransport.loadReleaseTlsConfig({
-    env: { ...base, ...extra }, projectRoot: root, interfaces, now: new Date('2026-11-01T00:00:00Z')
+  const settings = (extra, projectRoot = root) => HostTransport.loadReleaseTlsConfig({
+    env: { ...base, ...extra }, projectRoot, interfaces, now: fixtureNow
   });
   assert.throws(() => settings({ SIGHTLINE_TLS_PORT: '8443' }), /fixed Android LAN port 8080/);
   assert.throws(() => settings({ SIGHTLINE_TLS_KEY_FILE: keyFile }), /TLS certificate file path is required/);
   assert.throws(() => settings({ SIGHTLINE_TLS_CERT_FILE: certFile }), /TLS private key file path is required/);
-  assert.throws(() => settings({ SIGHTLINE_TLS_CERT_FILE: certFile, SIGHTLINE_TLS_KEY_FILE: path.join(root, 'tests', 'fixtures', 'TEST-ONLY-do-not-deploy-key.pem') }), /outside the project tree/);
+  const fakeProject = fs.mkdtempSync(path.join(temp,'fixture-project-'));
+  const inTreeKey = path.join(fakeProject,'test-only.key');
+  fs.writeFileSync(inTreeKey,keyPem);
+  assert.throws(() => settings({ SIGHTLINE_TLS_CERT_FILE: certFile, SIGHTLINE_TLS_KEY_FILE: inTreeKey },fakeProject), /outside the project tree/);
   assert.throws(() => settings({ ...base, SIGHTLINE_TLS_CERT_FILE: certFile, SIGHTLINE_TLS_KEY_FILE: keyFile }), /SAN does not match/);
   assert.throws(() => settings({ ...base, SIGHTLINE_TLS_HOST: 'sightline.test', SIGHTLINE_TLS_CERT_FILE: certFile, SIGHTLINE_TLS_KEY_FILE: keyFile }), /non-reserved DNS hostname/);
 });
@@ -241,5 +271,5 @@ test('Android build and browser sources preserve secure release selection withou
   assert.match(server, /negotiation\.features/);
   assert.match(server, /lastActionSeq/);
   assert.match(page, /SightlineTransport\.resolveWebSocketEndpoint/);
-  assert.match(page, /JSON\.stringify\(\{ t: 'hello', v: MP_PROTOCOL, features: MP_FEATURES, name: MP\.name \}\)/);
+  assert.match(page, /var hello=\{ t: 'hello', v: MP_PROTOCOL, features: MP_FEATURES, name: MP\.name \};\s+if\(!securePage\).*hello\.lobbyPeer/);
 });

@@ -53,9 +53,17 @@ for (const flavor of ['www', 'phone-host']) {
       counts.set(obj,0);
       obj.addEventListener('dispose',()=>counts.set(obj,counts.get(obj)+1));
     }
-    const c={scene, worldObjs:[group,instanceB], obstacleMeshes:[child]};
+    const art=new THREE.Group(), disposed=[];
+    scene.add(art);
+    const c={scene, worldObjs:[group,instanceB], obstacleMeshes:[child],
+      tileworksLoad:{abort(){disposed.push("abort");}},
+      tileworksWorld:[{group:art,dispose(){disposed.push("art");}}],
+      SightlineTrainingProp:{cancel(){disposed.push("prop");}}};
     load('clearWorld',c);
     c.clearWorld();
+    assert.deepEqual(disposed,['abort','art','prop']);
+    assert.equal(c.tileworksLoad,null);
+    assert.equal(c.tileworksWorld.length,0);
     assert.deepEqual([...counts.values()],[1,1,1,1,1,1,1,0,0]);
     assert.deepEqual(scene.children,[outside]);
     assert.equal(c.worldObjs.length,0);

@@ -19,7 +19,8 @@ function useActualCarbine(lab) {
   };
 
   // Run the real first-person builder and world bake; only the DOM/canvas is shimmed.
-  for (const name of ['vr18-v31.js', 'optics-v1.js', 'weapon-realism.js']) {
+  context.window.atob = value => Buffer.from(value, 'base64').toString('latin1');
+  for (const name of ['vr18-v31.js', 'optics-v1.js', 'sidewinder-surface.js', 'arsenal-blender-surfaces.js', 'weapon-realism.js']) {
     vm.runInContext(lab.read(name), context, { filename: name });
   }
   for (const [start, end] of [
