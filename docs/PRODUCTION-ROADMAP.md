@@ -6,6 +6,27 @@
 
 Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline only uses `SIGHTLINE.bat offline` then `SIGHTLINE.bat open-offline` in a second window. For a clean update, fetch the correct remote and fast-forward only. Preserve dirty or divergent work in place.
 
+## Clean recovery
+
+**Playable source** is [GitHub main](https://github.com/Nschess/SightlineV3/tree/main). The consolidated gameplay checkpoint is `01c1711`. The recovery documentation and inventory update is tagged `sightline/recovery-main-v1`. Verify the live branch using the remote, since later accepted changes can advance it.
+
+From an empty parent folder in Windows CMD with Git and Node.js 24, use the following commands. No archived Codex directory, asset server, Python or Blender is needed for PC play.
+
+```bat
+git clone --branch main https://github.com/Nschess/SightlineV3.git SightlineV3
+cd SightlineV3
+git status -sb
+git rev-parse HEAD
+git ls-remote origin refs/heads/main
+node tests/phase2-android-asset-parity.mjs
+powershell -NoProfile -File tools/package-candidate.ps1 -VerifyOnly
+PLAY-SIGHTLINE.bat
+```
+
+**Editable source** lives on [codex/chalk-source-recovery](https://github.com/Nschess/SightlineV3/tree/codex/chalk-source-recovery). From the same parent folder, use `git clone --single-branch --branch codex/chalk-source-recovery https://github.com/Nschess/SightlineV3.git Sightline-Art`. See `art-production/RECOVERY.md` and `art-production/SOURCE-SHA256.txt` there. Use Blender 5.2.5 LTS. The portable copies preserve the project scenes, packed artwork, character motion and rig data. Local paths and archive compression can differ. The approved gameplay assets, runtime maps, configs, textures and animation logic remain under `AndroidProject/app/src/main/assets` on main.
+
+**Reset boundary.** The public development branch contains reviewed snapshots, not the private commits. Keep the original repositories, unpublished edits, local artwork, historical build archives, evidence and owner-only keys until any needed private copies have been verified off this PC. Recovery of the signed Android application requires separate signing credentials. Software installations, native dependencies and device acceptance are separate from source recovery. See [Android setup](../AndroidProject/PHONE-HOST-RUNTIME-SETUP.md).
+
 ## Included in the consolidated source
 
 | Area | Integrated work and provenance |
@@ -22,7 +43,7 @@ Historical hashes are provenance in the original development repository. Private
 
 ## Isolated and pending
 
-- **Next objective — Stage 10A owner art review.** Chalk `413bc22` and brief `9e515d6` remain references. Finish and character improvements `fa55f25` are protected on local `codex/chalk-finish-preserved`. Accent candidate `223ea48` on `codex/chalk-accent-review` awaits review. No runtime promotion. Review against the approved concept at player scale before authorizing more art. Older held exteriors, retired Shoal, rejected glove reduction, kiln and discarded experiments stay archived. See the private decision ledger at `223ea48:docs/PRODUCTION-ROADMAP.md` in the original repository.
+- **Next objective — Stage 10A owner art review.** Chalk `413bc22` and brief `9e515d6` remain references. Finish and character improvements `fa55f25` are protected on local `codex/chalk-finish-preserved`. Accent candidate `223ea48` on `codex/chalk-accent-review` awaits review. Their portable development copies are in the source recovery branch. No runtime promotion. Review against the approved concept at player scale before authorizing more art. Older held exteriors, retired Shoal, rejected glove reduction, kiln and discarded experiments stay archived. See the private decision ledger at `223ea48:docs/PRODUCTION-ROADMAP.md` in the original repository.
 - **Stage 11.** Measure the drying loft triangle concentration, increased cover geometry and inconclusive packing-case pacing. Measure shader/GPU cost, Meridian outliers and shadow edges before optimizing.
 - **Stage 12.** Recheck native phone hosting, Galaxy A17 lifecycle and both Wi-Fi directions. Host-enabled experiments `6f34da6` / `cd0f81c`, mobile projection comparisons, new controls, diagnostics, graphics and recovery-integration branches retain separate acceptance requirements. Keep original Android recovery refs. Do not replace current shared pages with earlier branch snapshots.
 - **Stage 13.** Require release-gate evidence, device acceptance, rights and signing review before distribution. No binary release authorized by this consolidation.

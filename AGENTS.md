@@ -15,6 +15,13 @@ These project requirements supplement the global Codex Engineering Standards. If
 9. End each completed task with the current branch, commit, verified push status and next development objective.
 10. Within approved scope, perform routine technical operations without repeated approval gates. Stop for genuine scope, permission or safety conflicts and meaningful owner decisions.
 
+## Reset and recovery
+
+- Use the verified public https://github.com/Nschess/SightlineV3.git repository. Start a clean session in a clone of `main`. Confirm its HEAD and upstream before work. Use [the recovery commands](docs/PRODUCTION-ROADMAP.md#clean-recovery) instead of an old Codex directory.
+- `codex/chalk-source-recovery` holds portable authoring snapshots, including both Chalk revisions. It is an archive for development, never the playable baseline. Do not merge or run its historical authoring scripts as a startup step. Keep approved source, animation and texture dependencies recoverable alongside the game.
+- Every branch in this repository is public. Verify rights and remove private metadata from export copies before publishing. Keep credentials, signing material, private patches, local SDK paths, machine configuration and unreviewed branch history off GitHub. Keep exact originals where changed.
+- Before storage cleanup, inventory uncommitted/ignored files, all linked worktrees and Git directories, verify a separate clean clone and any private backups, then obtain explicit owner approval per deletion scope. A second copy on the same PC cannot protect against a reset. Never delete a shared Git directory while another checkout depends on it.
+
 ## Protected baselines and scope
 - Treat the Phase 8 master, the original historical ZIP archives, and the verified Claude v12.8 DEV package as protected recovery sources. Do not overwrite or delete them.
 - Make changes in a clearly isolated candidate or working copy. Do not silently turn the independent package extraction into a replacement release.
