@@ -6,6 +6,14 @@
 
 Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline only uses `SIGHTLINE.bat offline` then `SIGHTLINE.bat open-offline` in a second window. For a clean update, fetch the correct remote and fast-forward only. Preserve dirty or divergent work in place.
 
+## Weapon art standard and current review
+
+**15 December 2026.** The owner approved the grounded Kestrel MP direction at private reference `e976ac19f1814428275f49067f2bf4bddc91c005` as the artistic floor for the 28 firearm entries. Apply the [production standard](WEAPON-PRODUCTION-STANDARD.md) and consult the [arsenal tracker](WEAPON-ARSENAL-TRACKER.md) before any firearm work. This replaces illustrated concept selection for these entries. The Stage 10A character brief remains separate.
+
+**Documentation scope.** Carry only the approved workflow, repository instructions, tracker and catalog check from the private study. Base and rollback are `7c307d00a5a7717baf131b5449b7b47afcaee420`. Check both runtime inventories and the source manifest. Preserve all gameplay and art bytes. Keep the private art, screenshots, local QA and rejected history outside this change. The public playable Kestrel remains the earlier version.
+
+**Open gate.** Kestrel MP is the sole benchmark in review. The saved scene, evaluated export and in-game review are on the private feature lineage. Resolve remaining live performance and manual Galaxy A17 checks before gameplay promotion. A missing private checkpoint blocks artistic sign-off. Mako .45 is a recommendation for queue approval only. No other production start.
+
 ## Clean recovery
 
 **Playable source** is [GitHub main](https://github.com/Nschess/SightlineV3/tree/main). The consolidated gameplay checkpoint is `01c1711`. The recovery documentation and inventory update is tagged `sightline/recovery-main-v1`. Verify the live branch using the remote, since later accepted changes can advance it.

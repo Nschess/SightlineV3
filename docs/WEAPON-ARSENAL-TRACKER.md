@@ -1,0 +1,59 @@
+# Sightline V3 arsenal progress
+
+Updated 15 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
+
+**One active entry.** Kestrel MP is the approved artistic benchmark. Technical qualification is still open. Eleven older finishes have individual owner decisions. Sixteen entries await work under this standard, including the queue recommendation. No other entry is authorized to start.
+
+## How to read the table
+
+- **Reference** identifies the approved direction at `e976ac19f1814428275f49067f2bf4bddc91c005`. The full editable source and evidence are in the private Kestrel lineage. The material named Kestrel on Falcon A3 is a different asset.
+- **Preserve** identifies an earlier approved finish at its recorded private art SHA. These have first-person review history. They retain their decisions and are ungraded against this new floor. No retrospective rework, fresh Blender/export claim or group approval is implied.
+- **Proposed** reserves a recommendation for owner selection only. **Waiting** includes existing gameplay art and prior studies without approval for this new workflow.
+- **Open** means evidence or acceptance is still required. **Held** keeps the revamp out of production. These labels describe new work, never removal of the existing playable entry.
+
+| Runtime ID | Game entry | State | Direction or finish | Private reference | Owner decision | Device | Integration |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `kestrel` | Kestrel MP | Reference | Grounded | `e976ac19f181` | Direction approved | Open | Held |
+| `stinger` | Stinger LAR | Preserve | B | `f71df89b2c2a` | Finish approved | Open | Held |
+| `aurora` | Aurora-9 | Preserve | Fold | `e50c2f4510cd` | Finish approved | Open | Held |
+| `rampart` | Rampart BR | Preserve | Walnut | `898ad74db09c` | Finish approved | Open | Held |
+| `rook117` | ROOK117 | Preserve | Foundry | `69e88a1ebadf` | Finish approved | Open | Held |
+| `falcon` | Falcon A3 | Preserve | Kestrel | `2f59c5dd5a47` | Finish approved | Open | Held |
+| `breacher` | Breacher | Preserve | Sorrel | `471542b82cfe` | Finish approved | Open | Held |
+| `scatter` | Scatter-12 | Preserve | Hornet | `268d3b8751b1` | Finish approved | Open | Held |
+| `ember` | Emberline 12 | Preserve | Mariner | `c7b79ae09882` | Finish approved | Open | Held |
+| `thunder` | Thunderfall 8 | Preserve | Kiln | `a575b6f53991` | Finish approved | Open | Held |
+| `hammer` | Hammer 2-bore | Preserve | Sterling | `2bb81ca5ae54` | Finish approved | Open | Held |
+| `smg` | Vesper SMG | Preserve | Dusk · Shutter | `61391dcacb93` | Finish approved | Open | Held |
+| `mako` | Mako .45 | Proposed | — | — | Pending | Open | Held |
+| `switchback` | Switchback-9 | Waiting | — | — | Pending | Open | Held |
+| `needle` | Needle PDW | Waiting | — | — | Pending | Open | Held |
+| `pistol` | Sidewinder | Waiting | — | — | Pending | Open | Held |
+| `hawk` | Hawk .50 | Waiting | — | — | Pending | Open | Held |
+| `carbine` | VR-18 Carbine | Waiting | — | — | Pending | Open | Held |
+| `ranger` | Ranger DMR | Waiting | — | — | Pending | Open | Held |
+| `tide` | Tideglass DMR | Waiting | — | — | Pending | Open | Held |
+| `vantage` | Vantage Scout | Waiting | — | — | Pending | Open | Held |
+| `pinion` | Pinion SR-20 | Waiting | — | — | Pending | Open | Held |
+| `longbow` | Longbow | Waiting | — | — | Pending | Open | Held |
+| `bulwark` | Bulwark LMG | Waiting | — | — | Pending | Open | Held |
+| `mistral` | Mistral LSW | Waiting | — | — | Pending | Open | Held |
+| `forge` | Forge Drum-45 | Waiting | — | — | Pending | Open | Held |
+| `bastion` | Bastion-86 | Waiting | — | — | Pending | Open | Held |
+| `cyclone` | Cyclone-54 | Waiting | — | — | Pending | Open | Held |
+
+## Active qualification record
+
+| Kestrel MP gate | Evidence or remaining action |
+| --- | --- |
+| Authoring | Editable Blender scene retained. Verify its digest against the standard. |
+| Export | Geometry and response fields round-tripped. Matching offline and phone-host candidate. |
+| Player view | Actual renderer reviewed at desktop and touch-preview sizes in ready, centered, shade and movement states. |
+| Motion | Scripted normal and slow playback reviewed. Manual input and device playback remain open. |
+| Budget | Ready and peak counts within budget. Live performance and physical hardware remain separate gates. |
+| Decision | Direction approved on 15 December 2026. Preserve the source. No further cosmetic pass requested. |
+| Rollout | Private candidate. Physical Galaxy A17, low-end hardware, production integration and release remain open. |
+
+**Recommended next selection — Mako .45.** The prior player audit found 31 desktop and 32 touch draws, a broad olive wedge and an outline easy to confuse with Switchback-9 at phone size. That makes it a useful test of visual differentiation and reduced submissions in the same first-person family. Reserve its place only. No designs, scene or code changes have begun.
+
+When a decision changes, update the row and this qualification record with the actual ID, authoring SHA, export identity, player evidence, motion evidence, cost, owner scope, device and integration results. Retain the previous results in the roadmap. Reconcile IDs and names with both runtime catalogs, including the separately registered ROOK117. Allow only one entry in active production.
