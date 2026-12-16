@@ -12,9 +12,9 @@ Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline o
 
 **Documentation scope.** Carry only the approved workflow, repository instructions, tracker and catalog check from the private study. Base and rollback are `7c307d00a5a7717baf131b5449b7b47afcaee420`. Check both runtime inventories and the source manifest. Preserve all gameplay and art bytes. Keep the private art, screenshots, local QA and rejected history outside this change. The public playable Kestrel remains the earlier version.
 
-**16 December 2026.** The owner confirmed Kestrel as a quality benchmark and approved Mako .45 Umber at private checkpoint `79df57e382168b85749af23acaec437b13d87e29`. Study the approved arsenal and decide each exterior independently. Reuse the Blender, material, performance and integration methods. Switchback-9 is the sole entry in private review. Hold for owner approval before opening another entry.
+**16 December 2026.** The owner confirmed Kestrel as a quality benchmark and approved Mako .45 Umber at private checkpoint `79df57e382168b85749af23acaec437b13d87e29`. Study the approved arsenal and decide each exterior independently. Reuse the Blender, material, performance and integration methods. The owner subsequently approved Switchback-9 Flint at private checkpoint `5a0746827bf64c50caf4e92b5e37bf3efd31a8eb`. Needle PDW is the only entry in private review. Judge plausible proportions, surface hierarchy and in-game readability before comparing individuality. Reuse the technical pipeline and preserve each approved design. Hold for owner review.
 
-**Documentation handoff.** The updated instructions and tracker use `cc3420eeb7073a5c900f4caf6865840e6399a9bc` as their rollback on `codex/weapon-policy-only`. Keep private gameplay assets, captures and art history out of this change. Physical Galaxy A17 verification, the earlier Outbreak hitch and shared glove work remain separate. No game promotion or release.
+**Documentation handoff.** The updated instructions and tracker use `6c1ca0f8475af8ea21a8ae5e40b8457de6a61928` as their rollback on `codex/weapon-policy-only`. Keep private gameplay assets, captures and art history out of this change. Physical Galaxy A17 verification, the earlier Outbreak hitch and shared glove work remain separate. No game promotion or release.
 
 ## Clean recovery
 

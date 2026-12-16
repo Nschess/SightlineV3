@@ -19,6 +19,28 @@
 3. **Check recognition in play.** Compare at phone size in grayscale with names obscured. Look at the outer shape, the large light and dark masses and the near third in ready, centered and exposed motion views. Restore color, lighting and the real HUD for acceptance. Record the strongest resemblance, the independent cues and the evidence. This is an artistic review, never a numerical similarity quota.
 4. **Intervene selectively.** If the same design reads through a recolor, identify the shared form responsible. Change the smallest meaningful area and recheck matched frames. Keep convincing geometry, materials and performance. Stop when differences are clear in play. Never add gratuitous details, futuristic shapes, extra passes or a concept cycle solely to make a difference.
 
+## Credibility before distinction
+
+**The first veto is visual credibility.** A highly distinctive, implausible body fails immediately. Use the following review order for every nonfunctional player model. Keep the technical pipeline and the individual artistic brief separate.
+
+1. **Look at gameplay first.** Compare the ready, centered and exposed motion views with the approved quality floor and grounded professional game art at similar screen sizes. Use [Valve’s in-hand examples](https://www.counter-strike.net/workshop/workshopstyleguide) for hierarchy and tonal range. Record whether each reference shows the player camera or an external view. Keep references external and never copy artwork.
+2. **Test proportion before novelty.** Use the existing glove and sleeve for scale. Judge near-to-far taper, the share of the screen taken by the nearest mass, the center opening and the size of transitions. A broad padded end, a waist pinched for drama, inflated curves, oversized gaps or an isolated badge can make a plausible profile read as a toy. Inspect the same geometry at rest and moving. Preserve the camera and hand pose when judging a change.
+3. **Read the surfaces.** Require coherent changes of plane, a clear dominant mass and quieter supporting details. Highlights should explain an edge or material boundary. Verify that dark surfaces remain separate in shade and bright edges stay restrained in sun. Resolve silhouette or join failures in the mesh before adding finish, grain or wear.
+4. **Then check individuality.** Shared conventions and quiet straight runs are welcome. An independently composed model can belong to the same visual family. Reject copied layouts and superficial recoloring. Never enlarge, inflate, curve or decorate a credible body just to win a comparison. If the two goals conflict, return to proportion and hierarchy first.
+
+Record a failure with the raw frame, the decision that caused it and the smallest correction. Preserve working technical systems. Verify the same views after correction and retain the earlier evidence. Technical budgets, a dramatic silhouette or a favorable side view cannot override a failed player view.
+
+## Body recognition before finishing
+
+Apply this secondary check after the credibility review. Seek recognition from the body alone, including within a class. Return to the first gate after any shape change.
+
+1. **Inventory the full approved roster.** Review the actual first-person frames at a common phone-scale viewport. Use comparable framing and poses. Include the current approved version of each entry. Record the references used and any gaps.
+2. **Compose from the role.** Start independent body profiles in the existing rig space. Decide how the large volumes distribute their weight, where the silhouette widens or recedes, how surfaces meet and how the near shape changes on centering. An inherited blank rig, technical mesh helpers, export code and shader interfaces are reusable. Another entry's body geometry and layout stay with that entry.
+3. **Suppress shortcuts.** Inspect the new body against the roster in grayscale without names, accent colors, markings or fine decorative detail. Compare the nearest neighbors again with the upper accessories out of view. Check the large contour and value groups in ready, centered and exposed movement frames. The shape must remain immediately identifiable from ordinary gameplay distance. A unique attachment, stamp, recolor, small cutout or rearranged surface fittings cannot rescue a derivative body.
+4. **Record the judgment.** Name the dominant body cue and strongest resemblance, then explain why the entry passes or where it fails. Keep the comparison as evidence. A reviewer judgment is not a blind player study. If the body reads as a variation of an approved entry, reject the affected shape and correct its proportions or composition before adding surface detail. Keep successful work and recheck in the original camera. Restore full materials and the real HUD for final game review.
+
+Preserve grounded military proportions, plausible boundaries and a calm center. A memorable shape can be simple. Do not force a new motif, unusual projection, extra geometry or decorative cost to satisfy this gate.
+
 ## Why this rebuild succeeded
 
 | Evidence from the player view | Diagnosis | Decision to carry forward |

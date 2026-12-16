@@ -2,7 +2,7 @@
 
 Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
 
-**One active entry.** Switchback-9 is in private art review. Kestrel MP sets the quality floor. Mako .45 and eleven earlier entries have owner decisions. Fourteen entries await selection.
+**One active entry.** Needle PDW is the only entry in private art review. Kestrel MP sets the quality floor. Thirteen other entries have owner decisions. Thirteen await selection.
 
 ## How to read the table
 
@@ -26,8 +26,8 @@ Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `hammer` | Hammer 2-bore | Preserve | Sterling | `2bb81ca5ae54` | Finish approved | Open | Held |
 | `smg` | Vesper SMG | Preserve | Dusk · Shutter | `61391dcacb93` | Finish approved | Open | Held |
 | `mako` | Mako .45 | Preserve | Umber | `79df57e38216` | Direction approved | Open | Held |
-| `switchback` | Switchback-9 | Active | Private review | — | Pending artwork review | Open | Held |
-| `needle` | Needle PDW | Waiting | — | — | Pending | Open | Held |
+| `switchback` | Switchback-9 | Preserve | Flint | `5a0746827bf6` | Artwork approved | Open | Held |
+| `needle` | Needle PDW | Active | Private review | — | Pending artwork review | Open | Held |
 | `pistol` | Sidewinder | Waiting | — | — | Pending | Open | Held |
 | `hawk` | Hawk .50 | Waiting | — | — | Pending | Open | Held |
 | `carbine` | VR-18 Carbine | Waiting | — | — | Pending | Open | Held |
@@ -58,6 +58,6 @@ Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 
 **Owner decisions.** Mako .45 Umber was approved for artistic direction at private checkpoint `79df57e382168b85749af23acaec437b13d87e29`. Its Blender scene, matched frames and measured costs stay on the feature lineage. Mako and Kestrel require separate device and integration evidence.
 
-**Switchback-9.** The first waiting entry after Mako is the sole active task. Apply the [independent art direction review](WEAPON-PRODUCTION-STANDARD.md#independent-art-direction). Owner approval of this artwork is pending. Preserve the existing playable assets.
+**Switchback-9 · Flint.** Artwork approved at private checkpoint `5a0746827bf64c50caf4e92b5e37bf3efd31a8eb`. Preserve the technical evidence and separate device and integration gates. **Needle PDW** remains in private review. Apply [credibility before distinction](WEAPON-PRODUCTION-STANDARD.md#credibility-before-distinction) and await owner judgment before advancing.
 
 When a decision changes, update the row and this qualification record with the actual ID, authoring SHA, export identity, player evidence, motion evidence, cost, owner scope, device and integration results. Retain the previous results in the roadmap. Reconcile IDs and names with both runtime catalogs, including the separately registered ROOK117. Allow only one entry in active production.
