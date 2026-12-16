@@ -12,7 +12,9 @@ Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline o
 
 **Documentation scope.** Carry only the approved workflow, repository instructions, tracker and catalog check from the private study. Base and rollback are `7c307d00a5a7717baf131b5449b7b47afcaee420`. Check both runtime inventories and the source manifest. Preserve all gameplay and art bytes. Keep the private art, screenshots, local QA and rejected history outside this change. The public playable Kestrel remains the earlier version.
 
-**Open gate.** Kestrel MP is the sole benchmark in review. The saved scene, evaluated export and in-game review are on the private feature lineage. Resolve remaining live performance and manual Galaxy A17 checks before gameplay promotion. A missing private checkpoint blocks artistic sign-off. Mako .45 is a recommendation for queue approval only. No other production start.
+**16 December 2026.** The owner confirmed Kestrel as a quality benchmark and approved Mako .45 Umber at private checkpoint `79df57e382168b85749af23acaec437b13d87e29`. Study the approved arsenal and decide each exterior independently. Reuse the Blender, material, performance and integration methods. Switchback-9 is the sole entry in private review. Hold for owner approval before opening another entry.
+
+**Documentation handoff.** The updated instructions and tracker use `cc3420eeb7073a5c900f4caf6865840e6399a9bc` as their rollback on `codex/weapon-policy-only`. Keep private gameplay assets, captures and art history out of this change. Physical Galaxy A17 verification, the earlier Outbreak hitch and shared glove work remain separate. No game promotion or release.
 
 ## Clean recovery
 

@@ -1,8 +1,8 @@
 # Sightline V3 arsenal progress
 
-Updated 15 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
+Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
 
-**One active entry.** Kestrel MP is the approved artistic benchmark. Technical qualification is still open. Eleven older finishes have individual owner decisions. Sixteen entries await work under this standard, including the queue recommendation. No other entry is authorized to start.
+**One active entry.** Switchback-9 is in private art review. Kestrel MP sets the quality floor. Mako .45 and eleven earlier entries have owner decisions. Fourteen entries await selection.
 
 ## How to read the table
 
@@ -25,8 +25,8 @@ Updated 15 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `thunder` | Thunderfall 8 | Preserve | Kiln | `a575b6f53991` | Finish approved | Open | Held |
 | `hammer` | Hammer 2-bore | Preserve | Sterling | `2bb81ca5ae54` | Finish approved | Open | Held |
 | `smg` | Vesper SMG | Preserve | Dusk · Shutter | `61391dcacb93` | Finish approved | Open | Held |
-| `mako` | Mako .45 | Proposed | — | — | Pending | Open | Held |
-| `switchback` | Switchback-9 | Waiting | — | — | Pending | Open | Held |
+| `mako` | Mako .45 | Preserve | Umber | `79df57e38216` | Direction approved | Open | Held |
+| `switchback` | Switchback-9 | Active | Private review | — | Pending artwork review | Open | Held |
 | `needle` | Needle PDW | Waiting | — | — | Pending | Open | Held |
 | `pistol` | Sidewinder | Waiting | — | — | Pending | Open | Held |
 | `hawk` | Hawk .50 | Waiting | — | — | Pending | Open | Held |
@@ -42,7 +42,7 @@ Updated 15 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `bastion` | Bastion-86 | Waiting | — | — | Pending | Open | Held |
 | `cyclone` | Cyclone-54 | Waiting | — | — | Pending | Open | Held |
 
-## Active qualification record
+## Kestrel qualification record
 
 | Kestrel MP gate | Evidence or remaining action |
 | --- | --- |
@@ -54,6 +54,10 @@ Updated 15 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | Decision | Direction approved on 15 December 2026. Preserve the source. No further cosmetic pass requested. |
 | Rollout | Private candidate. Physical Galaxy A17, low-end hardware, production integration and release remain open. |
 
-**Recommended next selection — Mako .45.** The prior player audit found 31 desktop and 32 touch draws, a broad olive wedge and an outline easy to confuse with Switchback-9 at phone size. That makes it a useful test of visual differentiation and reduced submissions in the same first-person family. Reserve its place only. No designs, scene or code changes have begun.
+## Active qualification record
+
+**Owner decisions.** Mako .45 Umber was approved for artistic direction at private checkpoint `79df57e382168b85749af23acaec437b13d87e29`. Its Blender scene, matched frames and measured costs stay on the feature lineage. Mako and Kestrel require separate device and integration evidence.
+
+**Switchback-9.** The first waiting entry after Mako is the sole active task. Apply the [independent art direction review](WEAPON-PRODUCTION-STANDARD.md#independent-art-direction). Owner approval of this artwork is pending. Preserve the existing playable assets.
 
 When a decision changes, update the row and this qualification record with the actual ID, authoring SHA, export identity, player evidence, motion evidence, cost, owner scope, device and integration results. Retain the previous results in the roadmap. Reconcile IDs and names with both runtime catalogs, including the separately registered ROOK117. Allow only one entry in active production.
