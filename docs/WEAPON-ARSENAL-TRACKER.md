@@ -2,7 +2,7 @@
 
 Updated 18 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
 
-**Ridgeway finish approved.** Nineteen entries have an owner decision. Nine remain. The owner approved Tideglass DMR’s direction and authorized selective material finishing. Final artwork is pending. Keep Outbreak investigation separate.
+**Breakwater finish approved.** Twenty approved finishes are preserved. Vantage Scout is in private form review. Seven entries are queued. Osprey performance stays separate.
 
 ## How to read the table
 
@@ -32,8 +32,8 @@ Updated 18 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `hawk` | Hawk .50 | Preserve | Anvil | `0cd9a8fe856f` | Finish approved | Open | Held |
 | `carbine` | VR-18 Carbine | Preserve | Osprey | `6b722ba656d2` | Direction approved | Open | Held |
 | `ranger` | Ranger DMR | Preserve | Ridgeway | `fab5d36` / `443bf79` | Finish approved | Open | Held |
-| `tide` | Tideglass DMR | Active | Breakwater | `ea79812` / `f4b1bfd` | Direction approved, finish pending | Open | Held |
-| `vantage` | Vantage Scout | Waiting | — | — | Pending | Open | Held |
+| `tide` | Tideglass DMR | Preserve | Breakwater | `4fa0ea4` / `8d9fb86` | Finish approved | Open | Held |
+| `vantage` | Vantage Scout | Active | Lark | — | Owner form review required | Open | Held |
 | `pinion` | Pinion SR-20 | Waiting | — | — | Pending | Open | Held |
 | `longbow` | Longbow | Waiting | — | — | Pending | Open | Held |
 | `bulwark` | Bulwark LMG | Waiting | — | — | Pending | Open | Held |
