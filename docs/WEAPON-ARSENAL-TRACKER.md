@@ -2,7 +2,7 @@
 
 Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
 
-**Osprey artwork approved.** Eighteen entries have an owner decision. Ten remain. The owner authorized private Ranger DMR production separately from the Outbreak investigation.
+**Osprey artwork approved.** Eighteen entries have an owner decision. Ten remain. Ranger DMR is authorized independently of Outbreak. The owner rejected Cypress and reserved the replacement form decision before finishing.
 
 ## How to read the table
 
