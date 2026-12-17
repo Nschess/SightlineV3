@@ -31,7 +31,7 @@ Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `pistol` | Sidewinder | Preserve | Sable | `bb23690b6834` | Finish approved | Open | Held |
 | `hawk` | Hawk .50 | Preserve | Anvil | `0cd9a8fe856f` | Finish approved | Open | Held |
 | `carbine` | VR-18 Carbine | Preserve | Osprey | `6b722ba656d2` | Direction approved | Open | Held |
-| `ranger` | Ranger DMR | Active | — | — | Pending | Open | Held |
+| `ranger` | Ranger DMR | Active | Ridgeway | `f831292` | Direction approved, form pending | Open | Held |
 | `tide` | Tideglass DMR | Waiting | — | — | Pending | Open | Held |
 | `vantage` | Vantage Scout | Waiting | — | — | Pending | Open | Held |
 | `pinion` | Pinion SR-20 | Waiting | — | — | Pending | Open | Held |
