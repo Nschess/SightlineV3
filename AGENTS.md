@@ -87,7 +87,7 @@ These project requirements supplement the global Codex Engineering Standards. If
 
 ## Weapon production standard
 
-- Prefer Ridgeway's artist-directed Blender and selective UV workflow. Reuse the offline tools in the standard with new drawings and material boundaries for each player model. Compare preliminary shading in both layouts and wait for the owner's form decision before baking or packing a finish. Run one heavy task at a time, one background Blender with at most two threads, and close temporary processes after each job.
+- Before each new player model, follow [Independent art direction](docs/WEAPON-PRODUCTION-STANDARD.md#independent-art-direction). Study fresh role-specific references, flag resemblance risks across the approved arsenal and choose the modeling approach from this entry's forms. The last success confers no design preference. Reject a recognizable derivative even when it passes technical checks. Reuse the offline tools, selective UV support and validation where appropriate. Compare preliminary shading in both layouts and wait for the owner's form decision before baking or packing a finish. Run one heavy task at a time, one background Blender with at most two threads, and close temporary processes after each job.
 
 - When a procedural assembly fails in the player view, stop and use the [artist-directed Blender workflow](docs/WEAPON-PRODUCTION-STANDARD.md#artist-directed-blender-surfaces) and shared offline tools. Preserve Osprey’s approved method while designing each body independently. Review the large forms and preliminary materials in gameplay before fine detail. Artistic approval never closes the technical gate.
 
