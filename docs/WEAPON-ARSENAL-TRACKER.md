@@ -2,7 +2,7 @@
 
 Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
 
-**One active entry.** Sidewinder is the only entry in private art review. Kestrel MP sets the quality floor. Fourteen other entries have owner decisions. Twelve await selection.
+**One active entry.** Hawk .50 is in private art review. Kestrel MP sets the quality floor. Fifteen other entries have owner decisions. Eleven await selection.
 
 ## How to read the table
 
@@ -28,8 +28,8 @@ Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `mako` | Mako .45 | Preserve | Umber | `79df57e38216` | Direction approved | Open | Held |
 | `switchback` | Switchback-9 | Preserve | Flint | `5a0746827bf6` | Artwork approved | Open | Held |
 | `needle` | Needle PDW | Preserve | Slate | `44e2e67726f6` | Direction approved | Open | Held |
-| `pistol` | Sidewinder | Active | Sable | `c346a88f3e62` | Optimization only, artwork pending | Open | Held |
-| `hawk` | Hawk .50 | Waiting | — | — | Pending | Open | Held |
+| `pistol` | Sidewinder | Preserve | Sable | `bb23690b6834` | Finish approved | Open | Held |
+| `hawk` | Hawk .50 | Active | — | — | Pending | Open | Held |
 | `carbine` | VR-18 Carbine | Waiting | — | — | Pending | Open | Held |
 | `ranger` | Ranger DMR | Waiting | — | — | Pending | Open | Held |
 | `tide` | Tideglass DMR | Waiting | — | — | Pending | Open | Held |
@@ -58,6 +58,6 @@ Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 
 **Owner decisions.** Mako .45 Umber was approved for artistic direction at private checkpoint `79df57e382168b85749af23acaec437b13d87e29`. Its Blender scene, matched frames and measured costs stay on the feature lineage. Mako and Kestrel require separate device and integration evidence.
 
-**Switchback-9 · Flint.** Artwork approved at private checkpoint `5a0746827bf64c50caf4e92b5e37bf3efd31a8eb`. Preserve the technical evidence and separate device and integration gates. **Needle PDW · Slate.** The owner approved the corrected direction at private source `dd756488061124c3f9b95589c9bb3c87fb5086ad`, preserved with the review at `44e2e67726f6b009d9cd59a164206b6da828ba30`. **Sidewinder · Sable.** The owner accepted the technical optimization only at private checkpoint `c346a88f3e62e0e1d197710677373b9f729aec84`. Continue the [art review](WEAPON-PRODUCTION-STANDARD.md#credibility-before-distinction) on this entry alone. Hold integration and further selection.
+**Switchback-9 · Flint.** Artwork approved at private checkpoint `5a0746827bf64c50caf4e92b5e37bf3efd31a8eb`. Preserve the technical evidence and separate device and integration gates. **Needle PDW · Slate.** The owner approved the corrected direction at private source `dd756488061124c3f9b95589c9bb3c87fb5086ad`, preserved with the review at `44e2e67726f6b009d9cd59a164206b6da828ba30`. **Sidewinder · Sable.** The owner approved Sidewinder Sable at private source `bb23690b6834c6977a66d4601f6674eb34c36178` and review `6321af4e2aa378b05d4e29144246c0bade0005f8`. Preserve both. Hawk .50 is the only active private artwork. Device approval and game integration remain on hold.
 
 When a decision changes, update the row and this qualification record with the actual ID, authoring SHA, export identity, player evidence, motion evidence, cost, owner scope, device and integration results. Retain the previous results in the roadmap. Reconcile IDs and names with both runtime catalogs, including the separately registered ROOK117. Allow only one entry in active production.
