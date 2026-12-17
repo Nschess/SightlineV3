@@ -35,4 +35,17 @@ function packReviewed(id, rawForm, rawResponse) {
   }).join(',\n');
   return {data,fields};
 }
-module.exports = {packReviewed};
+function packSelective(id, rawForm, rawResponse, rawUV, batches) {
+  const packed = packReviewed(id,rawForm,rawResponse);
+  const {form,uv} = JSON.parse(rawUV);
+  if (form !== JSON.parse(rawResponse).form) throw Error('Unreviewed UVs');
+  const geometry = JSON.parse(rawForm);
+  if (!Array.isArray(batches) || !batches.length || new Set(batches).size !== batches.length ||
+      !uv || Object.keys(uv).length !== batches.length) throw Error('Incomplete UV selection');
+  for (const key of batches) {
+    if (!Object.hasOwn(geometry,key) || !Object.hasOwn(uv,key) ||
+        decode(uv[key],key).length !== geometry[key][0]*2) throw Error('Invalid UV slot '+key);
+  }
+  return {...packed,uv};
+}
+module.exports = {packReviewed,packSelective};

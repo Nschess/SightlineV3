@@ -1,8 +1,8 @@
 # Sightline V3 arsenal progress
 
-Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
+Updated 18 December 2026. Read the [production standard](WEAPON-PRODUCTION-STANDARD.md) and [current roadmap](PRODUCTION-ROADMAP.md) before changing a row. This tracks the first-person revamp of 28 firearm IDs. The four melee entries, existing shipped appearances and third-person designs are outside this review.
 
-**Osprey artwork approved.** Eighteen entries have an owner decision. Ten remain. Ranger DMR is authorized independently of Outbreak. The owner rejected Cypress and reserved the replacement form decision before finishing.
+**Ridgeway finish approved.** Nineteen entries have an owner decision. Nine remain. Tideglass is authorized for private form review only. Keep Outbreak investigation separate.
 
 ## How to read the table
 
@@ -31,8 +31,8 @@ Updated 16 December 2026. Read the [production standard](WEAPON-PRODUCTION-STAND
 | `pistol` | Sidewinder | Preserve | Sable | `bb23690b6834` | Finish approved | Open | Held |
 | `hawk` | Hawk .50 | Preserve | Anvil | `0cd9a8fe856f` | Finish approved | Open | Held |
 | `carbine` | VR-18 Carbine | Preserve | Osprey | `6b722ba656d2` | Direction approved | Open | Held |
-| `ranger` | Ranger DMR | Active | Ridgeway | `8ca98ee` | Form approved, finish pending | Open | Held |
-| `tide` | Tideglass DMR | Waiting | — | — | Pending | Open | Held |
+| `ranger` | Ranger DMR | Preserve | Ridgeway | `fab5d36` / `443bf79` | Finish approved | Open | Held |
+| `tide` | Tideglass DMR | Active | — | — | Pending | Open | Held |
 | `vantage` | Vantage Scout | Waiting | — | — | Pending | Open | Held |
 | `pinion` | Pinion SR-20 | Waiting | — | — | Pending | Open | Held |
 | `longbow` | Longbow | Waiting | — | — | Pending | Open | Held |
