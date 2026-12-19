@@ -1,14 +1,25 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('WindowsRelease','AndroidRelease')][string]$Mode,
+  [ValidateSet('WindowsIntegration','WindowsRelease','AndroidRelease')][string]$Mode,
   [string]$ReadinessPath,
   [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'sha256.ps1')
 
-$CommonChecks = @('sourceIntegrity','regressionSuite','gameplaySmoke','allModesAndObjectives','visualRuntime','performance','pcLanMultiplayer','audio','escapedDefectReview')
-$AndroidChecks = @('androidDeviceRuntime','touchControls','pcToAndroidLan','androidAssetParity','androidPerformance','androidSigningPackage')
+# PC source promotion and release retain both automated mobile checks.
+$IntegrationChecks = @('sourceIntegrity','regressionSuite','gameplaySmoke','performance','mobileRegressionSuite','androidAssetParity')
+$ReleaseChecks = $IntegrationChecks + @('allModesAndObjectives','visualRuntime','pcLanMultiplayer','audio','escapedDefectReview')
+$AndroidChecks = @('androidDeviceRuntime','touchControls','pcToAndroidLan','androidPerformance','androidSigningPackage')
+
+function Get-RequiredChecks([string]$ReleaseMode) {
+  switch ($ReleaseMode) {
+    'WindowsIntegration' { return $IntegrationChecks }
+    'WindowsRelease'     { return $ReleaseChecks }
+    'AndroidRelease'     { return $ReleaseChecks + $AndroidChecks }
+    default              { throw "Unknown acceptance mode: $ReleaseMode" }
+  }
+}
 
 function Get-ProjectInventory([string]$Root) {
   $rootFull = [IO.Path]::GetFullPath($Root).TrimEnd('\','/')
@@ -76,7 +87,7 @@ function Test-ReleaseCandidate([string]$Root,[string]$ReleaseMode,[string]$Evide
   if (-not $EvidencePath) { $EvidencePath = Join-Path $Root 'acceptance\RELEASE-READINESS.json' }
   elseif (-not [IO.Path]::IsPathRooted($EvidencePath)) { $EvidencePath = Join-Path $Root $EvidencePath }
   if (-not (Test-Path -LiteralPath $EvidencePath -PathType Leaf)) {
-    $errors.Add('Current-candidate release evidence is missing; runtime/device acceptance must be recorded first.')
+    $errors.Add("Missing $ReleaseMode evidence for the current candidate. Required checks: $((Get-RequiredChecks $ReleaseMode) -join ', ').")
     return [pscustomobject]@{ Passed=$false; Fingerprint=$fingerprint; Errors=@($errors) }
   }
   try { $doc = Get-Content -LiteralPath $EvidencePath -Raw | ConvertFrom-Json } catch { $errors.Add('Release evidence JSON is invalid'); return [pscustomobject]@{Passed=$false;Fingerprint=$fingerprint;Errors=@($errors)} }
@@ -84,7 +95,7 @@ function Test-ReleaseCandidate([string]$Root,[string]$ReleaseMode,[string]$Evide
   if ($doc.releaseMode -ne $ReleaseMode) { $errors.Add("Evidence releaseMode must be $ReleaseMode") }
   if ($doc.decision -ne 'GO') { $errors.Add('Evidence decision is not GO') }
   if (-not $fingerprint -or $doc.candidateFingerprint -ne $fingerprint) { $errors.Add('Evidence fingerprint is missing or stale for the current package manifest') }
-  $required = @($CommonChecks); if ($ReleaseMode -eq 'AndroidRelease') { $required += $AndroidChecks }
+  $required = Get-RequiredChecks $ReleaseMode
   foreach ($name in $required) {
     $check = $doc.checks.$name
     if (-not $check) { $errors.Add("Required check is missing: $name"); continue }
@@ -115,14 +126,42 @@ function Invoke-SelfTest {
     [IO.File]::WriteAllText((Join-Path $testRoot 'PACKAGE-CONTENTS-SHA256.txt'),$manifest,[Text.UTF8Encoding]::new($false))
     $finger = Get-SightlineSha256 (Join-Path $testRoot 'PACKAGE-CONTENTS-SHA256.txt')
     $checks = [ordered]@{}
-    foreach ($n in @($CommonChecks + $AndroidChecks)) { $checks[$n] = @{status='PASS';sourceFingerprint=$finger;evidence=@(@{path='proof.txt';sha256=$hash})} }
+    foreach ($n in (Get-RequiredChecks 'AndroidRelease')) { $checks[$n] = @{status='PASS';sourceFingerprint=$finger;evidence=@(@{path='proof.txt';sha256=$hash})} }
     $ready = @{schemaVersion=1;releaseMode='AndroidRelease';decision='GO';candidateFingerprint=$finger;checks=$checks}
     $readyPath = Join-Path $testRoot 'acceptance\RELEASE-READINESS.json'
     $failures = 0
     $write = { param($obj) [IO.File]::WriteAllText($readyPath,($obj | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false)) }
-    $windowsReady = $ready.Clone(); $windowsReady.releaseMode = 'WindowsRelease'; & $write $windowsReady
-    $r = Test-ReleaseCandidate $testRoot 'WindowsRelease' $readyPath
-    if ($r.Passed) { Write-Host 'PASS: valid Windows evidence accepted' } else { Write-Host 'FAIL: valid Windows evidence accepted'; $failures++ }
+    # Use separate fixtures to prove PC evidence never supplies device acceptance.
+    foreach ($pcMode in @('WindowsIntegration','WindowsRelease')) {
+      $pc = $ready.Clone()
+      $pc.releaseMode = $pcMode
+      $pc.checks = @{}
+      foreach ($n in (Get-RequiredChecks $pcMode)) { $pc.checks[$n] = $checks[$n].Clone() }
+      $pc.checks.androidPerformance = @{status='UNVERIFIED'}
+      & $write $pc
+      $r = Test-ReleaseCandidate $testRoot $pcMode $readyPath
+      if ($r.Passed) { Write-Host "PASS: $pcMode with physical Android deferred" }
+      else { Write-Host "FAIL: $pcMode required physical Android"; $failures++ }
+      foreach ($n in @('sourceIntegrity','regressionSuite','gameplaySmoke','performance','mobileRegressionSuite','androidAssetParity')) {
+        $pc.checks[$n].status = 'UNVERIFIED'
+        & $write $pc
+        $r = Test-ReleaseCandidate $testRoot $pcMode $readyPath
+        if ($r.Passed) { Write-Host "FAIL: $pcMode accepted unverified $n"; $failures++ }
+        $pc.checks[$n].status = 'PASS'
+      }
+      & $write $pc
+      if ((Test-ReleaseCandidate $testRoot 'AndroidRelease' $readyPath).Passed) { Write-Host 'FAIL: PC evidence authorized Android'; $failures++ }
+      if ($pcMode -eq 'WindowsIntegration' -and (Test-ReleaseCandidate $testRoot 'WindowsRelease' $readyPath).Passed) {
+        Write-Host 'FAIL: integration evidence authorized PC publication'; $failures++
+      }
+    }
+    foreach ($n in $AndroidChecks) {
+      $checks[$n].status = 'UNVERIFIED'
+      & $write $ready
+      if ((Test-ReleaseCandidate $testRoot 'AndroidRelease' $readyPath).Passed) { Write-Host "FAIL: Android accepted unverified $n"; $failures++ }
+      $checks[$n].status = 'PASS'
+    }
+    Write-Host 'Checked required PC, shared and Android evidence independently.'
     & $write $ready
     $r = Test-ReleaseCandidate $testRoot 'AndroidRelease' $readyPath
     if ($r.Passed) { Write-Host 'PASS: valid evidence accepted' } else { Write-Host 'FAIL: valid evidence accepted'; $failures++ }
@@ -132,10 +171,12 @@ function Invoke-SelfTest {
     $bad = $ready.Clone(); $bad.candidateFingerprint = ('0'*64); & $write $bad
     $r = Test-ReleaseCandidate $testRoot 'AndroidRelease' $readyPath
     if (-not $r.Passed) { Write-Host 'PASS: stale fingerprint blocked' } else { Write-Host 'FAIL: stale fingerprint blocked'; $failures++ }
-    $bad = $ready.Clone(); $bad.checks.regressionSuite.status = 'NOT_VERIFIED'; & $write $bad
+    $bad = $ready | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    $bad.checks.regressionSuite.status = 'NOT_VERIFIED'; & $write $bad
     $r = Test-ReleaseCandidate $testRoot 'AndroidRelease' $readyPath
     if (-not $r.Passed) { Write-Host 'PASS: unverified required check blocked' } else { Write-Host 'FAIL: unverified required check blocked'; $failures++ }
-    $bad = $ready.Clone(); $bad.checks.audio.evidence[0].sha256 = ('0'*64); & $write $bad
+    $bad = $ready | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    $bad.checks.audio.evidence[0].sha256 = ('0'*64); & $write $bad
     $r = Test-ReleaseCandidate $testRoot 'AndroidRelease' $readyPath
     if (-not $r.Passed) { Write-Host 'PASS: evidence hash mismatch blocked' } else { Write-Host 'FAIL: evidence hash mismatch blocked'; $failures++ }
     & $write $ready
@@ -152,10 +193,10 @@ function Invoke-SelfTest {
 }
 
 if ($SelfTest) { $rc = Invoke-SelfTest; exit $rc }
-if (-not $Mode) { Write-Output 'BLOCKED: specify -Mode WindowsRelease or -Mode AndroidRelease'; exit 2 }
+if (-not $Mode) { Write-Output 'BLOCKED: specify -Mode WindowsIntegration, WindowsRelease or AndroidRelease'; exit 2 }
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $result = Test-ReleaseCandidate $projectRoot $Mode $ReadinessPath
 if ($result.Passed) { Write-Output "PASS: $Mode evidence matches candidate $($result.Fingerprint)"; exit 0 }
-Write-Output "BLOCKED: $Mode release gate for candidate $($result.Fingerprint)"
+Write-Output "BLOCKED: $Mode gate for candidate $($result.Fingerprint)"
 foreach ($reason in $result.Errors) { Write-Output " - $reason" }
 exit 2

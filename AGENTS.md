@@ -55,11 +55,14 @@ Apply these owner restrictions before any other project workflow, including star
 - Report unsupported states as UNVERIFIED or BLOCKED and explain the specific missing check. Production release and promotion remain blocked until their stated acceptance gates pass.
 - For Android work, verify asset parity between offline and phone-host trees and report clean-build/device limits separately.
 
-## Mobile-first acceptance
-- Treat Android as the primary platform and Samsung Galaxy A17 as the reference device. Target consistent 60 FPS where achievable and a stable 30 FPS fallback. Preserve adaptive quality, animation LOD and responsive touch controls.
+## PC integration and platform acceptance
+- PC is the primary development and release platform. Before merging to `main`, run `tools/require-release-acceptance.ps1 -Mode WindowsIntegration` against the exact candidate and obtain owner approval. Require source integrity, a passing regression suite, automated mobile regressions, Android asset parity and verified PC gameplay stability.
+- Record real accelerated PC play on the matching HOST build, including deployment, sustained Tactical and Outbreak combat, frame pacing, aim, movement and return to lobby. Apply the performance standard above. A simulation or a matching file hash alone cannot qualify PC gameplay. Record inherited test failures and keep integration blocked while required checks fail or remain unverified.
+- Use `WindowsRelease` for PC publication. Defer physical Android testing to `AndroidRelease`. Record Android device performance as UNVERIFIED until measured. Neither PC gate requires phone testing or authorizes an Android release. Retain all Android release, signing, touch, device and cross-device LAN requirements.
+- Keep Samsung Galaxy A17 as the Android reference device. Target consistent 60 FPS where achievable and a stable 30 FPS fallback. Preserve adaptive quality, animation LOD and responsive touch controls.
 - Preserve one body draw submission per human operator. Judge geometry, texture and material changes at mobile gameplay distances, with distinct Cobalt and Ember cues and readable HUD and scope views.
 - Compare candidates against the last accepted baseline under identical workloads. Record animation CPU p50 and p95, triangle and draw counts, geometry and texture memory, readability at mobile viewport sizes, and pose stability at 15, 20, 30 and 60 simulated FPS plus irregular intervals.
-- Include sustained human and Hollowed combat workloads. Verify combat regressions, Android assets, source parity and runtime model resolution. Report simulated timings separately from manual mobile measurements. Require manual mobile acceptance before MAIN promotion.
+- Include sustained human and Hollowed combat workloads. Verify combat regressions, Android assets, source parity and runtime model resolution. Report simulated timings separately from manual mobile measurements. Require manual device acceptance before Android release.
 
 ## Lineage ownership and artifact classes
 - Establish the feature-owning lineage from project notes, source inventory, and checkpoint ancestry before game-code edits. Keep recovery, gameplay-expansion, Android, and feature branches separate; do not assume a recovery candidate owns Adventure Mode. If ownership is unresolved, do not guess or merge; continue independent safe work and report the missing lineage.

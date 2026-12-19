@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const EXPECTED_AGENTS_SHA256 = 'df2b6d279699d465d7807dab9affce7e3428723e138e6870e5ffc7750ae765b2';
+const EXPECTED_AGENTS_SHA256 = 'dbf2fd655766890c5accd4317f3fb1afa4f4ccbff3bddf247e11de672a4383ef';
 const ASSET_PREFIX = 'AndroidProject/app/src/main/assets/';
 const digest = buffer => crypto.createHash('sha256').update(buffer).digest('hex');
 const fileSha = file => digest(fs.readFileSync(file));

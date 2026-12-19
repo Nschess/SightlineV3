@@ -6,9 +6,19 @@
 
 Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline only uses `SIGHTLINE.bat offline` then `SIGHTLINE.bat open-offline` in a second window. For a clean update, fetch the correct remote and fast-forward only. Preserve dirty or divergent work in place.
 
-## Current verification
+## PC source integration and release policy
 
-The owner confirmed smooth lobby and combat on HOST `d62da86d836a`. Keep the runtime unchanged while verifying [frame pacing](ARSENAL-INTEGRATION-PLAN.md#performance-standard) and mobile behavior. The [arsenal tracker](WEAPON-ARSENAL-TRACKER.md) records all 28 entries. Preserve the private authoring references separately. Release remains on hold.
+The owner approved `fa702a697e3f` as the consolidated source candidate over `b6cc3bc3ddec`. Preserve HOST `d62da86d836a`, the 28-weapon roster, graphics, input and gameplay. Keep character work paused until integration. The owner reported smooth lobby and combat. Accelerated gameplay measurements remain open.
+
+Before `main`, run `tools/require-release-acceptance.ps1 -Mode WindowsIntegration`. Use the current manifest fingerprint and hashed evidence for source integrity, regression results, automated mobile coverage, Android asset parity, PC gameplay and [frame pacing](ARSENAL-INTEGRATION-PLAN.md#performance-standard). Obtain owner approval before pushing. A failed or missing check blocks integration.
+
+A focused rerun of the eight previously failing files passed 23 checks and failed 12. The updated instruction hash fixed staging. Seven historical comparisons lack rollback files, three Android checks expect older controls or version metadata, and two retired wardrobe tests exceed the 4 mm floor limit. Keep the failures visible. The PC gate remains closed.
+
+PC publication requires `WindowsRelease`. Physical Android testing is deferred to `AndroidRelease`. Android performance remains UNVERIFIED. Keep Android support, source parity, automated tests and every device, LAN and signing requirement for Android release.
+
+## Preserved gameplay baseline
+
+The [arsenal tracker](WEAPON-ARSENAL-TRACKER.md) records all 28 entries. Preserve the private authoring references separately. Release remains on hold.
 
 ## Prior weapon art decisions
 
