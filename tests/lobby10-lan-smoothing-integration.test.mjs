@@ -54,33 +54,52 @@ test('All inline scripts still parse after the overlay integration', () => {
   }
 });
 
-test('Rollback snapshot is intact and only expected Android source pins changed', () => {
-  const snapshot = path.join(root, 'rollback/claude-lobby10-premerge-20261114');
-  const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-  const listed = new Map(fs.readFileSync(path.join(snapshot, 'SHA256SUMS.txt'), 'utf8').trim().split(/\r?\n/)
-    .map(line => { const match = line.match(/^([a-f0-9]{64})  (.+)$/); assert.ok(match, `malformed rollback row: ${line}`); return [match[2], match[1]]; }));
-  assert.equal(listed.size, 5);
-  for (const [relative, expected] of listed) assert.equal(hash(path.join(snapshot, relative)), expected, `rollback file changed: ${relative}`);
-
-  const beforeActivity = fs.readFileSync(path.join(snapshot, 'AndroidProject/app/src/main/java/com/sightline/v3/MainActivity.java'), 'utf8');
-  const currentActivityFile = path.join(root, 'AndroidProject/app/src/main/java/com/sightline/v3/MainActivity.java');
-  const currentActivity = fs.readFileSync(currentActivityFile, 'utf8');
-  const oldPin = beforeActivity.match(/HOST_BUNDLE_SHA256\s*=\s*"([a-f0-9]{64})"/);
-  const currentPin = currentActivity.match(/HOST_BUNDLE_SHA256\s*=\s*"([a-f0-9]{64})"/);
-  assert.ok(oldPin && currentPin);
-  assert.equal(currentPin[1], crypto.createHash('sha256').update(Buffer.from(pages['phone-host'], 'utf8')).digest('hex'));
-  assert.equal(currentActivity.replace(currentPin[1], oldPin[1]), beforeActivity,
-    'native Android source differs only by the refreshed phone-host page pin');
-
-  const oldRows = new Map(fs.readFileSync(path.join(snapshot, 'AndroidProject/CURRENT-SOURCE-SHA256.txt'), 'utf8').trim().split(/\r?\n/)
-    .map(line => { const match = line.match(/^([a-f0-9]{64})  (.+)$/); assert.ok(match); return [match[2], match[1]]; }));
-  const currentRows = new Map(fs.readFileSync(path.join(root, 'AndroidProject/CURRENT-SOURCE-SHA256.txt'), 'utf8').trim().split(/\r?\n/)
-    .map(line => { const match = line.match(/^([a-f0-9]{64})  (.+)$/); assert.ok(match); return [match[2], match[1]]; }));
-  const changedRows = [...oldRows.keys()].filter(file => oldRows.get(file) !== currentRows.get(file)).sort();
-  assert.deepEqual(changedRows, [
-    'app/src/main/assets/phone-host/SHA256SUMS',
-    'app/src/main/assets/phone-host/index.html',
-    'app/src/main/assets/www/index.html',
-    'app/src/main/java/com/sightline/v3/MainActivity.java'
-  ]);
+// The historical lobby-only drop predates the weapon atlas, Android v15 and
+// Uptown. Reconstruct the accepted parent inventory, allowing only the two
+// mirrored native costume imports and the resulting host-manifest digest.
+test('Android pins and both pages reconstruct the approved pre-repair inventory', () => {
+  const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+  const android = path.join(root, 'AndroidProject');
+  const load = f => fs.readFileSync(path.join(android,f));
+  const manifest = 'app/src/main/assets/phone-host/SHA256SUMS';
+  const runtime = 'rivet-skeletal-runtime.js';
+  const before = {
+    "commit": "c6e50adba784b67cae2a76b0e2ba9dc7d6ce9860",
+    "runtime": "5c706ca41fd73ab3fdcd35410738901ea54f5251b3841461df949807980471ec",
+    "activity": "c3f6daf08148bf424742beb8ded91f24edec8ba30e6838d8db8f25a8536615dc",
+    "www": "a115ecab9d485e65f72cb225ae5ab2743e5c9878b22b116ae77f57dd687e042c",
+    "phone-host": "fdff2b4c92060de1a052153d53c3178dc8b33cd802e905a9189e59862b4a17ea",
+    "app/src/main/assets/phone-host/SHA256SUMS": "d62da86d836aa16161f30ae0f297e4d3ef74d832fbee923fab03080c48da8083",
+    "CURRENT-SOURCE-SHA256.txt": "3f13fd1d540e68e663088d26525f6053d5090fef8a70527438a1069c85914f83"
+  };
+  function previousInventory(file, rows) {
+    const lines = load(file).toString('utf8').trimEnd().split('\n');
+    const seen = new Set();
+    const restored = lines.map(line => {
+      const match = line.match(/^([a-f0-9]{64})  (.+)$/);
+      assert.ok(match, 'invalid inventory row in '+file);
+      const [,digest,name] = match;
+      assert.ok(!seen.has(name) && !name.includes('..') && !path.isAbsolute(name));
+      seen.add(name);
+      if (!Object.hasOwn(rows,name)) return line;
+      const target = file === manifest ? path.join(path.dirname(file),name) : name;
+      assert.equal(hash(load(target)),digest,target);
+      return rows[name]+'  '+name;
+    });
+    for (const name of Object.keys(rows)) assert.ok(seen.has(name),name);
+    assert.equal(hash(restored.join('\n')+'\n'),before[file],file+' had unexpected changes');
+  }
+  previousInventory(manifest,{[runtime]:before.runtime});
+  previousInventory('CURRENT-SOURCE-SHA256.txt',{
+    [manifest]:before[manifest],
+    ['app/src/main/assets/www/'+runtime]:before.runtime,
+    ['app/src/main/assets/phone-host/'+runtime]:before.runtime
+  });
+  for (const tree of ['www','phone-host']) assert.equal(hash(pages[tree]),before[tree],tree+' page');
+  const activity = load('app/src/main/java/com/sightline/v3/MainActivity.java');
+  assert.equal(hash(activity),before.activity);
+  const pin = activity.toString('utf8').match(/HOST_BUNDLE_SHA256\s*=\s*"([a-f0-9]{64})"/);
+  assert.ok(pin);
+  assert.equal(pin[1],hash(pages['phone-host']));
+  assert.deepEqual(load('app/src/main/assets/www/'+runtime),load('app/src/main/assets/phone-host/'+runtime));
 });

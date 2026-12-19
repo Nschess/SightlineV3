@@ -10,7 +10,7 @@ fdff2b4c92060de1a052153d53c3178dc8b33cd802e905a9189e59862b4a17ea  app/src/main/a
 73c3e5a80cff9e1c22cf9afa21f2fe2f59de145c095667874a6a48f4c5fb5db9  app/src/main/assets/phone-host/navigation.js
 40c5acb6842bdd9e7d72807d341dd29b51a44d5935904390d36ad5776988d81e  app/src/main/assets/phone-host/rook117/rook117-model.js
 a4c8551fb39c5100d0ebbb323bc0513f8f99a2cf96953e08bf37a5e5616e49aa  app/src/main/assets/phone-host/server.js
-d62da86d836aa16161f30ae0f297e4d3ef74d832fbee923fab03080c48da8083  app/src/main/assets/phone-host/SHA256SUMS
+bc6398128f491a2d41efb8f3c4d124e30ee0140278c9043b9903d9f48dff2e08  app/src/main/assets/phone-host/SHA256SUMS
 a41baafb9f13b254767206a14be298a0486078f7c60ebf51bdb4c7542c9b611e  app/src/main/assets/phone-host/weapon-realism.js
 52175821329f47fb43ecdb33b1cccc4f8036b450415912a9c334dfdd4a17c672  app/src/main/assets/phone-host/zombie-hunt.js
 95cfe417244e9c4453731f20f75ee70d62777c670b59defdc38c18fba8be0a26  app/src/main/assets/www/adventure-world-dev16.js
@@ -122,10 +122,10 @@ fbff2aa6f6020031098c5fedb290b3065be7d8848b57744f7fb068c3a53fc591  app/src/main/a
 23760f65a95891b788ddf06d638fd4b73e281d8ea6dcbd99a72863d13796b94e  app/src/main/assets/phone-host/riptide-stylized.glb
 72882060354fde34602a0c966e2d5483fa4488e958a0094698aacd66be65d983  app/src/main/assets/www/ashfall-stylized.glb
 72882060354fde34602a0c966e2d5483fa4488e958a0094698aacd66be65d983  app/src/main/assets/phone-host/ashfall-stylized.glb
-5c706ca41fd73ab3fdcd35410738901ea54f5251b3841461df949807980471ec  app/src/main/assets/www/rivet-skeletal-runtime.js
+43e06e2d274e63278389f1c804f3c7b7bc33aed369ddc25d8eb8ab26fbbfc52e  app/src/main/assets/www/rivet-skeletal-runtime.js
 46647cbce8cefc7c4c1470578422ae59cd0e8e5e5d0fdb7afeb9e0c1453e44a0  app/src/main/assets/www/rivet-cobalt.glb
 6afb0129b44c5212efeb70106e25291946a84e0f48eaac102057189647f3f2aa  app/src/main/assets/www/rivet-ember.glb
-5c706ca41fd73ab3fdcd35410738901ea54f5251b3841461df949807980471ec  app/src/main/assets/phone-host/rivet-skeletal-runtime.js
+43e06e2d274e63278389f1c804f3c7b7bc33aed369ddc25d8eb8ab26fbbfc52e  app/src/main/assets/phone-host/rivet-skeletal-runtime.js
 46647cbce8cefc7c4c1470578422ae59cd0e8e5e5d0fdb7afeb9e0c1453e44a0  app/src/main/assets/phone-host/rivet-cobalt.glb
 6afb0129b44c5212efeb70106e25291946a84e0f48eaac102057189647f3f2aa  app/src/main/assets/phone-host/rivet-ember.glb
 5eeb00fbe3d225fbf4061b78be0564a454b385740bb6ac7714e58a8bb008749e  app/src/main/assets/www/operators/rivet.glb

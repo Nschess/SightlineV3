@@ -8,11 +8,17 @@ Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline o
 
 ## PC source integration and release policy
 
+The owner approved policy checkpoint `c6e50adba784` as the rollback point for the twelve regression repairs. Keep the candidate private until the PC checks and owner review are complete.
+
 The owner approved `fa702a697e3f` as the consolidated source candidate over `b6cc3bc3ddec`. Preserve HOST `d62da86d836a`, the 28-weapon roster, graphics, input and gameplay. Keep character work paused until integration. The owner reported smooth lobby and combat. Accelerated gameplay measurements remain open.
 
 Before `main`, run `tools/require-release-acceptance.ps1 -Mode WindowsIntegration`. Use the current manifest fingerprint and hashed evidence for source integrity, regression results, automated mobile coverage, Android asset parity, PC gameplay and [frame pacing](ARSENAL-INTEGRATION-PLAN.md#performance-standard). Obtain owner approval before pushing. A failed or missing check blocks integration.
 
-A focused rerun of the eight previously failing files passed 23 checks and failed 12. The updated instruction hash fixed staging. Seven historical comparisons lack rollback files, three Android checks expect older controls or version metadata, and two retired wardrobe tests exceed the 4 mm floor limit. Keep the failures visible. The PC gate remains closed.
+**Regression repair, HOST `bc6398128f49`.** The retired wardrobe importer now includes weighted shin vertices in its contact samples. It previously missed fabric below the boot during a run. Both 4 mm checks pass unchanged. The active roster follows a separate path. The other 148 hosted files match `d62da86d836a`.
+
+The portable tests use the 19-map migration `77fa265`, Stage 10 `01c1711` and the approved `c6e50ad` pages. They compare map data, renderer changes, generated collision boxes, ordered movement and Android pins. The historic Courtyard build and restoration required opposite renderers. The current check exercises the accepted skyline and cover replacement. Original pre-migration pages remain unavailable for byte verification. Their digests survive in both historical inventories. Android checks exercise the v15 routes and HUD51 text controls.
+
+The sequential suite passed 593 checks with no failures. The private UV check skipped in the portable tree passed with its original files. Three certificate checks passed with an ephemeral fixture. Loopback rooms, both six-mode simulations and Adventure cold restore passed. Actual accelerated frame pacing, live LAN and physical Android remain unverified. Stop before pushing.
 
 PC publication requires `WindowsRelease`. Physical Android testing is deferred to `AndroidRelease`. Android performance remains UNVERIFIED. Keep Android support, source parity, automated tests and every device, LAN and signing requirement for Android release.
 

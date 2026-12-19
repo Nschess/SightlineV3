@@ -38,18 +38,28 @@ test('simple/advanced layouts and mobile settings are persisted through existing
     'Offline and phone-host must use the same accepted HUD defaults');
   assert.match(page,/function loadMobileHud\(\)[\s\S]*p\.style!=='text'[\s\S]*localStorage\.setItem\(MOBILE_HUD_KEY,JSON\.stringify\(result\)\)/,
     'rejected Icons/Hybrid preferences must migrate to Text while retaining other settings');
-  // The accepted Android APK uses the current inline SVG icon + text-label
-  // buttons. Keep the text labels readable and the prior style-picker removed.
-  assert.match(page,/function renderTouchActionButton\(id,label,aria,iconKey\)[\s\S]*class="tb-icon"[\s\S]*class="tb-label"/);
-  assert.doesNotMatch(page,/data-mobile-hud-style|tb-action-icon|tb-action-label/,
-    'no obsolete HUD style picker or legacy action controls remain');
-  assert.match(page,/el\.dataset\.hudStyle='icon-label'/);
-  assert.match(page,/html\.touch-device \.tb \{[^}]*border-radius:50%/);
-  assert.doesNotMatch(page,/box-shadow:0 0 0 5px #ff96542b|#ffd4a2|#efbd68/,
-    'HUD should not retain decorative rings or gold accents');
-  assert.match(page,/Settings → Customization/);
-  assert.match(page,/G\.touchLayout === 'advanced'/);
-  assert.match(page,/touchTrayOpen/);
+  // HUD51 draws the action name as text. Exercise both the visible name and the
+  // screen-reader name when the touch tray switches between its two states.
+  for (const source of [page, offlinePage]) {
+    const button = {dataset:{}, setAttribute(name,value){this[name]=value;}};
+    const context = {document:{getElementById:id=>id==='tb-more'?button:null}};
+    const render = source.match(/^function renderTouchActionButton\(id,label,aria,iconKey\).*$/m);
+    assert.ok(render);
+    vm.runInNewContext(render[0], context);
+    for (const [label,aria] of [['MORE','More actions'],['CLOSE','Close extra actions']]) {
+      context.renderTouchActionButton('tb-more',label,aria,'more');
+      assert.equal(button.textContent,label);
+      assert.equal(button['aria-label'],aria);
+      assert.equal(button.dataset.hudStyle,'text');
+    }
+    assert.doesNotMatch(source,/data-mobile-hud-style|tb-action-icon|tb-action-label/);
+    assert.match(source,/html\.touch-device \.tb \{[^}]*width:max\(48px,[^}]*height:max\(48px,[^}]*border-radius:50%/);
+    assert.doesNotMatch(source,/box-shadow:0 0 0 5px #ff96542b|#ffd4a2|#efbd68/);
+    assert.match(source,/G\.touchLayout === 'advanced'/);
+    assert.match(source,/touchTrayOpen/);
+  }
+  assert.match(offlinePage,/MOBILE_SET_TABS = .*?\['mobilehud', 'HUD'\]/);
+  assert.match(offlinePage,/setTab==='mobilehud'\?[^;\n]+mobileHudSettingsHtml\(\)/);
 });
 test('swipe look preserves scope precision and vertical invert while joystick supports multiple touches',()=>{
   assert.match(page,/lookTouch\.id !== null/);

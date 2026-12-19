@@ -13,7 +13,7 @@ const offlinePage = fs.readFileSync(path.join(project, 'app/src/main/assets/www/
 const hostPagePath = path.join(project, 'app/src/main/assets/phone-host/index.html');
 const hostPage = fs.readFileSync(hostPagePath, 'utf8');
 
-test('v7 opens the bundled WebView lobby after the asset loader is ready', () => {
+test('Android opens the bundled WebView lobby after the asset loader is ready', () => {
   const start = activity.indexOf('@Override public void onCreate(Bundle state)');
   const end = activity.indexOf('private void immersive()', start);
   assert.ok(start >= 0 && end > start, 'onCreate block is present');
@@ -25,12 +25,17 @@ test('v7 opens the bundled WebView lobby after the asset loader is ready', () =>
 
 test('Offline and LAN launcher actions remain reachable from Android Back', () => {
   assert.match(activity, /button\("Play Offline",\s*\(\)\s*->\s*openGame\(null\)\)/);
-  assert.match(activity, /button\("Join Development LAN Game",\s*this::askForHost\)/);
-  assert.match(activity, /button\("Join Secure LAN Game",\s*this::askForHost\)/);
+  // One LAN button dispatches to distinct secure and development entry points.
+  assert.match(activity, /button\("LAN",\s*BuildConfig\.SECURE_LAN_RELEASE \? this::askForHost : this::showLanMenu\)/);
+  assert.match(activity, /private void showLanMenu\(\)\s*\{\s*if \(BuildConfig\.SECURE_LAN_RELEASE\) \{ askForHost\(\); return; \}/);
+  assert.match(activity, /button\("Advanced connection", this::showManualHostEntry\)/);
+  assert.match(activity, /private void showManualHostEntry\(\)[\s\S]*?HostPolicy\.normalize\(address\.getText\(\)\.toString\(\)\)/);
+  assert.match(activity, /private void askForHost\(\)[\s\S]*?setPositiveButton\("Connect", \(d, w\) -> openGame\(host\)\)/);
+  assert.match(activity, /!BuildConfig\.LAN_TLS_HOST\.equalsIgnoreCase\(lanHost\)/);
   const backStart = activity.indexOf('private void handleBack()');
   const backEnd = activity.indexOf('@Override public void onBackPressed()', backStart);
   assert.ok(backStart >= 0 && backEnd > backStart);
-  assert.match(activity.slice(backStart, backEnd), /setPositiveButton\("Return",[\s\S]*?showHome\(\)/);
+  assert.match(activity.slice(backStart, backEnd), /setPositiveButton\("Return",[\s\S]*?if \(chosenLanHost != null && !BuildConfig\.SECURE_LAN_RELEASE\) showLanMenu\(\); else showHome\(\)/);
   assert.match(activity, /Return to Offline \/ Join LAN selection\?/);
 
   const routeStart = activity.indexOf('private void openGame(String lanHost, boolean autoJoin)');
@@ -52,13 +57,13 @@ test('Offline navigation serves the packaged Lobby v10 page locally', () => {
   assert.match(offlinePage, /refreshSpec\(\);\s*renderMenu\(false\);/);
 });
 
-test('Native configuration preserves landscape, app identity, and v7 update metadata', () => {
+test('Native configuration preserves landscape, app identity, and v15 update metadata', () => {
   assert.match(manifest, /android:screenOrientation="sensorLandscape"/);
   assert.match(manifest, /android:name="\.MainActivity"/);
   assert.match(fs.readFileSync(path.join(project, 'app/build.gradle'), 'utf8'), /applicationId\s+'com\.sightline\.v3'/);
   const version = fs.readFileSync(path.join(project, 'app/version.properties'), 'utf8');
-  assert.match(version, /^VERSION_CODE=7$/m);
-  assert.match(version, /^VERSION_NAME=0\.3\.4-integration-android-7$/m);
+  assert.match(version, /^VERSION_CODE=15$/m);
+  assert.match(version, /^VERSION_NAME=0\.3\.4-movement-dev-android-15$/m);
 });
 
 test('v6 speaker, viewport, intro touch and preview recovery fixes remain in the bundled page', () => {

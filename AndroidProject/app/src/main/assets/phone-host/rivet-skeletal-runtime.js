@@ -465,6 +465,7 @@
     const index = new Uint16Array(inputs.reduce((sum,{geometry})=>sum+geometry.index.count,0));
     let offset=0, indexOffset=0;
     const contacts = new Map(), vertex = new THREE.Vector3();
+    const shin = joint => joint === 14 || joint === 18;
     for (const {geometry,offset:origin,skin,ground,body} of inputs) {
       const {position:p,normal:n,uv:t,color:c} = geometry.attributes;
       uv.set(t.array,offset*2); color.set(c.array,offset*3);
@@ -478,7 +479,11 @@
         const jointWeight = Math.round(255*blend);
         bones[v*4]=first; bones[v*4+1]=second;
         weights[v*4]=255-jointWeight; weights[v*4+1]=jointWeight;
-        if (ground && vertex.y<=.18) contacts.set([vertex.x,vertex.y,vertex.z,first,second,jointWeight].join(','),v);
+        // The retired native uniforms include rigid shin panels. During a run
+        // their lower edge can lead the toe even when it binds above the boot.
+        if (ground && (vertex.y <= .18 || (shin(first) && jointWeight < 255) || (shin(second) && jointWeight > 0))) {
+          contacts.set([vertex.x,vertex.y,vertex.z,first,second,jointWeight].join(','),v);
+        }
       }
       const corners=geometry.index.array;
       for (let i=0;i<corners.length;i+=3) {
