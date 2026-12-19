@@ -2547,6 +2547,13 @@ for (const key of ['aurora', 'falcon', 'falconfp', 'hawk', 'kestrel', 'longbow',
     FILES['/' + asset] = [asset, 'image/png'];
   }
 }
+for (const asset of ['rook117/foundry-bronze.png','rook117/foundry-charcoal.png',
+                     'arsenal-maps/breacher-sorrel.png',
+                     'arsenal-maps/scatter-hornet.png',
+                     'arsenal-maps/ember-mariner.png',
+                     'arsenal-maps/falcon-limestone.png','arsenal-maps/falcon-graphite.png']) {
+  FILES['/' + asset] = [asset, 'image/png'];
+}
 for (const family of ['coated_gunmetal','parkerized_steel','graphite_polymer','recoil_rubber','sight_steel','recess']) {
   for (const channel of ['albedo','normal','roughness']) {
     const url='/rook117/rook117_'+family+'_'+channel+'.png';
@@ -2585,6 +2592,39 @@ Object.assign(FILES,{
   '/operators/brick.glb':['operators/brick.glb','model/gltf-binary'],
   '/operators/dune.glb':['operators/dune.glb','model/gltf-binary']
 });
+const localInventory = new Map();
+// The local lobby always binds these ten models and their shared animation
+// donor. Let the browser fetch them while parsing, in advance of serial decode.
+const lobbyPreload = Object.keys(FILES)
+  .filter(url => /^\/(?:operators\/[a-z]+|rivet-cobalt|(?:ashfall|riptide)-stylized)\.glb$/.test(url))
+  .map(url => '<' + url + '>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low')
+  .join(', ');
+
+function sendLocalAsset(req, res, file, fp, digest) {
+  // Same-machine delivery needs neither blocking gzip nor a second permanent
+  // copy of every model. Use the verified build digest across HOST restarts.
+  const page = file[0] === 'index.html';
+  const headers = {
+    'content-type': file[1],
+    'cache-control': page || file[0] === 'character-poses.js' ? 'no-store' : 'no-cache',
+    etag: '"' + digest + '"'
+  };
+  if (page) headers.link = lobbyPreload;
+  if (req.headers['if-none-match'] === headers.etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  fs.readFile(fp, (err, bytes) => {
+    if (res.destroyed) return;
+    if (err || crypto.createHash('sha256').update(bytes).digest('hex') !== digest) {
+      res.writeHead(409, {'cache-control':'no-store'});
+      return res.end('HOST file changed. Restart HOST.bat with the complete build.');
+    }
+    headers['content-length'] = bytes.length;
+    res.writeHead(200, headers);
+    res.end(bytes);
+  });
+}
 function handleHttpRequest(req, res) {
   if (RELEASE_TLS && String(req.headers.host || '').toLowerCase() !== RELEASE_TLS.authority) {
     res.writeHead(421, { 'connection': 'close', 'cache-control': 'no-store' });
@@ -2622,9 +2662,18 @@ function handleHttpRequest(req, res) {
       zombiePaths:zombieHuntStats,outbreakSpawn:outbreakSpawnStats,tactics:Tactics.searchDiagnostics,botFx:{...botFxStats,perClientLimit:Math.round(1000/BOT_FX_MIN_INTERVAL_MS),nearbyRange:BOT_FX_RANGE}
     }));
   }
+  if (privateHost && (u === '/' || u === '/index.html')) {
+    const requested = new URL(req.url,'http://localhost').searchParams.get('build');
+    if ((requested && requested !== HOST_SERVER_SHA256.slice(0,12)) ||
+        crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'SHA256SUMS'))).digest('hex') !== HOST_SERVER_SHA256) {
+      res.writeHead(409, {'cache-control':'no-store'});
+      return res.end('HOST build changed. Restart HOST.bat and use its newly printed link.');
+    }
+  }
   const f = FILES[u];
   if (!f) { res.writeHead(404); return res.end('Not found'); }
   const fp = path.join(__dirname, f[0]);
+  if (privateHost && localInventory.has(f[0])) return sendLocalAsset(req, res, f, fp, localInventory.get(f[0]));
   fs.stat(fp, (e0, st) => {
     if (e0) { res.writeHead(404); return res.end('Missing ' + f[0]); }
     const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), ck = f[0] + (gz ? ':gz' : ''), hit = STATIC[ck];
@@ -2729,7 +2778,16 @@ function fatalHostError(error, io = {}) {
   exit(1);
 }
 if (require.main === module) process.on('uncaughtException', fatalHostError);
-server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? 'Port ' + PORT + ' is already in use. Close the other server or run the same --transport mode on port 8081.' : e); process.exit(1); });
+const privateHost = require.main === module && BIND === '127.0.0.1' && !MANAGED_LAN && !RELEASE_TLS;
+let retriedBind = false;
+server.on('error', e => {
+  if (privateHost && !retriedBind && e.code === 'EADDRINUSE') {
+    retriedBind = true;
+    console.warn('Port ' + PORT + ' occupied. Leaving it untouched and requesting a free loopback port.');
+    server.listen(0, BIND);
+    return;
+  }
+  console.error(e.code === 'EADDRINUSE' ? 'Port ' + PORT + ' is already in use. Close the other server or run the same --transport mode on port 8081.' : e); process.exit(1); });
 
 function lanAddresses() {
   const out = []; const ifs = os.networkInterfaces();
@@ -2749,15 +2807,26 @@ function ensureThree(cb) {
 if (require.main === module) {
   const have = (() => { try { return fs.statSync(path.join(__dirname, 'three.min.js')).size > 400000; } catch (e) { return false; } })();
   let discoveryHost = null;
+  if (privateHost) {
+    for (const row of fs.readFileSync(path.join(__dirname,'SHA256SUMS'),'utf8').trimEnd().split(/\r?\n/)) {
+      if (!/^[a-f0-9]{64}  [\w./ -]+$/.test(row) || row.slice(66).split('/').some(p=>!p||p==='..')) throw new Error('Invalid host inventory');
+      localInventory.set(row.slice(66),row.slice(0,64));
+    }
+    if (!localInventory.has('server.js') || !localInventory.has('index.html')) throw new Error('Incomplete host inventory');
+    for (const [name, digest] of localInventory) {
+      if (crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,name))).digest('hex') !== digest)
+        throw new Error('HOST source mismatch: '+name+'. Restore the verified source before hosting.');
+    }
+  }
   server.listen(PORT, BIND, () => {
     console.log('\n  SIGHTLINE RANGE  -  LAN server running (max ' + MAX_PLAYERS + ' players, up to ' + MAX_TOTAL + ' with bots)');
     console.log('  LAN transport: ' + (RELEASE_TLS ? 'HTTPS/WSS release' : 'HTTP/WS development only'));
     console.log('  Build fingerprint (served phone-host page): ' + HOST_BUNDLE_SHA256);
     console.log('  Host source fingerprint: ' + HOST_SERVER_SHA256 + '\n');
     console.log('  Simulation tick: ' + TICK_MS + ' ms (' + (1000/TICK_MS).toFixed(2) + ' Hz); default is 20 ms.');
-    if (MANAGED_LAN && !have) { console.error("The offline Three.js asset is missing. Re-extract the playtest."); process.exit(1); }
+    if ((MANAGED_LAN || BIND === '127.0.0.1') && !have) { console.error("The offline Three.js asset is missing. Re-extract the playtest."); process.exit(1); }
     if (!have) ensureThree(ok => console.log(ok ? '  three.min.js saved next to server.js: friends no longer need internet.' : '  Note: three.min.js could not be downloaded. Players will load it from the internet instead (see README).'));
-    const a = lanAddresses(), gamePort = server.address().port;
+    const gamePort = server.address().port;
     if (MANAGED_LAN) {
       ownerShutdown = setTimeout(stopManagedLobby, 20000);
       if (process.send) process.send({ type:'lobby-listening', port:gamePort });
@@ -2766,6 +2835,13 @@ if (require.main === module) {
       console.log('  Secure host:  https://' + RELEASE_TLS.authority + '/');
       console.log('  Friends join the approved DNS host over HTTPS/WSS. No plaintext listener is active.');
     } else {
+      if (BIND === '127.0.0.1') {
+        console.log('  HOST ID ' + HOST_SERVER_SHA256.slice(0,12));
+        console.log('  This PC only: http://127.0.0.1:' + gamePort + '/?review=1&build=' + HOST_SERVER_SHA256.slice(0,12));
+        console.log('  Keep this window open while you play. Press Ctrl+C to stop.');
+        return;
+      }
+      const a = lanAddresses();
       console.log('  Host (you):   http://localhost:' + gamePort);
       if (a.length) a.forEach(x => console.log('  Friends join: http://' + x.ip + ':' + gamePort + '    (' + x.name + ')'));
       else console.log('  No network found. Connect to Wi-Fi or turn on a hotspot, then restart.');

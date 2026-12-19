@@ -34,7 +34,7 @@ test('Offline and phone-host share the custom mode and navigation icon family', 
   const modeStart = 'function sl91ModeGlyph(id)';
   const modeEnd = 'function renderModePicker()';
   const navStart = 'function sl82NavGlyph(key)';
-  const navEnd = 'function sl82GroupForPage()';
+  const navEnd = 'function sl83SettingsGlyph(k)';
   const modeA = block(pages.offline, modeStart, modeEnd);
   const navA = block(pages.offline, navStart, navEnd);
   assert.equal(block(pages.phoneHost, modeStart, modeEnd), modeA);
@@ -90,7 +90,7 @@ test('Fullscreen Play keeps the live mode and Deploy controls while configuratio
   assert.match(shell, /class="lobby-mode-current"[\s\S]*?id="ov-mode-name"/);
   assert.doesNotMatch(shell, /lobby-deployment-strip|lobby-strip-actions|lobby-scene-breathing-space|lobby-ready-rail|play-map-card|data-go="map"|pl-sum/,
     'Map, squad and rule controls no longer duplicate as a Play dashboard panel.');
-  assert.match(page, /\[\['host-play',connected\?'Host modes':'Offline modes'\],\['multiplayer','Multiplayer'\],\['maps',connected\?'Host maps':'Offline maps'\],\['rules',connected\?'Host match rules':'Offline match rules'\]\]/, 'The shared context navigation exposes local setup before connection and host setup afterward.');
+  assert.match(page, /\[\['host-play',connected\?'Host modes':'Offline modes'\],\['multiplayer','LAN'\],\['maps',connected\?'Host maps':'Offline maps'\],\['rules',connected\?'Host match rules':'Offline match rules'\]\]/, 'The shared context navigation exposes local setup before connection and host setup afterward.');
   assert.match(shell, /id="mode-select"/);
   assert.match(shell, /id="mode-brief"/);
   assert.match(shell, /id="btn-start"/);
@@ -105,7 +105,7 @@ test('Fullscreen Play keeps the live mode and Deploy controls while configuratio
   assert.match(hud, /#btn-start\{min-width:174px;min-height:52px[\s\S]*?#c99755/);
   assert.match(hud, /@media\(max-width:900px\)[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(hud, /@media\(max-width:560px\)[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-  assert.match(page, /\['host-play',connected\?'Host modes':'Offline modes'\],\['multiplayer','Multiplayer'\],\['maps',connected\?'Host maps':'Offline maps'\],\['rules',connected\?'Host match rules':'Offline match rules'\]/,
+  assert.match(page, /\['host-play',connected\?'Host modes':'Offline modes'\],\['multiplayer','LAN'\],\['maps',connected\?'Host maps':'Offline maps'\],\['rules',connected\?'Host match rules':'Offline match rules'\]/,
     'Map selection, multiplayer setup and match rules remain accessible on established screens.');
 });
 
@@ -184,7 +184,12 @@ test('Premium page icon system is mirrored and attached to real controls', () =>
   const settingsGlyphs = block(pages.offline, settingsStart, settingsEnd);
   const pageCss = block(pages.offline, cssStart, cssEnd);
   assert.equal(block(pages.phoneHost, weaponStart, weaponEnd), weaponGlyphs);
-  assert.equal(block(pages.phoneHost, settingsStart, settingsEnd), settingsGlyphs);
+  const hostSettings=block(pages.phoneHost, settingsStart, settingsEnd);
+  // Offline has its own touch controls icon and mobile HUD tab.
+  assert.match(settingsGlyphs,/mobilehud:'<circle/);
+  for (const glyphs of [settingsGlyphs,hostSettings]) assert.match(glyphs,/controls:'<path/);
+  const shared=g=>g.replace(/(?:controls|mobilehud):'[^']+',/g,'');
+  assert.equal(shared(hostSettings),shared(settingsGlyphs));
   assert.equal(block(pages.phoneHost, cssStart, cssEnd), pageCss);
   for (const category of ['all', 'assault', 'smg', 'shotgun', 'marksman', 'lmg', 'pistol', 'melee']) {
     assert.match(weaponGlyphs, new RegExp('\\b' + category + ':'));

@@ -6,7 +6,11 @@
 
 Start from [README](../README.md) with `PLAY-SIGHTLINE.bat` (Node 24). Offline only uses `SIGHTLINE.bat offline` then `SIGHTLINE.bat open-offline` in a second window. For a clean update, fetch the correct remote and fast-forward only. Preserve dirty or divergent work in place.
 
-## Weapon art standard and current review
+## Current verification
+
+The owner confirmed smooth lobby and combat on HOST `d62da86d836a`. Keep the runtime unchanged while verifying [frame pacing](ARSENAL-INTEGRATION-PLAN.md#performance-standard) and mobile behavior. The [arsenal tracker](WEAPON-ARSENAL-TRACKER.md) records all 28 entries. Preserve the private authoring references separately. Release remains on hold.
+
+## Prior weapon art decisions
 
 **15 December 2026.** The owner approved the grounded Kestrel MP direction at private reference `e976ac19f1814428275f49067f2bf4bddc91c005` as the artistic floor for the 28 firearm entries. Apply the [production standard](WEAPON-PRODUCTION-STANDARD.md) and consult the [arsenal tracker](WEAPON-ARSENAL-TRACKER.md) before any firearm work. This replaces illustrated concept selection for these entries. The Stage 10A character brief remains separate.
 

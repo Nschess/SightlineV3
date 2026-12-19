@@ -40,6 +40,20 @@
     return sectors.get(sector) ?? sectors.get(sector.split(' ')[0]);
   }
 
+  // r128 samples separate metalness and roughness samplers at the same UV.
+  // These GLB surfaces pack both channels in one texture. Preserve the stock
+  // multipliers, color transform and shelter field while reusing that texel.
+  function shareResponseSample(THREE, material) {
+    const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
+    const metal = THREE.ShaderChunk.metalnessmap_fragment.replace(
+      'texture2D( metalnessMap, vUv )', 'texelRoughness');
+    material.customProgramCacheKey = () => 'tileworks-packed-response/' + key;
+    material.onBeforeCompile = (shader, renderer) => {
+      previous.call(material, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', metal);
+    };
+  }
+
   function applyCourtShelter(material, mask) {
     const display = material.onBeforeCompile;
     const previousKey = material.customProgramCacheKey();
@@ -125,6 +139,97 @@
           reflectedLight.indirectDiffuse *= 1.0-loss*(1.0-smoothstep(0.20,0.75,vCourtUp));`);
     };
   }
+  // The original loft export puts 12 flat triangles per trim piece after
+  // the bevel rings. Extend those same faces to their original outer bounds
+  // only where the bevel is subpixel. Keep all shading and instance data.
+  function distantTrim(THREE, geometry, matrices) {
+    const indices = geometry.index.array;
+    const pieces = indices.length / (108 * 3);
+    if (!Number.isInteger(pieces) || pieces < 1) return null;
+    const first = indices.length - pieces * 36;
+    const attrs = geometry.attributes, pos = attrs.position.array;
+    const corners = new Float32Array(pieces * 36 * 3);
+    const lo = [0,0,0], hi = [0,0,0];
+    let error2 = 0;
+    for (let base = first; base < indices.length; base += 36) {
+      lo.fill(Infinity); hi.fill(-Infinity);
+      for (let i = base; i < base + 36; i++) {
+        for (let d = 0; d < 3; d++) {
+          const value = pos[3 * indices[i] + d];
+          lo[d] = Math.min(lo[d], value);
+          hi[d] = Math.max(hi[d], value);
+        }
+      }
+
+      // Reject a different mesh layout unless each quad occupies one of
+      // the six outer planes and all of its corners are within 10.5 mm.
+      let sides = 0;
+      for (let face = base; face < base + 36; face += 6) {
+        let planes = 63;
+        for (let i = face; i < face + 6; i++) {
+          let distance2 = 0;
+          for (let d = 0; d < 3; d++) {
+            const v = pos[3 * indices[i] + d];
+            if (v !== lo[d]) planes &= ~(1 << (2*d));
+            if (v !== hi[d]) planes &= ~(2 << (2*d));
+            const edge = v - lo[d] < hi[d] - v ? lo[d] : hi[d];
+            corners[3 * (i - first) + d] = edge;
+            distance2 += (v - edge) * (v - edge);
+          }
+          error2 = Math.max(error2, distance2);
+        }
+        if (!planes || (planes & (planes - 1))) return null;
+        sides |= planes;
+      }
+      if (sides !== 63) return null;
+    }
+    let scale = 1;
+    for (const m of matrices) scale = Math.max(scale, m.getMaxScaleOnAxis());
+    const error = scale * Math.sqrt(error2);
+    if (!(error > 0 && error <= .0105)) return null;
+
+    const far = new THREE.BufferGeometry();
+    far.setAttribute('position', new THREE.BufferAttribute(corners, 3));
+    for (const name of Object.keys(attrs)) {
+      if (name === 'position') continue;
+      const a = attrs[name], data = new a.array.constructor(pieces * 36 * a.itemSize);
+      const attr = new THREE.BufferAttribute(data, a.itemSize, a.normalized);
+      for (let i = first; i < indices.length; i++) attr.copyAt(i - first, a, indices[i]);
+      far.setAttribute(name, attr);
+    }
+    far.boundingSphere = geometry.boundingSphere.clone();
+    far.boundingBox = geometry.boundingBox.clone();
+    return {far, error};
+  }
+
+  function trimSelector(THREE, batches) {
+    const forward = new THREE.Vector3(), clip = new THREE.Matrix4(), frustum = new THREE.Frustum();
+    return function selectDetail(camera, width, height, scoped) {
+      // The yard and camera are in scene space. Account for off-axis
+      // perspective and use the nearest depth of the entire instance batch.
+      forward.set(0,0,-1).applyQuaternion(camera.quaternion);
+      const origin = forward.dot(camera.position);
+      // Turning away must not restore invisible bevels for the sun pass.
+      // At the maximum yard shadow density (1536 / 96), the 10.5 mm bound
+      // is below 0.17 shadow texels. Build the current view without walking
+      // the camera children before r128 updates the scene.
+      clip.makeRotationFromQuaternion(camera.quaternion).setPosition(camera.position)
+        .invert().premultiply(camera.projectionMatrix);
+      frustum.setFromProjectionMatrix(clip);
+      const focal = camera.projectionMatrix.elements[5] * height * .5;
+      const scale = Math.sqrt(focal*focal + (width*width + height*height)*.25);
+      for (let i = 0; i < batches.length; i++) {
+        const b = batches[i], sphere = b.source.boundingSphere;
+        const near = forward.dot(sphere.center) - origin - sphere.radius;
+        // Hysteresis keeps boundary motion from changing detail every frame.
+        const limit = b.draw.geometry === b.far ? .48 : .38;
+        const small = !scoped && width > 0 && height > 0 &&
+          (near * limit > scale * b.error || !frustum.intersectsSphere(sphere));
+        b.draw.geometry = small ? b.far : b.source;
+      }
+    };
+  }
+
   async function prepare(THREE, buffer, {legacyDisplay = true} = {}) {
     const header = new DataView(buffer);
     if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2 ||
@@ -142,9 +247,10 @@
 
     const group = new THREE.Group();
     group.name = doc.extras.role === 'visual environment; Courtyard cover' ? 'Tileworks / cover' : 'Tileworks / visual environment';
-    const textures = [], materials = [], geometries = [], instances = [];
+    const textures = [], materials = [], geometries = [], instances = [], trim = [];
     function dispose() {
       group.clear();
+      trim.length = 0;
       for (const resources of [instances, geometries, materials, textures]) {
         for (const item of resources) item.dispose();
         resources.length = 0;
@@ -222,6 +328,7 @@
               'gl_FragColor = LinearTosRGB( gl_FragColor );');
           }
         };
+        if (response) shareResponseSample(THREE, material);
         if (shelter && record.name !== 'ground') applyCourtShelter(material, shelter);
         materials.push(material);
       }
@@ -267,12 +374,19 @@
           draw.material = westPierMaterial(draw.material);
           materials.push(draw.material);
         }
+        if (draw.isInstancedMesh && mesh.name.startsWith('Drying loft / shared ')) {
+          const detail = distantTrim(THREE, g, matrices);
+          if (detail) {
+            geometries.push(detail.far);
+            trim.push({draw, source:g, far:detail.far, error:detail.error});
+          }
+        }
         draw.name = mesh.name;
         draw.matrixAutoUpdate = false;
         group.add(draw);
       }
       group.updateMatrixWorld(true);
-      return {group, dispose};
+      return {group, dispose, selectDetail:trim.length ? trimSelector(THREE, trim) : null};
     } catch (error) {
       dispose();
       throw error;

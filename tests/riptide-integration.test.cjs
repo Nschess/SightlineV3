@@ -96,9 +96,13 @@ for(const tree of ['www','phone-host']){
       return status;
     });
     assert.strictEqual(remote(lab,'vanguard'),pupp);
-    assert.equal(pupp.skin,'vanguard');
+    assert.equal(pupp.skin,'default','Retired wardrobe IDs resolve to the approved operator');
+    assert.equal(assetParts(pupp,reference).size,5);
+    assert.ok(boneTextures.every(texture=>texture.disposed===0));
+    context.releaseRiptideVisual(pupp);
     assert.equal(assetParts(pupp,reference).size,0);
     assert.ok(boneTextures.every(texture=>texture.disposed===1));
+    context.syncRiptideVisual(pupp);
     assert.strictEqual(remote(lab),pupp);
     assert.equal(assetParts(pupp,reference).size,5);
     context.releaseRiptideVisual(pupp);

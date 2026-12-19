@@ -158,7 +158,7 @@ if ($Summary) {
 }
 try {
   $result=Add-Outcome $projectRoot $TaskId $Verdict $SourceFingerprint $EvidencePath ([bool]$FirstPass) ([bool]$EscapedDefect) $RootCause $RegressionTest $TestingGap
-  $summary=Show-Summary $result $projectRoot
-  Write-Output ($summary | ConvertTo-Json -Compress)
+  $outcomeSummary=Show-Summary $result $projectRoot
+  Write-Output ($outcomeSummary | ConvertTo-Json -Compress)
   exit 0
 } catch { Write-Output ("BLOCKED: " + $_.Exception.Message); exit 2 }

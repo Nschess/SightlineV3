@@ -34,7 +34,16 @@
     }
     return false;
   }
-  function blocked(boxes,x,y,z,pad=radius,rivers){ return collisionCandidates(boxes,x,z,pad).some(b=>(b[6]===true||b[4]>y+.35) && (b[6]===true||(b[5]||0)<y+height) && x>b[0]-pad&&x<b[1]+pad&&z>b[2]-pad&&z<b[3]+pad) || !!(rivers && riverBlocked(rivers,x,z,pad)); }
+  function blocked(boxes,x,y,z,pad=radius,rivers){
+    // Smoothing probes every 20 cm. Avoid creating a predicate for each one.
+    const candidates=collisionCandidates(boxes,x,z,pad);
+    for(let i=0;i<candidates.length;i++){
+      const b=candidates[i];
+      if((b[6]===true||b[4]>y+.35) && (b[6]===true||(b[5]||0)<y+height) &&
+         x>b[0]-pad&&x<b[1]+pad&&z>b[2]-pad&&z<b[3]+pad)return true;
+    }
+    return !!(rivers && riverBlocked(rivers,x,z,pad));
+  }
   function build(m){
     const x0=Math.floor(m.area.x0),z0=Math.floor(m.area.z0),w=Math.ceil(m.area.x1)-x0,h=Math.ceil(m.area.z1)-z0;
     const N={x0,z0,w,h,boxes:m.boxes,rivers:m.rivers,nodes:[],edges:[],columns:Array.from({length:w*h},()=>[]),c:new Uint8Array(w*h),y:new Float32Array(w*h),dist:null,groundDist:null,smoothVisibilityCache:new Map(),fieldDiagnostics:{started:0,completed:0,steps:0,lastPops:0,maxPops:0,lastTotalPops:0},pathDiagnostics:{calls:0,unboundedCalls:0,maxVisits:0,maxSmoothChecks:0,maxLandingChecks:0,maxCollisionChecks:0,lastVisits:0,lastSmoothChecks:0,lastLandingChecks:0,lastCollisionChecks:0,lastRawPoints:0,lastReached:0,lastBudgetExhausted:false,lastLimit:null,smoothCacheHits:0,smoothCacheMisses:0,smoothCacheEvictions:0,smoothCollisionSamples:0}};
@@ -123,14 +132,14 @@
     if(!best)scan(anchor.x,anchor.z,18);
     return best;
   }
-  function heap(){const a=[];return {get length(){return a.length;},clear(){a.length=0;},push(id,cost){let k=a.length;a.push([id,cost]);while(k){const p=(k-1)>>1;if(a[p][1]<=cost)break;a[k]=a[p];k=p;}a[k]=[id,cost];},pop(){const top=a[0],last=a.pop();if(a.length){let k=0;while(k*2+1<a.length){let c=k*2+1;if(c+1<a.length&&a[c+1][1]<a[c][1])c++;if(a[c][1]>=last[1])break;a[k]=a[c];k=c;}a[k]=last;}return top;}};}
   function path(N,sx,sy,sz,gx,gy,gz,maxVisits,workBudget){
     if(N.pathDiagnostics)N.pathDiagnostics.lastBudgetExhausted=false;
     const maxLandingChecks=Number.isFinite(workBudget&&workBudget.maxLandingChecks)?Math.max(0,Math.floor(workBudget.maxLandingChecks)):Infinity;
     const maxSmoothChecks=Number.isFinite(workBudget&&workBudget.maxSmoothChecks)?Math.max(0,Math.floor(workBudget.maxSmoothChecks)):Infinity;
     const maxMs=Number.isFinite(workBudget&&workBudget.maxMs)?Math.max(0,workBudget.maxMs):Infinity;
     const clock=typeof performance!=='undefined'&&typeof performance.now==='function'?()=>performance.now():()=>Date.now();
-    const startedAt=Number.isFinite(maxMs)?clock():0;
+    const timed=Number.isFinite(maxMs);
+    const startedAt=timed?clock():0;
     /* Include route endpoint lookup in the same budget; these local-grid
        lookups are bounded, but omitting them hid setup time from telemetry. */
     const s=nearest(N,sx,sy,sz),g=nearest(N,gx,gy,gz);if(s<0||g<0)return null;
@@ -138,19 +147,43 @@
     /* Check every expansion/collision step. The old every-eighth-step gate
        could overshoot this synchronous deadline by several milliseconds on
        high-degree map nodes, blocking the authoritative host loop. */
-    function timeBudgetReached(){return Number.isFinite(maxMs)&&clock()-startedAt>=maxMs;}
+    function timeBudgetReached(){return timed&&clock()-startedAt>=maxMs;}
     const C=N.search||(N.search={cost:new Float64Array(N.nodes.length),parent:new Int32Array(N.nodes.length),seen:new Uint32Array(N.nodes.length),closed:new Uint32Array(N.nodes.length),run:0});
     if(C.run===4294967295){C.seen.fill(0);C.closed.fill(0);C.run=0;}
     const run=++C.run;
     const costs=C.cost,parent=C.parent,seen=C.seen,closed=C.closed;
-    const goal=N.nodes[g],heuristic=id=>{const n=N.nodes[id],x=Math.abs(n.x-goal.x),z=Math.abs(n.z-goal.z);return Math.max(x,z)+.4142135623730951*Math.min(x,z)+Math.max(0,goal.y-n.y)*1.5;};
+    const goal=N.nodes[g],{min,max,abs}=Math;
+    function heuristic(id){
+      const n=N.nodes[id],x=abs(n.x-goal.x),z=abs(n.z-goal.z);
+      return max(x,z)+.4142135623730951*min(x,z)+max(0,goal.y-n.y)*1.5;
+    }
     // Reuse typed arrays and a numeric heap. Avoid clearing the full map graph
     // and allocating a pair object for every relaxed edge on each bot replan.
-    const Q=N.pathHeap||(N.pathHeap=fastPathHeap());Q.clear();seen[s]=run;costs[s]=0;parent[s]=-1;Q.push(s,heuristic(s));let found=false,best=s,bestHeuristic=heuristic(s);
+    const Q=N.pathHeap||(N.pathHeap=fastPathHeap());
+    let found=false,best=s,bestHeuristic=heuristic(s);
+    Q.clear();seen[s]=run;costs[s]=0;parent[s]=-1;Q.push(s,bestHeuristic);
     const limit=Number.isFinite(maxVisits)&&maxVisits>0?Math.floor(maxVisits):Infinity;
-    searchLoop:while(visits<limit&&Q.pop()){const a=Q.popId;if(closed[a]===run)continue;if(timeBudgetReached()){budgetExhausted=true;break;}closed[a]=run;visits++;
-      const h=heuristic(a);if(h<bestHeuristic-.01){bestHeuristic=h;best=a;}
-      if(a===g){found=true;break;}for(const [b,d]of N.edges[a]){if(timeBudgetReached()){budgetExhausted=true;break searchLoop;}if(closed[b]!==run){const next=costs[a]+d,old=seen[b]===run?costs[b]:Infinity;if(next<old-1e-9){seen[b]=run;costs[b]=next;parent[b]=a;Q.push(b,next+heuristic(b));}}}}
+    searchLoop:while(visits<limit&&Q.pop()){
+      const a=Q.popId;if(closed[a]===run)continue;
+      if(timeBudgetReached()){budgetExhausted=true;break;}
+      closed[a]=run;visits++;
+      // Only visit-limited searches can return a partial path.
+      if(limit!==Infinity){
+        const h=heuristic(a);
+        if(h<bestHeuristic-.01){bestHeuristic=h;best=a;}
+      }
+      if(a===g){found=true;break;}
+      const edges=N.edges[a];
+      for(let i=0;i<edges.length;i++){
+        if(timeBudgetReached()){budgetExhausted=true;break searchLoop;}
+        const edge=edges[i],b=edge[0];
+        if(closed[b]===run)continue;
+        const next=costs[a]+edge[1],old=seen[b]===run?costs[b]:Infinity;
+        if(next<old-1e-9){
+          seen[b]=run;costs[b]=next;parent[b]=a;Q.push(b,next+heuristic(b));
+        }
+      }
+    }
     // Optional bounded tactical planning: follow a legal intermediate route and
     // replan from there next time, rather than freezing a 32-bot LAN tick for
     // an unbounded full-map search. Full-path callers keep the old semantics.
@@ -222,7 +255,9 @@
   }
   function fastPathHeap(){
     let ids=new Int32Array(512),scores=new Float64Array(512),length=0;
-    return {popId:-1,
+    // The full Horde field and individual paths use independent reusable
+    // numeric heaps. Keep the exact insertion order and tie comparisons.
+    return {popId:-1,popScore:0,get length(){return length;},
       clear(){length=0;},
       push(id,score){
         if(length===ids.length){const next=new Int32Array(ids.length*2),ns=new Float64Array(scores.length*2);next.set(ids);ns.set(scores);ids=next;scores=ns;}
@@ -230,7 +265,7 @@
       },
       pop(){
         if(!length)return false;
-        this.popId=ids[0];const n=--length;
+        this.popId=ids[0];this.popScore=scores[0];const n=--length;
         if(n){const id=ids[n],score=scores[n];let k=0;
           while(k*2+1<n){let c=k*2+1;if(c+1<n&&scores[c+1]<scores[c])c++;if(scores[c]>=score)break;ids[k]=ids[c];scores[k]=scores[c];k=c;}
           ids[k]=id;scores[k]=score;
@@ -245,7 +280,7 @@
     if(!N.groundFieldBuffers)N.groundFieldBuffers=[new Float64Array(N.w*N.h),new Float64Array(N.w*N.h)];
     const d=N.fieldBuffers[N.dist===N.fieldBuffers[0]?1:0];d.fill(Infinity);
     const ground=N.groundFieldBuffers[N.groundDist===N.groundFieldBuffers[0]?1:0];ground.fill(Infinity);
-    const Q=N.fieldHeap||(N.fieldHeap=heap());Q.clear();
+    const Q=N.fieldHeap||(N.fieldHeap=fastPathHeap());Q.clear();
     for(const t of targets){const id=nearest(N,t.x,t.y||0,t.z);if(id>=0&&d[id]!==0){d[id]=0;Q.push(id,0);}}
     N.fieldWork={dist:d,ground,heap:Q,pops:0};if(N.fieldDiagnostics)N.fieldDiagnostics.started++;
     return true;
@@ -253,9 +288,15 @@
   function fieldStep(N,maxPops=160){
     const work=N&&N.fieldWork;if(!work)return !!(N&&N.dist);
     const limit=Number.isFinite(maxPops)?Math.max(1,Math.floor(maxPops)):Infinity;let used=0;
-    while(used<limit&&work.heap.length){const [a,c]=work.heap.pop();used++;work.pops++;if(c>work.dist[a]+1e-4)continue;
+    while(used<limit&&work.heap.pop()){
+      const a=work.heap.popId,c=work.heap.popScore;
+      used++;work.pops++;if(c>work.dist[a]+1e-4)continue;
       const node=N.nodes[a];if(node.y<.3&&Number.isFinite(c)&&c<work.ground[node.k])work.ground[node.k]=c;
-      for(const [b,k]of N.reverse[a])if(c+k<work.dist[b]){work.dist[b]=c+k;work.heap.push(b,c+k);}
+      const edges=N.reverse[a];
+      for(let i=0;i<edges.length;i++){
+        const edge=edges[i],b=edge[0],score=c+edge[1];
+        if(score<work.dist[b]){work.dist[b]=score;work.heap.push(b,score);}
+      }
     }
     if(N.fieldDiagnostics){N.fieldDiagnostics.steps++;N.fieldDiagnostics.lastPops=used;N.fieldDiagnostics.maxPops=Math.max(N.fieldDiagnostics.maxPops,used);}
     if(work.heap.length)return false;

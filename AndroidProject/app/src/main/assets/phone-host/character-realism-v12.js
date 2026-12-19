@@ -186,7 +186,7 @@ MB.prototype.append = function (o2) {
 };
 /* Offset (translate) vertices from index `from` onwards */
 MB.prototype.shift = function (from, dx, dy, dz) { for (var i = from; i < this.count(); i++) { this.P[i * 3] += dx; this.P[i * 3 + 1] += dy; this.P[i * 3 + 2] += dz; } };
-MB.prototype.toGeometry = function (T, excludedTags, skinRegions) {
+MB.prototype.toGeometry = function (T, excludedTags, skinRegions, damageOnly) {
   var g = new T.BufferGeometry(), n = this.count();
   for (var qi = 0; qi < this.P.length; qi++) if (!isFinite(this.P[qi]) || !isFinite(this.N[qi])) throw new Error('NaN vertex in part: ' + this.tag[Math.floor(qi / 3)]);
   if (n > 65000) throw new Error('character mesh too large: ' + n);
@@ -200,25 +200,25 @@ MB.prototype.toGeometry = function (T, excludedTags, skinRegions) {
         if (remap[old] !== undefined) { ii.push(remap[old]); return; }
         var fresh = pp.length / 3; remap[old] = fresh;
         pp.push(this.P[old * 3], this.P[old * 3 + 1], this.P[old * 3 + 2]);
-        nn.push(this.N[old * 3], this.N[old * 3 + 1], this.N[old * 3 + 2]);
-        uu.push(this.U[old * 2], this.U[old * 2 + 1]); cc.push(this.C[old * 3], this.C[old * 3 + 1], this.C[old * 3 + 2]);
+        if(!damageOnly)nn.push(this.N[old * 3], this.N[old * 3 + 1], this.N[old * 3 + 2]);
+        uu.push(this.U[old * 2], this.U[old * 2 + 1]); if(!damageOnly)cc.push(this.C[old * 3], this.C[old * 3 + 1], this.C[old * 3 + 2]);
         if (skinRegions) regions[fresh] = skinRegions[this.tag[old]] || 0;
         ii.push(fresh);
       }, this);
     }
     if (pp.length / 3 > 65000) throw new Error('filtered character mesh too large');
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(pp), 3));
-    g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nn), 3));
+    if(!damageOnly)g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nn), 3));
     g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uu), 2));
-    g.setAttribute('color', new T.BufferAttribute(new Float32Array(cc), 3));
+    if(!damageOnly)g.setAttribute('color', new T.BufferAttribute(new Float32Array(cc), 3));
     g.setIndex(new T.BufferAttribute(new Uint16Array(ii), 1));
     if (skinRegions) g.userData.skinRegions = Uint8Array.from(regions);
     g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.P), 3));
-  g.setAttribute('normal', new T.BufferAttribute(new Float32Array(this.N), 3));
+  if(!damageOnly)g.setAttribute('normal', new T.BufferAttribute(new Float32Array(this.N), 3));
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(this.U), 2));
-  g.setAttribute('color', new T.BufferAttribute(new Float32Array(this.C), 3));
+  if(!damageOnly)g.setAttribute('color', new T.BufferAttribute(new Float32Array(this.C), 3));
   g.setIndex(new T.BufferAttribute(new Uint16Array(this.I), 1));
   if (skinRegions) g.userData.skinRegions = Uint8Array.from(this.tag, function(tag) { return skinRegions[tag] || 0; });
   g.computeBoundingSphere(); g.computeBoundingBox();
@@ -3144,7 +3144,10 @@ function detailLevel() {
   return .55;
 }
 var QUALITY = null;
-function bake(op, T) {
+function bake(op, T, proxyOnly) {
+  // Imported uniforms supply their own display meshes. The hidden hit
+  // proxies keep the original triangles, UVs, ordering and joint anchors.
+  proxyOnly = !!(proxyOnly && op.originalUniform && !op.zombie);
   var q = QUALITY === null ? detailLevel() : QUALITY, doc = document; CURQ = q;
   var body, legR, legL, D;
   if (op.zombie) { if (typeof buildZombie !== 'function') throw new Error('zombie kit unavailable'); D = zombieDesign(op); var zb = buildZombie(D, q); body = zb.body; legR = zb.legR; legL = zb.legL; }
@@ -3157,7 +3160,7 @@ function bake(op, T) {
   }
   var hitGeometry=null;
   if(op.zombie && op.ztype==='walker'){
-    hitGeometry=[body.toGeometry(T),legL.toGeometry(T),legR.toGeometry(T)];
+    hitGeometry=[body.toGeometry(T,null,null,true),legL.toGeometry(T,null,null,true),legR.toGeometry(T,null,null,true)];
     D=zombieDesign(op);D.refit=true;
     D.build.sh=1.12;D.build.ch=1.14;D.build.hp=1.09;D.build.wa=1.08;D.build.arm=1.27;
     D.skin=mixc(D.skin,[.61,.61,.54],.61);D.boot=[.26,.20,.16];
@@ -3165,7 +3168,7 @@ function bake(op, T) {
     var visual=buildZombie(D,Math.min(q,.58));body=visual.body;legL=visual.legL;legR=visual.legR;
     [body,legL,legR].forEach(finishWalkerSurface);
   }else if(op.zombie && (op.ztype==='brute'||op.ztype==='sprinter'||op.ztype==='spitter')){
-    hitGeometry=[body.toGeometry(T),legL.toGeometry(T),legR.toGeometry(T)];
+    hitGeometry=[body.toGeometry(T,null,null,true),legL.toGeometry(T,null,null,true),legR.toGeometry(T,null,null,true)];
     D.bruteVisual=op.ztype==='brute';D.sprinterVisual=op.ztype==='sprinter';D.spitterVisual=op.ztype==='spitter';
     var hollow=buildZombie(D,q);body=hollow.body;legL=hollow.legL;legR=hollow.legR;
     [body,legL,legR].forEach(finishWalkerSurface);
@@ -3173,20 +3176,22 @@ function bake(op, T) {
   if (global.__CR_DEBUG) global.__crLast = { body: body, legR: legR };
   var legRegions = op.zombie ? null : {boot:1, sole:1, heel:1, kneepad:2, kneecap:2, strap:2, cargo:3, flap:3, snap:3, grip:3, holster:3, rearpocket:3, knife:2};
   var armRegions = {patch:1, sleevepocket:1, band:1, pad:2, cuff:2, cuff2:2, watch:2};
-  var bg = body.toGeometry(T, null, op.zombie ? {'continuous gular anatomy':1,'folded gular duct':2} : {lip:1}), gR = legR.toGeometry(T, null, legRegions), gL = legL.toGeometry(T, null, legRegions), bb = bg.boundingBox;
-  var armR = D._armBuilders && D._armBuilders.right ? D._armBuilders.right.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle'], armRegions) : null;
-  var armL = D._armBuilders && D._armBuilders.left ? D._armBuilders.left.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle'], armRegions) : null;
+  var bg = body.toGeometry(T, null, op.zombie ? {'continuous gular anatomy':1,'folded gular duct':2} : {lip:1}, proxyOnly), gR = legR.toGeometry(T, null, legRegions, proxyOnly), gL = legL.toGeometry(T, null, legRegions, proxyOnly), bb = bg.boundingBox;
+  var armR = D._armBuilders && D._armBuilders.right ? D._armBuilders.right.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle'], armRegions, proxyOnly) : null;
+  var armL = D._armBuilders && D._armBuilders.left ? D._armBuilders.left.toGeometry(T, ['hand', 'finger', 'thumb', 'knuckle'], armRegions, proxyOnly) : null;
   if (armR && D._armAnchors && D._armAnchors[1]) armR.translate(-D._armAnchors[1][0], -D._armAnchors[1][1], -D._armAnchors[1][2]);
   if (armL && D._armAnchors && D._armAnchors[-1]) armL.translate(-D._armAnchors[-1][0], -D._armAnchors[-1][1], -D._armAnchors[-1][2]);
   function handPose(side) { var h = D._handSpecs && D._handSpecs[side], a = D._armAnchors && D._armAnchors[side]; if (!h || !a) return null; return { offset: [h.wrist[0] - a[0], h.wrist[1] - a[1], h.wrist[2] - a[2]], direction: h.direction, lateral: h.lateral, normal: h.normal, gloveColor: h.gloveColor, skinColor: h.skinColor, style: h.style, side: side }; }
   if (!(bg.attributes.position.count > 100) || !(bb.max.y > 1.5 && bb.max.y < 2.3 && bb.min.y > -0.1)) throw new Error('character bake sanity failed (' + op.id + ') n=' + bg.attributes.position.count + ' y=' + bb.min.y.toFixed(3) + '..' + bb.max.y.toFixed(3));
   if(D.refit||D.bruteVisual||D.sprinterVisual||D.spitterVisual)CURQ=Math.min(q,.58);
-  var atlas = paintAtlas(D, doc);
-
-  var tex = new T.CanvasTexture(atlas); tex.anisotropy = 4;
+  var tex = null;
+  if (!proxyOnly) {
+    tex = new T.CanvasTexture(paintAtlas(D, doc));
+    tex.anisotropy = 4;
+  }
   var mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true }), hurt = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x992211 });
   if (op.zombie) mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x04140f });
-  return { hitGeometry:hitGeometry, body: bg, legL: gL, legR: gR, armR: armR, armL: armL, handR: handPose(1), handL: handPose(-1),
+  return { proxyOnly:proxyOnly, hitGeometry:hitGeometry, body: bg, legL: gL, legR: gR, armR: armR, armL: armL, handR: handPose(1), handL: handPose(-1),
     hollowedBind: body.hollowedBind,
     skeletalBind: op.zombie ? null : { leftElbow:D._elbowBinds[-1], rightElbow:D._elbowBinds[1], leg:D._legBind },
     armRAnchor: D._armAnchors && D._armAnchors[1], armLAnchor: D._armAnchors && D._armAnchors[-1],

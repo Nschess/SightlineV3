@@ -9,7 +9,16 @@ pass(html.includes('data-act="p1157-report"'),'on-screen diagnostic report wired
 pass(html.includes('var PERF_SCALE = [1, 0.97, 0.94, 0.90]'),'90% clarity floor');
 pass(html.includes('fastMode: false, renderScale: 100, shadows: \'off\''),'clear preset disables low-res mode');
 pass(html.includes('try { renderer.render(scene, camera); }'),'real renderer retains execution');
-pass(html.includes('finally { if (botVisuals) restoreOfflineBots(); }'),'visual interpolated positions restored after rendering');
+// Exercise the actual finally block, including a failed submission.
+const submit=html.slice(html.indexOf('  camera.submittingPlayerScene = true;'),html.indexOf('  frameStats.renderCpuMs ='));
+for(const fail of [false,true]){
+  let restored=0,rendered=0;
+  const c={capture:null,botVisuals:true,advArmyRender:false,showingProp:false,scene:{},camera:{},
+    renderer:{render(){rendered++;if(fail)throw Error('submission fault');}},restoreOfflineBots(){restored++;}};
+  if(fail)assert.throws(()=>vm.runInNewContext(submit,c),/submission fault/);
+  else vm.runInNewContext(submit,c);
+  pass(rendered===1&&restored===1&&!c.camera.submittingPlayerScene,'visual interpolated positions restored after rendering');
+}
 pass(html.includes('botSimulationCpuMs:')&&html.includes('playerCpuMs:')&&html.includes('effectsCpuMs:'),'per-subsystem CPU measurements');
 pass(html.includes('runOfflineBots(dt);')&&html.includes('updatePlayer(dt);'),'bots can be decoupled from player frame');
 // Invoke actual functions copied verbatim from the shipped game. No mocked

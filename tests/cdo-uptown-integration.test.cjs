@@ -22,6 +22,7 @@ function client(tree) {
   const page = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
   const picker = {};
   const game = vm.createContext({
+    window:{SightlineBoot:{phase(name){assert.equal(name,'map definitions')}}},
     R: { mode: 'bomb' }, SOLO_BOMB: {},
     ruleModeKey: r => r.mode, canPick: () => true, $: () => null,
     document: { querySelectorAll: () => [picker] },
@@ -98,11 +99,12 @@ test('the production world builder assembles Uptown inside the existing premium-
   Object.assign(game, {
     THREE,
     document: {createElement: () => ({getContext: () => context})},
+    SightlineTrainingProp:{cancel(){}},
     colorTexture: texture => texture, worldObjs: [], obstacleMeshes: [],
     scene: new THREE.Scene(), hemi: new THREE.HemisphereLight(),
     sun: new THREE.DirectionalLight(), sky: {material: {}}
   });
-  vm.runInContext(readSection(page, 'function ctex(', '\nbuildWorld(CURMAP);'), game);
+  vm.runInContext(readSection(page, 'function ctex(', "\nwindow.SightlineBoot.phase('scene');"), game);
 
   function budget(arena) {
     game.applyMapData(arena);

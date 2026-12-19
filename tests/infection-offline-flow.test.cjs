@@ -140,6 +140,7 @@ for (const client of ['www', 'phone-host']) {
     const respawn=functionSource(client,'respawnSoloInfectedPlayer','pickZType');
     let resetCount=0, loadedHp=0;
     const ctx=vm.createContext({
+      touchMode:false,
       SOLO_INF:{on:true,chosen:true,playerInfected:false,playerRespawnT:0,playerDown:false,zCount:2},
       OB:{infected:2},P:{alive:false,x:1,y:0,z:2,vx:0,vy:0,vz:0,onGround:false},
       fireHeld:true,scoped:true,reloading:.4,guns:{pistol:{visible:true},knife:{visible:false}},
@@ -174,6 +175,7 @@ for (const client of ['www', 'phone-host']) {
     const hurt=functionSource(client,'hurtPlayer','meleeAttack');
     const stats={deaths:0,kills:0}; let spectateCalled=0;
     const ctx=vm.createContext({
+      touchMode:false,
       R:{mode:'infection'},
       SightlineModeRules:Rules,
       SOLO_INF:{on:true,chosen:true,playerInfected:false,playerRespawnT:0,playerDown:false,zCount:2},
@@ -229,6 +231,7 @@ for (const client of ['www', 'phone-host']) {
     const src=functionSource(client,'startMatch','nextRound');
     let refreshed=0,started=0;
     const ctx=vm.createContext({
+      operatorRosterWaitMessage(){return "";},
       R:{mode:'infection'},
       SightlineModeRules:Rules,
       SOLO_INF:{on:true,chosen:true,playerInfected:true,playerRespawnT:2,playerDown:true},

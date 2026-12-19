@@ -52,7 +52,7 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final String ASSET_DOMAIN = "appassets.androidplatform.net";
     private static final String OFFLINE_URL = "https://" + ASSET_DOMAIN + "/assets/www/index.html";
-    private static final String HOST_BUNDLE_SHA256 = "b21fa030f4fb410944c71e9f3df6cf509bfdaabfa7fabde7c4d3ca8e291abec2";
+    private static final String HOST_BUNDLE_SHA256 = "fdff2b4c92060de1a052153d53c3178dc8b33cd802e905a9189e59862b4a17ea";
     private static final Set<String> FILES = new HashSet<>(Arrays.asList(
         "arsenal-blender-surfaces.js",
         "arsenal-maps/aurora-albedo.png",
@@ -62,6 +62,11 @@ public final class MainActivity extends Activity {
         "arsenal-maps/falcon-field-glove.png",
         "arsenal-maps/falcon-field-sleeve.png",
         "arsenal-maps/falcon-finish.png",
+        "arsenal-maps/breacher-sorrel.png",
+        "arsenal-maps/scatter-hornet.png",
+        "arsenal-maps/ember-mariner.png",
+        "arsenal-maps/falcon-graphite.png",
+        "arsenal-maps/falcon-limestone.png",
         "arsenal-maps/falcon-normal.png",
         "arsenal-maps/falconfp-albedo.png",
         "arsenal-maps/falconfp-finish.png",
@@ -135,6 +140,7 @@ public final class MainActivity extends Activity {
         "deathmatch-rules.js", "gameplay-mode-rules.js", "survivor-evasion.js", "squad-loadout.js", "zombie-balance.js",
         "zombie-hunt.js", "infection-evasion.js", "weapon-skins.js", "legend-overlay.js", "legendary-packs.js", "character-skins.js", "optics-v1.js", "weapon-realism.js",
         "rook117/rook117-model.js",
+        "rook117/foundry-bronze.png", "rook117/foundry-charcoal.png",
         "rook117/rook117_coated_gunmetal_albedo.png", "rook117/rook117_coated_gunmetal_normal.png", "rook117/rook117_coated_gunmetal_roughness.png",
         "rook117/rook117_parkerized_steel_albedo.png", "rook117/rook117_parkerized_steel_normal.png", "rook117/rook117_parkerized_steel_roughness.png",
         "rook117/rook117_graphite_polymer_albedo.png", "rook117/rook117_graphite_polymer_normal.png", "rook117/rook117_graphite_polymer_roughness.png",

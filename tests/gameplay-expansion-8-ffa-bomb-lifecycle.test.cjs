@@ -23,6 +23,7 @@ function offlineContext(overrides) {
   return vm.createContext(Object.assign({
     SightlineModeRules: Rules,
     R: { mode: 'ffa', ffaKills: 5, ffaTime: 60, bombBestOf: 3, bombTime: 60, bombSeconds: 20, plantSeconds: 3, defuseSeconds: 4 },
+    touchMode: false,
     SOLO_FFA: { match: null, respawns: new Map(), playerShieldUntil: 0, playerLife: 0 },
     SOLO_BOMB: { sites: null, state: null, settings: null, supportMap: null, playerTeam: 0 },
     T: 0, state: 'live', cur: 'pistol', M: { you: 0, bots: 0, round: 1, money: 800 },

@@ -114,7 +114,10 @@ test('both development host profiles check their own occupied port before launch
   const preflight=launcher.indexOf('call :check_port %HOST_PORT% "Sightline LAN host"');
   const launch=launcher.indexOf('node server.js --transport dev --port %HOST_PORT%');
   assert.ok(preflight>=0&&preflight<launch,'port check must run before the candidate host starts');
-  assert.match(launcher,/:host\r?\nset "HOST_PORT=8080"\r?\nset "HOST_DISCOVERY=--discover-lan"\r?\ngoto host_run/);
+  const normalized=launcher.replaceAll('\r','');
+  const profile=normalized.slice(normalized.indexOf('\n:host\n'),normalized.indexOf('\n:host_operators')).replaceAll('\r','');
+  assert.match(profile,/:host\nset "HOST_PORT=8080"\nif \/I "%~2"=="local" \(\n  set "HOST_LOCAL=1"\n  set "HOST_DISCOVERY=--bind 127\.0\.0\.1"\n  goto host_run\n\)\nset "HOST_DISCOVERY=--discover-lan"\ngoto host_run/);
+  assert.ok(readFileSync(path.join(__dirname,'..','HOST.bat'),'utf8').includes('call "%~dp0SIGHTLINE.bat" host local'));
   assert.match(launcher,/:host_operators\r?\nset "HOST_PORT=8273"\r?\nset "HOST_DISCOVERY="/);
   assert.match(launcher,/if \/I "%~1"=="host-operators" goto host_operators/);
   assert.match(launcher,/set "CHECK_PORT=%~1"/);

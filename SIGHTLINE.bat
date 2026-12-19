@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 set "ROOT=%~dp0"
+set "HOST_LOCAL="
 if /I "%~1"=="host" goto host
 if /I "%~1"=="host-operators" goto host_operators
 if /I "%~1"=="host-walker" goto host_walker
@@ -25,6 +26,7 @@ if /I "%~1"=="verify-full" goto verify_full
 if /I "%~1"=="help" goto help
 :help
 echo Sightline V3 packaged CMD workflow
+echo   HOST.bat             Start the same game host on this PC only
 echo   START-HOST.bat       Start Windows LAN host (stable 20 ms profile)
 echo   SIGHTLINE.bat open   Open this candidate's LAN browser client at localhost:8080
 echo   SIGHTLINE.bat build-info Compare the running LAN page with this candidate's hashes
@@ -116,6 +118,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\package-can
 exit /b !errorlevel!
 :host
 set "HOST_PORT=8080"
+if /I "%~2"=="local" (
+  set "HOST_LOCAL=1"
+  set "HOST_DISCOVERY=--bind 127.0.0.1"
+  goto host_run
+)
 set "HOST_DISCOVERY=--discover-lan"
 goto host_run
 :host_operators
@@ -147,19 +154,24 @@ where node >nul 2>nul
 if errorlevel 1 (echo Node.js is required for host gameplay.& exit /b 1)
 set "SERVER=%ROOT%AndroidProject\app\src\main\assets\phone-host"
 if not exist "%SERVER%\server.js" (echo Packaged phone-host server is missing.& exit /b 1)
+if defined HOST_LOCAL goto host_start
 where netstat >nul 2>nul
 if errorlevel 1 (echo Windows netstat is required to confirm port %HOST_PORT% is free.& exit /b 1)
 call :check_port %HOST_PORT% "Sightline LAN host"
 if errorlevel 1 exit /b 2
+:host_start
 pushd "%SERVER%"
+if errorlevel 1 exit /b 1
 node --check server.js
 if errorlevel 1 (popd& exit /b 1)
+if defined HOST_LOCAL goto host_serve
 echo Hosting on your trusted Private LAN only. Do NOT port-forward %HOST_PORT%.
 if defined HOST_DISCOVERY (echo LAN discovery uses private IPv4 query/reply on UDP 49192.) else (echo For LAN, enter the host PC's private IP and port %HOST_PORT% manually.)
 echo If Windows prompts for network access, allow Node only on Private networks. Do not enable Public-network access.
 echo LAN tick: 20 ms (50 Hz). Large bot rosters use a budgeted shared AI cadence; 64 bots target about 9 decisions per second each.
 echo Host: http://localhost:%HOST_PORT%
 echo Ctrl+C stops the host.
+:host_serve
 node server.js --transport dev --port %HOST_PORT% --max 10 --rounds 5 --time 100 --bots 0 --tick-ms 20 %HOST_DISCOVERY%
 set "RC=!errorlevel!"
 popd

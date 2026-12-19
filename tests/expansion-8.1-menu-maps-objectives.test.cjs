@@ -64,7 +64,8 @@ test('all selectable maps validate Offline and LAN geometry, safe spawns, A/B si
   const mapDefsStart = html.indexOf('function O('), mapDefsEnd = html.indexOf('var DEFTEX', mapDefsStart);
   const autoStart = html.indexOf('function autoObst('), autoEnd = html.indexOf('var CURMAP', autoStart);
   assert.ok(mapDefsStart >= 0 && mapDefsEnd > mapDefsStart && autoStart >= 0 && autoEnd > autoStart);
-  const offline = vm.createContext({ Math, Array, Object, Number, Uint8Array, Float32Array, Map, Set });
+  const offline = vm.createContext({ Math, Array, Object, Number, Uint8Array, Float32Array, Map, Set,
+    window:{SightlineBoot:{phase(name){assert.equal(name,'map definitions')}}} });
   vm.runInContext(html.slice(mapDefsStart, mapDefsEnd), offline);
   vm.runInContext(html.slice(autoStart, autoEnd), offline);
   // Adventure has a separate selectable world and nested region metadata. Only

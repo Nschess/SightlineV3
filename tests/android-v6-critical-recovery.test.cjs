@@ -36,7 +36,8 @@ for (const [name, html] of pages) {
     mustMatch(html, /function updateLobbyPreviewForFrame\(active\)\{if\(lobbyPreviewFrameFault\)return;try\{lobbyPreviewUpdate\(active\);\}catch\(error\)/, 'preview update is isolated from the main frame');
     mustMatch(html, /lobby preview disabled after its frame update failed; continuing the main renderer/, 'preview failure is logged and degrades safely');
     mustMatch(html, /recover:\s*exit/, 'preview stage can restore hidden world objects');
-    mustMatch(html, /function frame\(now\)\s*\{\s*requestAnimationFrame\(frame\);[\s\S]{0,250}updateLobbyPreviewForFrame\(state==='idle'&&menuOpen\(\)\)/, 'frame loop uses the isolated preview wrapper');
+    const frame = html.slice(html.indexOf('function frame(now)'),html.indexOf('  lastRender = now;'));
+    mustMatch(frame, /requestAnimationFrame\(frame\);[\s\S]*if \(!renderCapAllows\([^\n]+return;\s*updateLobbyPreviewForFrame\(state==='idle'&&menuOpen\(\)\)/, 'admitted frames use the isolated preview wrapper');
     assert.equal(/function frame\(now\)\s*\{[^}]*\blobbyPreviewUpdate\(state/.test(html), false, 'frame loop does not call the risky preview directly');
   });
 
@@ -68,13 +69,15 @@ test('Android host stays immersive landscape, full-size, and emits actionable de
   mustMatch(activity, /BuildConfig\.DEBUG/, 'diagnostic instrumentation is debug-only');
 });
 
-test('v6 remains an update to the installed package and bundles its runtime entrypoints', () => {
+test('the current Android source preserves the recovery upgrade path and bundled runtime entrypoints', () => {
   const gradle = read('AndroidProject/app/build.gradle');
   const version = read('AndroidProject/app/version.properties');
   const mainPage = pages[0][1];
   mustMatch(gradle, /applicationId 'com\.sightline\.v3'/, 'application identity is preserved');
   mustMatch(gradle, /compileSdk 36/, 'existing SDK workflow is preserved');
-  mustMatch(version, /VERSION_CODE=6/, 'v6 increments app version');
+  const code = Number(/^VERSION_CODE=(\d+)$/m.exec(version)?.[1]);
+  assert.ok(Number.isSafeInteger(code) && code >= 15, 'do not roll back the current version code');
+  mustMatch(gradle, /versionProperties\.getProperty\('VERSION_CODE'.*\)[\s\S]*\bversionCode code\b/, 'use the project version for the APK');
   mustMatch(mainPage, /<script[^>]+src="three\.min\.js"/, 'Three.js is locally bundled');
   assert.ok(fs.existsSync(path.join(root, 'AndroidProject/app/src/main/assets/www/three.min.js')));
   assert.ok(fs.existsSync(path.join(root, 'AndroidProject/app/src/main/assets/www/sightline-theme.mp3')));

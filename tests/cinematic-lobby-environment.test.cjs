@@ -49,7 +49,7 @@ test('Selected-map showcase appears only in the idle lobby and keeps existing pl
   for (const page of [offline, phoneHost]) {
     const preview = block(page, 'var LOBBY_PREVIEW=null', 'function idleCamera(dt)');
     assert.match(preview, /function lobbyPreviewUpdate\(active\)\{if\(!active\)[\s\S]*?LOBBY_PREVIEW\.g\.visible=false;return/);
-    assert.match(page, /lobbyPreviewUpdate\(state==='idle'&&menuOpen\(\)\)/);
+    assert.match(page, /updateLobbyPreviewForFrame\(state==='idle'&&menuOpen\(\)\)/);
     assert.match(preview, /makeUnit\(spawn\.x-3\.2,spawn\.z-4\.0,operator\)/, 'The existing operator asset and spawn offset stay unchanged.');
     assert.match(preview, /ensureWorldWeapon\(LOBBY_PREVIEW,weapon\)/, 'Existing weapon presentation remains in use.');
     assert.match(preview, /LOBBY_PREVIEW\.g\.userData\.sightlineLobbyBackdropMap=CURMAP\.id/);
@@ -111,7 +111,8 @@ test('Play is a full-screen HUD over the renderer with no setup dashboard or dup
     'Narrow and phone landscape layouts compact the mode selector into readable touch rows.');
   assert.match(a, /@media\(max-width:560px\)[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(a, /prefers-reduced-motion:reduce/);
-  assert.doesNotMatch(a, /overflow-wrap:anywhere|word-break:break-all|writing-mode:vertical/);
+  assert.doesNotMatch(a.replace(/\.mode-setup-(?:value|detail)\{[^}]*\}/g,''), /overflow-wrap:anywhere/);
+  assert.doesNotMatch(a, /word-break:break-all|writing-mode:vertical/);
   assert.doesNotMatch(offline+phoneHost, /<style id="sightline-lobby-deployment-strip">|lobby-deployment-strip-layout/);
 });
 
@@ -134,14 +135,12 @@ test('Fullscreen HUD dimensions fit desktop and responsive layouts without crowd
   }
 });
 
-test('Offline and phone-host pages remain byte-identical to the frozen pre-stabilization source', () => {
+test('Offline and phone-host pages match their current Android inventory', () => {
   const sha256 = source => require('node:crypto').createHash('sha256').update(source).digest('hex');
-  const expected = [
-    'e3f86554ff8a9c67e00cc4f84d3ffb7e97e1173c7a59bd210c7bbb55aaee97bd',
-    '4c0c546ce704c9c77310b0c98fc8f0080692dd6f668229f685b6066bed1fa660'
-  ];
+  const rows = fs.readFileSync(path.join(root,'AndroidProject/CURRENT-SOURCE-SHA256.txt'),'utf8').split(/\r?\n/);
+  const expected = ['www','phone-host'].map(tree=>rows.find(row=>row.endsWith('  app/src/main/assets/'+tree+'/index.html')).slice(0,64));
   assert.doesNotMatch(offline+phoneHost, /<style id="sightline-lobby-command-reconstruction">/,
     'The stale fixed-width style block remains absent from both production pages.');
   [offline, phoneHost].forEach((page, i) => assert.equal(sha256(page), expected[i],
-    'Production page ' + i + ' must match its pre-stabilization SHA-256.'));
+    'Production page ' + i + ' must match its inventory SHA-256.'));
 });

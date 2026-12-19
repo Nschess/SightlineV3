@@ -378,7 +378,8 @@
           bones[channel]=map[part][part===0 ? 0 : skinIndex.array[i*4+k]];
         }
         weights[v*4+strongest]+=remaining;
-        if ((part===1||part===2)&&y<=.23) contacts.set([x,y,z].join(','),v);
+        // Riptide lower leg fabric can pass below the sole during running.
+        if ((part===1||part===2)&&y<=(id==='riptide'?.48:.23)) contacts.set([x,y,z].join(','),v);
       }
       for (const local of g.index.array) index[indexOffset++]=offset+local;
       offset+=p.count;
@@ -862,6 +863,8 @@
 
   function sample(track, time, size, out, next) {
     const {times, values} = track;
+    // Static stance blends always read the first authored key.
+    if(time===0 && times[0]===0)return out.fromArray(values,0);
     let k = 1;
     while (k < times.length - 1 && time > times[k]) k++;
     const t = clamp((time - times[k-1]) / (times[k] - times[k-1]));
@@ -1119,13 +1122,15 @@
       {boneInverses}=v.mesh.skeleton;
     // Contact needs only the Y row of the model-space skin transform. Build
     // the necessary chains without publishing a second complete skeleton.
-    for(const i of ancestors){
+    for(let n=0;n<ancestors.length;n++){
+      const i=ancestors[n];
       const bone=v.bones[i], parent=parents[i];
       v.soleLocal.compose(bone.position,bone.quaternion,bone.scale);
       if(parent<0)transforms[i].copy(v.soleLocal);
       else transforms[i].multiplyMatrices(transforms[parent],v.soleLocal);
     }
-    for (const i of bones) {
+    for(let n=0;n<bones.length;n++){
+      const i=bones[n];
       const m=transforms[i].elements, bind=boneInverses[i].elements;
       const j=i*4;
       for(let column=0;column<4;column++){
@@ -1134,13 +1139,18 @@
       }
     }
     let floor=Infinity;
-    for (const {influence,offsets} of groups) {
+    for(let n=0;n<groups.length;n++){
+      const {influence,offsets}=groups[n];
       let x=0,y=0,z=0,offset=0;
       for(let i=0;i<influence.length;i+=2){
         const j=influence[i]*4, w=influence[i+1];
         x+=rows[j]*w;y+=rows[j+1]*w;z+=rows[j+2]*w;offset+=rows[j+3]*w;
       }
-      for(const i of offsets)floor=Math.min(floor,x*positions[i]+y*positions[i+1]+z*positions[i+2]+offset);
+      // No iterator or Math callback per sole vertex. Keep every sample.
+      for(let k=0;k<offsets.length;k++){
+        const i=offsets[k],height=x*positions[i]+y*positions[i+1]+z*positions[i+2]+offset;
+        if(height<floor)floor=height;
+      }
     }
     return floor/255;
   }
@@ -1325,6 +1335,6 @@
     hollowedAssets.clear();
     clipSource = null;
   }
-  const api = {profiles,rosterProfiles, decode, create, convertApproved, cookCostume, donorClips, upgrade, load, eligible, apply, preparePose, posePrepared, fitWeapon, setLegPose, hitEffect, preview, skinVertex, hollowedPose, releaseHollowed, dispose};
+  const api = {profiles,rosterProfiles, decode, create, convertApproved, cookCostume, donorClips, upgrade, load, eligible, apply, preparePose, posePrepared, fitWeapon, setLegPose, hitEffect, preview, skinVertex, cookHollowed, hollowedPose, releaseHollowed, dispose};
   return api;
 });

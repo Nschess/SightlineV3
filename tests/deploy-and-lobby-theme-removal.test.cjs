@@ -14,7 +14,7 @@ const phone = fs.readFileSync(path.join(assets, 'phone-host/index.html'), 'utf8'
 const ModeRules = require(path.join(assets, 'www/gameplay-mode-rules.js'));
 
 function productionFunction(page, name) {
-  const match = page.match(new RegExp(`^function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^\\}`, 'm'));
+  const match = page.match(new RegExp(`^function ${name}\\([^\\n]*\\) *\\{[\\s\\S]*?^\\}`, 'm'));
   assert.ok(match, `production ${name} function exists`);
   return match[0];
 }
@@ -57,6 +57,7 @@ function createDeployHarness() {
       exitPointerLock() {}
     },
     SightlineModeRules: ModeRules,
+    operatorRosterState: 'ready',
     $: element,
     G: { uiSound: true, master: 55, startMoney: 800, roundTime: 120 },
     CFG: { startMoney: 800, roundTime: 120 },
@@ -98,7 +99,8 @@ function createDeployHarness() {
 
 function runProductionDeploy(page) {
   const harness = createDeployHarness();
-  const source = [productionOneLineFunction(page, 'ruleModeKey'), productionGlobalLine(page, 'MP'), ...['startMatch', 'nextRound', 'beginRound'].map(name => productionFunction(page, name))].join('\n');
+  const source = [productionOneLineFunction(page, 'ruleModeKey'), productionGlobalLine(page, 'MP'),
+    ...['operatorRosterWaitMessage', 'startMatch', 'nextRound', 'beginRound'].map(name => productionFunction(page, name))].join('\n');
   vm.runInNewContext(source, harness.context, { timeout: 1000 });
   harness.context.startMatch();
   return harness;
@@ -196,6 +198,9 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       const noop = () => {};
       Object.assign(c, {
         THREE, scene, camera, baseFov: 72, guns: {pistol: gun}, gunFor: () => gun,
+        canvas: {width:1280, height:720}, scoped:false, tileworksWorld:[],
+        serviceFillActive: false, fireHeld: false, pcHolster: false,
+        SightlineTrainingProp: {showFalcon: noop, frame: () => false, setResponse: noop},
         window: {}, ADVOUT: {ready: true}, ADVINF: {records},
         HORDEVIEW: {list: [], drawn: [], batches: {}, records}, OB: {},
         syncAdventureMapForMode: () => true, outbreakEnabled: () => c.R.adv, advClear: noop, advStart: () => c.invasionLoad(),
@@ -217,12 +222,9 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       for (const name of ['sampleRafCadence','requestAnimationFrame','updateLobbyPreviewForFrame','sampleFrame',
         'mpSupplyTick','runOfflineBots','updateNades','tickStore','perfTick','updateEffects','syncBombWorldVisuals']) c[name] = noop;
       c.R.adv = mode !== 'tactical'; c.R.mode = c.R.adv ? 'outbreak' : 'tactical'; c.P.bob = 0;
-      const names = ['startMatch','nextRound','beginRound','initializeAdventureFirstPerson','frame','groundAt',
+      const names = ['operatorRosterWaitMessage','updateServiceFill','startMatch','nextRound','beginRound','initializeAdventureFirstPerson','frame','groundAt',
         'outbreakArmyRenderBegin','outbreakArmyRenderEnd','resolve','invasionLoad','invasionApplyPack','adventureInvasionTick'];
-      const blocks = names.map(name => {
-        const m = page.match(new RegExp('^function '+name+'\\([^\\n]*\\) *\\{[\\s\\S]*?^\\}', 'm'));
-        assert.ok(m, name); return m[0];
-      });
+      const blocks = names.map(name => productionFunction(page, name));
       const hudElement = () => ({style: {setProperty: noop, removeProperty: noop}, classList: {toggle: noop}});
       for (const key of ['rel','relf','scope','ret','xh','stance']) c.el[key] = hudElement();
       scene.fog = new THREE.Fog(0, 1, 100);
@@ -240,7 +242,13 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       Object.assign(c.G,{drawDist:100,viewBob:0});
       vm.runInNewContext([productionOneLineFunction(page,'ruleModeKey'),productionGlobalLine(page,'MP'),
         page.slice(page.indexOf('var COLLISION_CELL_SIZE'),page.indexOf('function applyMapData')), ...blocks,
-        productionFunction(page,'deepRiverBlocked'), productionFunction(page,'resolveAdventure'), productionFunction(page,'ceilingAt'), productionFunction(page,'updatePlayer')].join('\n'), c);
+        productionFunction(page,'deepRiverBlocked'), productionFunction(page,'resolveAdventure'), productionFunction(page,'ceilingAt'), productionFunction(page,'advancePlayer'), productionFunction(page,'updatePlayer')].join('\n'), c);
+      let selections=0;
+      if(!c.R.adv)c.tileworksWorld.push({selectDetail(active,width,height,zoom){
+        assert.equal(active,camera);
+        assert.deepEqual([width,height,zoom],[1280,720,false]);
+        selections++;
+      }});
       c.startMatch(); c.beginRound();
       if (c.R.adv) {
         assert.equal(c.ADVINF.loadFailed,false);
@@ -254,6 +262,7 @@ for (const [target, page] of [['phone-host', phone], ['www', offline]]) {
       }
       assert.deepEqual(faults, [], 'submitted '+views.length+'/4 frames: '+faults.join(', '));
       assert.equal(views.length, 4);
+      assert.equal(selections, c.R.adv ? 0 : 4);
       views.forEach(([x,y,z], i) => {
         assert.ok(x > (i ? views[i-1][0] : 12));
         assert.ok(Math.abs(y-(1.85 - .5*(1-Math.pow(.84,i))))<1e-8);

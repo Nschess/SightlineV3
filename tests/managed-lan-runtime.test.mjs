@@ -81,7 +81,10 @@ test('private launcher and production WebSocket run the complete managed waiting
   assert.notEqual(a.game,b.game);
   const assets = new URL('../AndroidProject/app/src/main/assets/phone-host/', import.meta.url);
   const atlasFiles = await readdir(new URL('arsenal-maps/', assets));
-  assert.equal(atlasFiles.length, 53);
+  assert.equal(atlasFiles.length, 58);
+  for (const name of ['breacher-sorrel.png','scatter-hornet.png','ember-mariner.png','falcon-limestone.png','falcon-graphite.png']) {
+    assert.ok(atlasFiles.includes(name), 'Missing first-person texture '+name);
+  }
   const presentationFiles = ['sidewinder-surface.js', 'arsenal-blender-surfaces.js',
     ...atlasFiles.map(file => 'arsenal-maps/' + file)];
   for (const dir of ['scene-art','training-prop']) {

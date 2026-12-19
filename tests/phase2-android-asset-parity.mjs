@@ -14,7 +14,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const manifest=readFileSync(join(host,'SHA256SUMS'),'utf8').trim().split(/\r?\n/).map(line=>{
   const m=line.match(/^([a-f0-9]{64})  (.+)$/);assert.ok(m,`bad manifest entry: ${line}`);return [m[2],m[1]];
 });
-assert.equal(manifest.length,142,'host staging count must match native host service');
+assert.equal(manifest.length,149,'host staging count must match native host service');
 const hostFiles=readdirSync(host,{recursive:true}).filter(n=>statSync(join(host,n)).isFile())
   .map(n=>n.replaceAll('\\','/')).filter(n=>!['SHA256SUMS','fps-lab.html'].includes(n)).sort();
 assert.deepEqual(manifest.map(([name])=>name).sort(),hostFiles,'host manifest must cover the complete staged tree');
@@ -95,7 +95,7 @@ for(const [label,html] of [['offline',offlinePage],['phone-host',page]]){
 }
 const offlineAllowlist=main.match(/private static final Set<String> FILES = new HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\);/);
 assert.ok(offlineAllowlist&&offlineAllowlist[1].includes('"sightline-theme.mp3"'),'Android WebView offline allowlist blocks the theme asset');
-assert.ok(service.includes('hashes.size()!=142'),'Android host service count differs');
+assert.ok(service.includes('hashes.size()!=149'),'Android host service count differs');
 assert.ok(service.includes('hashes.containsKey("sightline-theme.mp3")'),'Android host staging does not require the active theme');
 assert.ok(service.includes('b.size()>16_000_000'),'Android host staging file-size guard is missing');
 assert.ok(service.includes('hashes.containsKey("legendary-packs.js")'),'Android host staging does not require Legendary module');
@@ -143,6 +143,19 @@ assert.ok(fileAllowlist[1].includes('"operators/portraits.png"'));
 console.log('PASS new operator roster Offline/phone-host byte parity and private asset routing');
 console.log('PASS Riptide, Ashfall and Rivet Offline/phone-host parity, native allowlists, route MIME and release-host exclusion');
 const modelPaths=['rook117/rook117-model.js',...['coated_gunmetal','parkerized_steel','graphite_polymer','recoil_rubber','sight_steel','recess'].flatMap(f=>['albedo','normal','roughness'].map(c=>`rook117/rook117_${f}_${c}.png`))];
+for(const name of ['rook117/foundry-bronze.png','rook117/foundry-charcoal.png',
+                   'arsenal-maps/breacher-sorrel.png',
+                   'arsenal-maps/scatter-hornet.png',
+                   'arsenal-maps/ember-mariner.png',
+                   'arsenal-maps/falcon-limestone.png','arsenal-maps/falcon-graphite.png']){
+  modelPaths.push(name);
+  assert.ok(offlineAllowlist[1].includes('"'+name+'"'),'Missing offline map '+name);
+  assert.ok(service.includes('hashes.containsKey("'+name+'")'),'Missing host requirement '+name);
+  assert.ok(server.includes("'"+name+"'"),'Missing host route '+name);
+  for(const tree of [host,offline]){
+    assert.ok(readFileSync(join(tree,'index.html'),'utf8').includes('src="'+name+'"'),'Missing map reference '+name);
+  }
+}
 for(const name of modelPaths){
   assert.ok(main.includes(name),`native allowlist missing ${name}`);
   assert.ok(manifest.some(([p])=>p===name),`host manifest missing ${name}`);

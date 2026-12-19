@@ -20,9 +20,22 @@ test('LAN bot path replans use reusable bounded A* work and expose path cost tel
   assert.ok(Object.hasOwn(_t.botStats, 'pathMaxMs'));
   assert.ok(Object.hasOwn(_t.botStats, 'pathOverBudget'));
   assert.ok(Object.hasOwn(_t.botStats, 'pathBudgetExhausted'));
-  assert.match(navigationSource,/function timeBudgetReached\(\)\{return Number\.isFinite\(maxMs\)&&clock\(\)-startedAt>=maxMs;\}/,'finite path budgets are checked at every work step instead of once per eight steps');
-  assert.ok(navigationSource.indexOf('const startedAt=Number.isFinite(maxMs)?clock():0;')<navigationSource.indexOf('const s=nearest(N,sx,sy,sz),g=nearest(N,gx,gy,gz);'),'path deadline includes endpoint lookups');
-  assert.match(navigationSource,/for\(const \[b,d\]of N\.edges\[a\]\)\{if\(timeBudgetReached\(\)\)\{budgetExhausted=true;break searchLoop;/,'a high-degree node cannot monopolize the event loop after the path deadline');
+  const timed=navigationSource.indexOf('const startedAt=timed?clock():0;');
+  assert.ok(timed>=0&&timed<navigationSource.indexOf('const s=nearest(N,sx,sy,sz),g=nearest(N,gx,gy,gz);'),'path deadline includes endpoint lookups');
+});
+
+test('route deadline stops in the middle of a high-degree node without reading the next edge',()=>{
+  let clock=0,reads=0;
+  const nav=vm.runInNewContext(navigationSource+';SightlineNav',{performance:{now:()=>clock++}});
+  const edges=Array.from({length:100},()=>[1,1]);
+  for(let i=0;i<edges.length;i++)Object.defineProperty(edges,i,{get(){reads++;return [1,1]}});
+  const graph={x0:0,z0:0,w:2,h:1,columns:[[0],[1]],nodes:[{x:.5,y:0,z:.5},{x:1.5,y:0,z:.5}],
+    edges:[edges,[]],pathDiagnostics:{calls:0}};
+  assert.equal(nav.path(graph,.5,0,.5,1.5,0,.5,450,{maxMs:2.5}),null);
+  assert.equal(graph.pathDiagnostics.lastBudgetExhausted,true);
+  assert.equal(graph.pathDiagnostics.lastVisits,1);
+  assert.equal(reads,1);
+  assert.equal(clock,4);
 });
 
 test('moving targets do not force route replans for small position changes',()=>{

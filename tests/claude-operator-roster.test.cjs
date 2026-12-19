@@ -29,13 +29,16 @@ function createReview(lab,id){
 async function startRoster(lab,missing=''){
     const {context:c}=lab, requests=[], failures=[];
     const urls=new Map();
-    Object.assign(c,{crypto:webcrypto,Blob,AbortController,URLSearchParams,setTimeout,clearTimeout,LOBBY_PREVIEW:null,mpConnected:()=>false,
+    Object.assign(c,{SightlineBoot:{phase(name){assert.equal(name,"weapon models")},operators(){assert.equal(c.operatorRosterState,"ready")},fail(message){assert.match(message,/Operator roster failed/)}},crypto:webcrypto,Blob,AbortController,URLSearchParams,setTimeout,clearTimeout,LOBBY_PREVIEW:null,mpConnected:()=>false,
       visualModelFault(...args){failures.push(args);},
       URL:{createObjectURL(blob){const url='blob:'+webcrypto.randomUUID();urls.set(url,blob);return url;},revokeObjectURL(url){urls.delete(url);}},
       Image:class{set src(url){if(urls.has(url)){this.width=this.height=128;queueMicrotask(()=>this.onload());}}},
       async fetch(file){requests.push(file);return {ok:file!==missing,status:file===missing?404:200,arrayBuffer:async()=>asBuffer(fs.readFileSync(path.join(lab.assetDir,file)))};},
     });
     vm.runInContext(lab.read('riptide-stylized-runtime.js'),c);
+    vm.runInContext(slice(lab.html,'function isFirstPersonArmMaterial(', 'function strengthenFirstPersonArms('),c);
+    c.guns={carbine:c.buildGun('carbine')};
+    c.WORLD_LEGEND_BASE_HIDDEN_MAT=new c.THREE.MeshPhongMaterial({visible:false});
     const source=slice(lab.html,'function loadCharacterRevamp(',"window.addEventListener('pagehide'");
     vm.runInContext(source,c);
     await c.rosterLoads.then(()=>new Promise(resolve=>setImmediate(resolve)));
@@ -70,7 +73,7 @@ if(require.main===module)for(const tree of ['www','phone-host']){
       assert.equal(c.SightlineCharacterSkins.variants(op).length,1);
     }
     Object.assign(c,{CURMAP:{id:'courtyard'},MAPD:{spawn:{x:0,z:0}},LOBBY_PREVIEW_KEY:'',performance:{now:()=>1000}});
-    vm.runInContext(slice(lab.html,'function lobbyPreviewUpdate(', 'function updateLobbyPreviewForFrame('),c);
+    vm.runInContext(slice(lab.html,'var playerSurfaces =', 'function updateLobbyPreviewForFrame('),c);
     for(const [i,[id,profile]] of profiles.entries()){
       const team=profile.team==='blue'?1:0, index=c.ROSTER[profile.team].findIndex(o=>o.id===profile.slot);
       const op=c.SightlineCharacterSkins.operatorSlots[index];

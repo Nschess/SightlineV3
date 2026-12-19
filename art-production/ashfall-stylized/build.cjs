@@ -12,7 +12,14 @@ const approved=path.resolve(__dirname,'../../AndroidProject/app/src/main/assets/
 
 function createAshfall(){
   const expected=fs.readFileSync(approved);
-  assert.ok(createRiptide().bytes.equals(expected),'Refactored authoring tools changed the frozen Riptide GLB');
+  // The frozen sculpt precedes both approved uniform passes.
+  const {createUniform}=require('../rivet-skeletal-review/build-individual-uniform.cjs');
+  const {buildNativeUniform}=require('../rivet-skeletal-review/build-military-roster.cjs');
+  const frozen='da546c34f4880b659e049f3afcbfce7c207dca8850535126d7667d55f4c8e0bf';
+  const sculptBytes=createRiptide().bytes;
+  assert.equal(require('node:crypto').createHash('sha256').update(sculptBytes).digest('hex'),frozen);
+  const uniform=createUniform(sculptBytes,'riptide',frozen);
+  assert.ok(buildNativeUniform(uniform.bytes,'riptide').equals(expected),'Riptide uniform differs from deployed bytes');
   const bind=readBind('www');
   assert.deepEqual(bind,readBind('phone-host'),'Ashfall bind differs between Android origins');
   const {rig,armBinds}=bind;
